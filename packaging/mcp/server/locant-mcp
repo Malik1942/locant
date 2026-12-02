@@ -1,6 +1,7 @@
 #!/bin/sh
-# R186: the MCP Registry lists Locant through this bundle. Locant's server is `Locant --mcp` inside the
-# app, so the bundle carries no server of its own: it starts the installed app's.
+# R186, R187: the MCP Registry bundle and the Claude Code plugin both start Locant through this script.
+# Locant's server is `Locant --mcp` inside the app, so neither carries a server of its own: it starts the
+# installed app's.
 for L in "${LOCANT_APP:-}" /Applications/Locant.app "$HOME/Applications/Locant.app"; do
   [ -n "$L" ] && [ -x "$L/Contents/MacOS/Locant" ] && exec "$L/Contents/MacOS/Locant" --mcp "$@"
 done

@@ -1,0 +1,30 @@
+{
+  "name": "locant",
+  "description": "Point at any element on your Mac (a Mac app, the iOS Simulator, a web page) and your agent gets that element, a cropped image, its source line when Locant finds one, and your note. Starts Locant's MCP server from the installed app.",
+  "version": "1.0.0",
+  "author": {
+    "name": "Malik Zhang",
+    "url": "https://www.malikzhang.com"
+  },
+  "homepage": "https://locant.malikzhang.com",
+  "repository": "https://github.com/Malik1942/locant",
+  "license": "MIT",
+  "keywords": [
+    "macos",
+    "ui",
+    "screenshot",
+    "accessibility",
+    "ios-simulator",
+    "swiftui",
+    "mcp",
+    "design-feedback"
+  ],
+  "mcpServers": {
+    "locant": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/bin/locant-mcp"
+    }
+  },
+  "network": {
+    "hosts": []
+  }
+}

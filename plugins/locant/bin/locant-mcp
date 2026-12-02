@@ -1,0 +1,9 @@
+#!/bin/sh
+# R186, R187: the MCP Registry bundle and the Claude Code plugin both start Locant through this script.
+# Locant's server is `Locant --mcp` inside the app, so neither carries a server of its own: it starts the
+# installed app's.
+for L in "${LOCANT_APP:-}" /Applications/Locant.app "$HOME/Applications/Locant.app"; do
+  [ -n "$L" ] && [ -x "$L/Contents/MacOS/Locant" ] && exec "$L/Contents/MacOS/Locant" --mcp "$@"
+done
+echo "Locant is not installed in /Applications or ~/Applications. Get it at https://locant.malikzhang.com or with: brew install --cask Malik1942/locant/locant" >&2
+exit 1

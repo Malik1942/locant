@@ -9,7 +9,19 @@ can't: it starts MCP servers on the bot's own cloud computer, where Locant isn't
 reaches it as the image alone. It can run commands on your Mac, though, and this skill uses that: it
 starts Locant's MCP server once on your Mac, reads the latest capture, and opens its image.
 
-## Set it up
+## Claude Code
+
+Settings › Agents connects Claude Code for you. To install Locant as a Claude Code plugin instead, which
+also brings this skill:
+
+```
+/plugin install locant --marketplace Malik1942/locant
+```
+
+The plugin starts the MCP server from the Locant app in /Applications or ~/Applications. With both the
+plugin and Settings › Agents, Claude Code lists Locant's tools twice; keep one.
+
+## Grok Bot: set it up
 
 - One bot: tell it "Save the skill at
   https://raw.githubusercontent.com/Malik1942/locant/main/plugins/locant/skills/locant/SKILL.md as a

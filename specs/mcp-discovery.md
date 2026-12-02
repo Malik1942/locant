@@ -27,3 +27,11 @@ sha256 into `server.json`; the zip is built with fixed dates, so the same files 
 `scripts/publish.sh` adds the bundle to the release's assets when it is built, after checking that
 `server.json` names this version and the bundle's sha256. Then, by hand: `mcp-publisher login github` and
 `mcp-publisher publish` from `packaging/mcp`. First listed with 1.4.1.
+
+**R187 The Claude Code plugin.** `plugins/locant` is also a Claude Code plugin, listed by the repository's
+`.claude-plugin/marketplace.json`, so `/plugin install locant --marketplace Malik1942/locant` installs it and
+the plugin directory can list it. Its `plugin.json` starts the MCP server through `bin/locant-mcp`, the same
+launcher as R186's bundle (keep the two copies identical), and it declares no network hosts. The server is
+declared in `plugin.json`, not in a `.mcp.json` beside it, so the Cursor plugin in the same folder, which
+Grok Bot runs in the cloud, gains no server it can't reach. Someone who already connected Claude Code in
+Settings › Agents doesn't need the plugin; with both, Claude Code lists Locant's tools twice.
