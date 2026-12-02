@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Locant, React Grab, and Agentation compared · Locant</title>
+<meta name="description" content="React Grab and Agentation point your coding agent at an element of a React web app. Locant does it for any app on your Mac: SwiftUI, AppKit, Electron, the iOS Simulator, and web pages.">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="/assets/favicon-64.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://locant.malikzhang.com/compare/">
+<meta property="og:url" content="https://locant.malikzhang.com/compare/">
+<meta property="og:site_name" content="Locant">
+<meta property="og:title" content="Locant, React Grab, and Agentation compared">
+<meta property="og:description" content="Point at the UI instead of describing it: inside a React page, or anywhere on your Mac.">
+<meta property="og:image" content="https://locant.malikzhang.com/assets/og.jpg?v=4">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Locant icon and the words Point, don’t describe, beside Locant outlining a row in an iPhone app.">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root {
+    --ground: #f5f5f7;
+    --surface: #ffffff;
+    --ink: #1d1d1f;
+    --muted: #6e6e73;
+    --hair: #d2d2d7;
+    --accent: #0071e3;   /* buttons, the step chips, the overlay frame: one blue, white text clears 4.5:1 */
+    --link: #0066cc;
+    --seg-on: #ffffff;
+    --hud: rgba(255, 255, 255, 0.78);
+    --hud-edge: rgba(0, 0, 0, 0.08);
+    --glass: rgba(255, 255, 255, 0.22);
+    --glass-edge: rgba(255, 255, 255, 0.55);
+    --frame: #e9e9ee;
+    --frame-chrome: #f7f7fa;
+    --code-bg: #ffffff;
+    --key-bg: #ffffff;
+    --shadow: 0 1px 2px rgba(0,0,0,.06), 0 12px 32px rgba(0,0,0,.08);
+    --icon-shadow: 0 2px 4px rgba(0,0,0,.10), 0 14px 28px rgba(0,0,0,.16);
+    --icon: url("/assets/icon-light.png");
+    --show-light: block; --show-dark: none;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground: #000000;
+      --surface: #1c1c1e;
+      --ink: #f5f5f7;
+      --muted: #a1a1a6;
+      --hair: #3a3a3c;
+      --accent: #0071e3;
+      --link: #2997ff;
+      --seg-on: #636366;
+      --hud: rgba(30, 30, 32, 0.78);
+      --hud-edge: rgba(255, 255, 255, 0.12);
+      --glass: rgba(255, 255, 255, 0.10);
+      --glass-edge: rgba(255, 255, 255, 0.28);
+      --frame: #2c2c2e;
+      --frame-chrome: #3a3a3c;
+      --code-bg: #1c1c1e;
+      --key-bg: #2c2c2e;
+      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 12px 32px rgba(0,0,0,.5);
+      --icon-shadow: 0 2px 4px rgba(0,0,0,.4), 0 14px 28px rgba(0,0,0,.5);
+      --icon: url("/assets/icon-dark.png");
+      --show-light: none; --show-dark: block;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --ground: #000000;
+    --surface: #1c1c1e;
+    --ink: #f5f5f7;
+    --muted: #a1a1a6;
+    --hair: #3a3a3c;
+    --accent: #0071e3;
+    --link: #2997ff;
+    --seg-on: #636366;
+    --hud: rgba(30, 30, 32, 0.78);
+    --hud-edge: rgba(255, 255, 255, 0.12);
+    --glass: rgba(255, 255, 255, 0.10);
+    --glass-edge: rgba(255, 255, 255, 0.28);
+    --frame: #2c2c2e;
+    --frame-chrome: #3a3a3c;
+    --code-bg: #1c1c1e;
+    --key-bg: #2c2c2e;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 12px 32px rgba(0,0,0,.5);
+    --icon-shadow: 0 2px 4px rgba(0,0,0,.4), 0 14px 28px rgba(0,0,0,.5);
+    --icon: url("/assets/icon-dark.png");
+    --show-light: none; --show-dark: block;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 17px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    padding-inline: 20px;
+    padding-block: 0 40px;
+  }
+  a { color: inherit; }
+  code, pre, .mono {
+    font-family: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+    font-size: 0.86em;
+  }
+  svg { display: block; }
+
+  .col { max-width: 980px; margin-inline: auto; }   /* the same edges as the nav */
+  .wide { max-width: 980px; margin-inline: auto; }
+
+  h1, h2, h3 { margin: 0; text-wrap: balance; letter-spacing: -0.022em; }
+  p { text-wrap: pretty; }
+  h1 { font-size: clamp(38px, 6.4vw, 60px); line-height: 1.06; font-weight: 600; }
+  h2 { font-size: clamp(32px, 4.2vw, 48px); line-height: 1.08; font-weight: 600; }
+  h3 { font-size: 19px; line-height: 1.25; font-weight: 600; letter-spacing: -0.012em; }   /* every card title */
+  p { margin: 0; }
+  .lede { font-size: 21px; line-height: 1.4; color: var(--muted); font-weight: 400; letter-spacing: -0.01em; text-wrap: balance; }
+  .muted { color: var(--muted); }
+  .small { font-size: 14px; line-height: 1.45; }
+
+  /* nav */
+  .nav {
+    position: sticky; top: 0; z-index: 10;
+    margin-inline: -20px; padding-inline: 20px;
+    background: color-mix(in srgb, var(--ground) 78%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
+    border-bottom: 1px solid var(--hair);
+  }
+  .nav .in { max-width: 980px; margin-inline: auto; height: 52px; display: flex; align-items: center; gap: 28px; }
+  .nav .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
+  .nav .brand .mark { width: 24px; height: 24px; border-radius: 6px; background-image: var(--icon); background-size: 100% 100%; box-shadow: 0 1px 2px rgba(0,0,0,.18); }
+  .nav .links { display: flex; gap: 22px; margin-left: auto; }
+  .nav .links a { text-decoration: none; font-size: 14px; color: var(--muted); }
+  .nav .links a:hover { color: var(--ink); }
+  .nav .dl { display: inline-block; text-decoration: none; background: var(--accent); color: #fff; font-weight: 600; font-size: 13px; padding: 7px 14px; border-radius: 980px; }
+  .nav a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+  @media (max-width: 720px) { .nav .links { display: none; } .nav .dl { margin-left: auto; } }
+
+  html { scroll-behavior: smooth; scroll-padding-top: 64px; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+  /* hero */
+  .hero { text-align: center; padding-block: 88px 48px; display: grid; gap: 20px; justify-items: center; }
+  .hero > * { max-width: 100%; min-width: 0; }
+  .app-icon {
+    width: 128px; height: 128px;
+    background-image: var(--icon);
+    background-size: 100% 100%;          /* the render is the squircle itself, edge to edge; never crop it */
+    background-repeat: no-repeat;
+    border-radius: 29px;                 /* 22.37% of the edge, so the shadow follows the squircle */
+    box-shadow: var(--icon-shadow);
+  }
+  .hero h1 { max-width: 22ch; }
+  .hero h1 em { font-style: italic; font-weight: 600; }
+  .hero .lede { max-width: 38ch; }
+  .cta { display: flex; gap: 10px 22px; align-items: center; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+  .btn {
+    display: inline-block; text-decoration: none;
+    background: var(--accent); color: #fff;
+    padding: 12px 22px; border-radius: 980px; font-weight: 600; font-size: 17px;
+  }
+  .btn:focus-visible, .link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .link { text-decoration: none; color: var(--link); font-weight: 500; }
+  .link:hover { text-decoration: underline; }
+  .fine { font-size: 14px; color: var(--muted); }
+  .fine span + span::before { content: "·"; margin-inline: 8px; }
+
+  /* the hero loop: the real flow, recorded, seventeen seconds */
+  .demo { display: block; width: 100%; max-width: 100%; height: auto; border-radius: 18px; box-shadow: var(--shadow); margin-top: 36px; }
+
+  /* sections */
+  section { padding-block: 80px 0; }
+  .sect-head { display: grid; gap: 10px; margin-bottom: 32px; max-width: 640px; }
+  .sect-head .lede { font-size: 21px; }
+
+  .end { display: grid; justify-items: center; gap: 20px; text-align: center; }
+
+  /* footer: one hairline, then the small print and a single line of links, the way apple.com closes a page */
+  footer { margin-top: 80px; padding-top: 28px; border-top: 1px solid var(--hair); display: grid; gap: 22px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+  footer .word { max-width: 60ch; font-size: 13px; }
+  footer .word p { margin: 0; }
+  footer .word .head { margin-bottom: 2px; }
+  footer .word b { color: var(--ink); font-weight: 600; font-size: 14px; }
+  footer .word .say { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; margin-inline: 6px 8px; }
+  footer .word i { font-style: italic; }
+  footer .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
+  footer .links { display: flex; flex-wrap: wrap; margin-left: auto; }
+  footer .links a { color: var(--ink); text-decoration: none; }
+  footer .links a:hover { text-decoration: underline; }
+  footer .links a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+  footer .links a + a { margin-left: 10px; padding-left: 10px; border-left: 1px solid var(--hair); }
+
+
+  /* compare */
+  .hero { padding-block: 88px 8px; }
+  .hero .lede { max-width: 44ch; }
+  .table-wrap { overflow-x: auto; margin-top: 48px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.45; min-width: 640px; }
+  th, td { text-align: left; vertical-align: top; padding: 16px 20px; border-top: 1px solid var(--hair); }
+  thead th { border-top: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; padding-block: 20px 14px; }
+  thead th.us { color: var(--accent); }
+  tbody th { font-weight: 600; color: var(--muted); font-size: 14px; width: 17%; }
+  td.us { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+  td code { white-space: nowrap; }
+  .pick { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 32px; }
+  .pick > div { background: var(--surface); border-radius: 18px; padding: 24px; box-shadow: var(--shadow); display: grid; gap: 8px; align-content: start; }
+  @media (max-width: 720px) { .pick { grid-template-columns: 1fr; } }
+  .checked { margin-top: 20px; }
+</style>
+
+<nav class="nav" aria-label="Site">
+  <div class="in">
+    <a class="brand" href="/"><span class="mark" aria-hidden="true"></span>Locant</a>
+    <div class="links">
+      <a href="/#how">Try it</a>
+      <a href="/#why">Why Locant</a>
+      <a href="/#privacy">Privacy</a>
+    </div>
+    <a class="dl" href="https://github.com/Malik1942/locant/releases/latest/download/Locant.dmg">Download</a>
+  </div>
+</nav>
+
+<main id="top">
+  <header class="hero col">
+    <p class="kicker">Compare</p>
+    <h1>Locant, React Grab, and Agentation</h1>
+    <p class="lede">All three let you point at the UI instead of describing it to your coding agent. React Grab and Agentation live inside your React app. Locant lives on your Mac, so it reaches any app on&nbsp;screen.</p>
+  </header>
+
+  <section class="col" style="padding-top:0">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col"><span class="small muted" style="font-weight:400">Checked Dec 2, 2026</span></th><th scope="col" class="us">Locant</th><th scope="col">React Grab</th><th scope="col">Agentation</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Points at</th><td class="us">Any app on your Mac: SwiftUI, AppKit, Electron, the iOS Simulator, web pages</td><td>Your React app, in the browser</td><td>Your React app, in the browser</td></tr>
+          <tr><th scope="row">Setup</th><td class="us">A Mac app. Nothing added to your project</td><td><code>npx grab init</code> in your project</td><td><code>npm install</code>, then add its component</td></tr>
+          <tr><th scope="row">Source line</th><td class="us">Local React pages in Chrome, Edge, Brave, and Dia. Native apps: a lead from the strings in your code</td><td>Component stack with file and line</td><td>Selectors and position. Source through an editor integration</td></tr>
+          <tr><th scope="row">Sends</th><td class="us">The element, a cropped image, your note</td><td>The element and its component stack</td><td>Your notes, with selectors and context</td></tr>
+          <tr><th scope="row">To the agent</th><td class="us">Paste, or MCP for Claude Code, Cursor, and Codex</td><td>Paste</td><td>Paste, or its MCP server</td></tr>
+          <tr><th scope="row">Runs on</th><td class="us">macOS 15 or later</td><td>Any system with a browser</td><td>Any system with a browser, React&nbsp;18+</td></tr>
+          <tr><th scope="row">License</th><td class="us">MIT</td><td>MIT</td><td>PolyForm Shield</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="col">
+    <div class="sect-head">
+      <h2>Which one</h2>
+    </div>
+    <div class="pick">
+      <div>
+        <h3>Only a React web app?</h3>
+        <p class="muted">React Grab or Agentation. They sit inside the page, work on any system, and need no&nbsp;permissions.</p>
+      </div>
+      <div>
+        <h3>A Mac or iPhone app, or both?</h3>
+        <p class="muted">Locant. Point at a SwiftUI view, the Simulator, a menu bar app, or the web page beside&nbsp;it.</p>
+      </div>
+    </div>
+    <p class="fine checked">From each project’s README on December 2, 2026. Something out of date? <a class="link" href="https://github.com/Malik1942/locant/issues/new/choose">Tell me</a>.</p>
+  </section>
+
+  <section class="col end">
+    <h2>Try Locant on your Mac.</h2>
+    <a class="btn" href="https://github.com/Malik1942/locant/releases/latest/download/Locant.dmg">Download for Mac</a>
+    <p class="fine"><span>Free</span><span>Open source</span><span>macOS 15 or later</span></p>
+  </section>
+
+  <footer class="col">
+    <div class="row">
+      <span class="ver"><a href="/">Locant</a></span>
+      <nav class="links" aria-label="Footer">
+        <a href="https://github.com/Malik1942/locant">GitHub</a>
+        <a href="https://github.com/aidenybai/react-grab">React Grab</a>
+        <a href="https://github.com/benjitaylor/agentation">Agentation</a>
+        <a href="/questions/">Questions</a>
+        <a href="https://www.malikzhang.com">Built by Malik</a>
+      </nav>
+    </div>
+  </footer>
+</main>
