@@ -1,0 +1,15 @@
+{
+  "name": "locant",
+  "description": "Locant's plugin: point at an element on your Mac and your agent gets it.",
+  "owner": {
+    "name": "Malik Zhang",
+    "url": "https://www.malikzhang.com"
+  },
+  "plugins": [
+    {
+      "name": "locant",
+      "source": "./plugins/locant",
+      "description": "Point at any element on your Mac; Claude Code gets the element, a cropped image, and your note."
+    }
+  ]
+}
