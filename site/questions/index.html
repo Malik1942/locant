@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Questions about Locant · Point at UI for coding agents</title>
+<meta name="description" content="How to show Claude Code, Cursor, or Codex which UI element you mean, in a Mac app, the iOS Simulator, or a web page. Answers about Locant, MCP, privacy, and React Grab.">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="/assets/favicon-64.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://locant.malikzhang.com/questions/">
+<meta property="og:url" content="https://locant.malikzhang.com/questions/">
+<meta property="og:site_name" content="Locant">
+<meta property="og:title" content="Questions about Locant">
+<meta property="og:description" content="Point at the UI instead of describing it: inside a React page, or anywhere on your Mac.">
+<meta property="og:image" content="https://locant.malikzhang.com/assets/og.jpg?v=4">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Locant icon and the words Point, don’t describe, beside Locant outlining a row in an iPhone app.">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "How do I show Claude Code which button I mean?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Point at it. With Locant open, press Control twice, click the button, type what should change, and press Return. Then paste into Claude Code, or let it fetch the capture over MCP. It gets the button’s role and identifier, where it sits in the app, a cropped image, your note, and its source line when Locant finds one. The same works in Cursor and Codex."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can a coding agent see my iPhone app in the iOS Simulator?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Locant reads an app in the iOS Simulator, or in Xcode’s Device Hub, the way it reads a Mac app: the element you point at, its identifier, and often the Swift file and line that holds its label."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does it work with SwiftUI, AppKit, and Electron apps?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Locant works on any app on your Mac, because it reads the accessibility tree every app already has. Nothing is added to your project."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Is there a React Grab for native apps?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "That is Locant. React Grab and Agentation run inside a React page. Locant runs on your Mac, so it also reaches native apps and the Simulator, and on a local React page in Chrome, Edge, Brave, or Dia it gives the component and source line too. See them compared."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why not paste a screenshot?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A screenshot shows roughly where something is, and the agent guesses which code drew it. In a blind test on Claude Code with two copies of the same code, a screenshot led to the wrong copy in 14 of 20 runs; Locant, in 0 of 20. It reached the right file in 39 seconds instead of 80."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does Locant have an MCP server?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes, built into the app: Locant --mcp. Settings › Agents connects Claude Code, Cursor, and Codex in one click. It is in the official MCP Registry as io.github.Malik1942/locant."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Is it free and private?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Free and open source under the MIT license. No account and no telemetry; captures stay on your Mac. It asks for two permissions: Accessibility, to see what is under the cursor, and Screen Recording, to take its picture."
+      }
+    }
+  ]
+}
+</script>
+<style>
+  :root {
+    --ground: #f5f5f7;
+    --surface: #ffffff;
+    --ink: #1d1d1f;
+    --muted: #6e6e73;
+    --hair: #d2d2d7;
+    --accent: #0071e3;   /* buttons, the step chips, the overlay frame: one blue, white text clears 4.5:1 */
+    --link: #0066cc;
+    --seg-on: #ffffff;
+    --hud: rgba(255, 255, 255, 0.78);
+    --hud-edge: rgba(0, 0, 0, 0.08);
+    --glass: rgba(255, 255, 255, 0.22);
+    --glass-edge: rgba(255, 255, 255, 0.55);
+    --frame: #e9e9ee;
+    --frame-chrome: #f7f7fa;
+    --code-bg: #ffffff;
+    --key-bg: #ffffff;
+    --shadow: 0 1px 2px rgba(0,0,0,.06), 0 12px 32px rgba(0,0,0,.08);
+    --icon-shadow: 0 2px 4px rgba(0,0,0,.10), 0 14px 28px rgba(0,0,0,.16);
+    --icon: url("/assets/icon-light.png");
+    --show-light: block; --show-dark: none;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground: #000000;
+      --surface: #1c1c1e;
+      --ink: #f5f5f7;
+      --muted: #a1a1a6;
+      --hair: #3a3a3c;
+      --accent: #0071e3;
+      --link: #2997ff;
+      --seg-on: #636366;
+      --hud: rgba(30, 30, 32, 0.78);
+      --hud-edge: rgba(255, 255, 255, 0.12);
+      --glass: rgba(255, 255, 255, 0.10);
+      --glass-edge: rgba(255, 255, 255, 0.28);
+      --frame: #2c2c2e;
+      --frame-chrome: #3a3a3c;
+      --code-bg: #1c1c1e;
+      --key-bg: #2c2c2e;
+      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 12px 32px rgba(0,0,0,.5);
+      --icon-shadow: 0 2px 4px rgba(0,0,0,.4), 0 14px 28px rgba(0,0,0,.5);
+      --icon: url("/assets/icon-dark.png");
+      --show-light: none; --show-dark: block;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --ground: #000000;
+    --surface: #1c1c1e;
+    --ink: #f5f5f7;
+    --muted: #a1a1a6;
+    --hair: #3a3a3c;
+    --accent: #0071e3;
+    --link: #2997ff;
+    --seg-on: #636366;
+    --hud: rgba(30, 30, 32, 0.78);
+    --hud-edge: rgba(255, 255, 255, 0.12);
+    --glass: rgba(255, 255, 255, 0.10);
+    --glass-edge: rgba(255, 255, 255, 0.28);
+    --frame: #2c2c2e;
+    --frame-chrome: #3a3a3c;
+    --code-bg: #1c1c1e;
+    --key-bg: #2c2c2e;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 12px 32px rgba(0,0,0,.5);
+    --icon-shadow: 0 2px 4px rgba(0,0,0,.4), 0 14px 28px rgba(0,0,0,.5);
+    --icon: url("/assets/icon-dark.png");
+    --show-light: none; --show-dark: block;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 17px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    padding-inline: 20px;
+    padding-block: 0 40px;
+  }
+  a { color: inherit; }
+  code, pre, .mono {
+    font-family: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+    font-size: 0.86em;
+  }
+  svg { display: block; }
+
+  .col { max-width: 980px; margin-inline: auto; }   /* the same edges as the nav */
+  .wide { max-width: 980px; margin-inline: auto; }
+
+  h1, h2, h3 { margin: 0; text-wrap: balance; letter-spacing: -0.022em; }
+  p { text-wrap: pretty; }
+  h1 { font-size: clamp(38px, 6.4vw, 60px); line-height: 1.06; font-weight: 600; }
+  h2 { font-size: clamp(32px, 4.2vw, 48px); line-height: 1.08; font-weight: 600; }
+  h3 { font-size: 19px; line-height: 1.25; font-weight: 600; letter-spacing: -0.012em; }   /* every card title */
+  p { margin: 0; }
+  .lede { font-size: 21px; line-height: 1.4; color: var(--muted); font-weight: 400; letter-spacing: -0.01em; text-wrap: balance; }
+  .muted { color: var(--muted); }
+  .small { font-size: 14px; line-height: 1.45; }
+
+  /* nav */
+  .nav {
+    position: sticky; top: 0; z-index: 10;
+    margin-inline: -20px; padding-inline: 20px;
+    background: color-mix(in srgb, var(--ground) 78%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
+    border-bottom: 1px solid var(--hair);
+  }
+  .nav .in { max-width: 980px; margin-inline: auto; height: 52px; display: flex; align-items: center; gap: 28px; }
+  .nav .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
+  .nav .brand .mark { width: 24px; height: 24px; border-radius: 6px; background-image: var(--icon); background-size: 100% 100%; box-shadow: 0 1px 2px rgba(0,0,0,.18); }
+  .nav .links { display: flex; gap: 22px; margin-left: auto; }
+  .nav .links a { text-decoration: none; font-size: 14px; color: var(--muted); }
+  .nav .links a:hover { color: var(--ink); }
+  .nav .dl { display: inline-block; text-decoration: none; background: var(--accent); color: #fff; font-weight: 600; font-size: 13px; padding: 7px 14px; border-radius: 980px; }
+  .nav a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+  @media (max-width: 720px) { .nav .links { display: none; } .nav .dl { margin-left: auto; } }
+
+  html { scroll-behavior: smooth; scroll-padding-top: 64px; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+  /* hero */
+  .hero { text-align: center; padding-block: 88px 48px; display: grid; gap: 20px; justify-items: center; }
+  .hero > * { max-width: 100%; min-width: 0; }
+  .app-icon {
+    width: 128px; height: 128px;
+    background-image: var(--icon);
+    background-size: 100% 100%;          /* the render is the squircle itself, edge to edge; never crop it */
+    background-repeat: no-repeat;
+    border-radius: 29px;                 /* 22.37% of the edge, so the shadow follows the squircle */
+    box-shadow: var(--icon-shadow);
+  }
+  .hero h1 { max-width: 22ch; }
+  .hero h1 em { font-style: italic; font-weight: 600; }
+  .hero .lede { max-width: 38ch; }
+  .cta { display: flex; gap: 10px 22px; align-items: center; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+  .btn {
+    display: inline-block; text-decoration: none;
+    background: var(--accent); color: #fff;
+    padding: 12px 22px; border-radius: 980px; font-weight: 600; font-size: 17px;
+  }
+  .btn:focus-visible, .link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .link { text-decoration: none; color: var(--link); font-weight: 500; }
+  .link:hover { text-decoration: underline; }
+  .fine { font-size: 14px; color: var(--muted); }
+  .fine span + span::before { content: "·"; margin-inline: 8px; }
+
+  /* the hero loop: the real flow, recorded, seventeen seconds */
+  .demo { display: block; width: 100%; max-width: 100%; height: auto; border-radius: 18px; box-shadow: var(--shadow); margin-top: 36px; }
+
+  /* sections */
+  section { padding-block: 80px 0; }
+  .sect-head { display: grid; gap: 10px; margin-bottom: 32px; max-width: 640px; }
+  .sect-head .lede { font-size: 21px; }
+
+  .end { display: grid; justify-items: center; gap: 20px; text-align: center; }
+
+  /* footer: one hairline, then the small print and a single line of links, the way apple.com closes a page */
+  footer { margin-top: 80px; padding-top: 28px; border-top: 1px solid var(--hair); display: grid; gap: 22px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+  footer .word { max-width: 60ch; font-size: 13px; }
+  footer .word p { margin: 0; }
+  footer .word .head { margin-bottom: 2px; }
+  footer .word b { color: var(--ink); font-weight: 600; font-size: 14px; }
+  footer .word .say { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; margin-inline: 6px 8px; }
+  footer .word i { font-style: italic; }
+  footer .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
+  footer .links { display: flex; flex-wrap: wrap; margin-left: auto; }
+  footer .links a { color: var(--ink); text-decoration: none; }
+  footer .links a:hover { text-decoration: underline; }
+  footer .links a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+  footer .links a + a { margin-left: 10px; padding-left: 10px; border-left: 1px solid var(--hair); }
+
+
+  /* questions */
+  .hero { padding-block: 88px 8px; }
+  .hero .lede { max-width: 44ch; }
+  .qas { display: grid; gap: 16px; margin-top: 48px; max-width: 760px; margin-inline: auto; }
+  .qa { background: var(--surface); border-radius: 18px; padding: 24px 28px; box-shadow: var(--shadow); display: grid; gap: 8px; }
+  .qa .q { font-size: 21px; line-height: 1.25; letter-spacing: -0.015em; }
+  .qa code { white-space: nowrap; }
+</style>
+
+<nav class="nav" aria-label="Site">
+  <div class="in">
+    <a class="brand" href="/"><span class="mark" aria-hidden="true"></span>Locant</a>
+    <div class="links">
+      <a href="/#how">Try it</a>
+      <a href="/#why">Why Locant</a>
+      <a href="/#privacy">Privacy</a>
+    </div>
+    <a class="dl" href="https://github.com/Malik1942/locant/releases/latest/download/Locant.dmg">Download</a>
+  </div>
+</nav>
+
+<main id="top">
+  <header class="hero col">
+    <p class="kicker">Questions</p>
+    <h1>Show your agent the exact element</h1>
+    <p class="lede">Short answers about showing Claude Code, Cursor, or Codex the exact element you&nbsp;mean.</p>
+  </header>
+
+  <section class="col" style="padding-top:0">
+  <div class="qas">
+    <div class="qa">
+      <h2 class="q">How do I show Claude Code which button I mean?</h2>
+      <p class="muted">Point at it. With Locant open, press Control twice, click the button, type what should change, and press Return. Then paste into Claude Code, or let it fetch the capture over MCP. It gets the button’s role and identifier, where it sits in the app, a cropped image, your note, and its source line when Locant finds one. The same works in Cursor and Codex.</p>
+    </div>
+    <div class="qa">
+      <h2 class="q">Can a coding agent see my iPhone app in the iOS Simulator?</h2>
+      <p class="muted">Yes. Locant reads an app in the iOS Simulator, or in Xcode’s Device Hub, the way it reads a Mac app: the element you point at, its identifier, and often the Swift file and line that holds its label.</p>
+    </div>
+    <div class="qa">
+      <h2 class="q">Does it work with SwiftUI, AppKit, and Electron apps?</h2>
+      <p class="muted">Yes. Locant works on any app on your Mac, because it reads the accessibility tree every app already has. Nothing is added to your project.</p>
+    </div>
+    <div class="qa">
+      <h2 class="q">Is there a React Grab for native apps?</h2>
+      <p class="muted">That is Locant. React Grab and Agentation run inside a React page. Locant runs on your Mac, so it also reaches native apps and the Simulator, and on a local React page in Chrome, Edge, Brave, or Dia it gives the component and source line too. <a class="link" href="/compare/">See them compared</a>.</p>
+    </div>
+    <div class="qa">
+      <h2 class="q">Why not paste a screenshot?</h2>
+      <p class="muted">A screenshot shows roughly where something is, and the agent guesses which code drew it. In a blind test on Claude Code with two copies of the same code, a screenshot led to the wrong copy in 14 of 20 runs; Locant, in 0 of 20. It reached the right file in 39 seconds instead of 80.</p>
+    </div>
+    <div class="qa">
+      <h2 class="q">Does Locant have an MCP server?</h2>
+      <p class="muted">Yes, built into the app: <code>Locant --mcp</code>. Settings › Agents connects Claude Code, Cursor, and Codex in one click. It is in the official MCP Registry as <code>io.github.Malik1942/locant</code>.</p>
+    </div>
+    <div class="qa">
+      <h2 class="q">Is it free and private?</h2>
+      <p class="muted">Free and open source under the MIT license. No account and no telemetry; captures stay on your Mac. It asks for two permissions: Accessibility, to see what is under the cursor, and Screen Recording, to take its picture.</p>
+    </div>
+  </div>
+  </section>
+
+  <section class="col end">
+    <h2>Try Locant on your Mac.</h2>
+    <a class="btn" href="https://github.com/Malik1942/locant/releases/latest/download/Locant.dmg">Download for Mac</a>
+    <p class="fine"><span>Free</span><span>Open source</span><span>macOS 15 or later</span></p>
+  </section>
+
+  <footer class="col">
+    <div class="row">
+      <span class="ver"><a href="/">Locant</a></span>
+      <nav class="links" aria-label="Footer">
+        <a href="https://github.com/Malik1942/locant">GitHub</a>
+        <a href="/compare/">Compare</a>
+        <a href="https://www.malikzhang.com">Built by Malik</a>
+      </nav>
+    </div>
+  </footer>
+</main>

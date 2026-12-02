@@ -9,9 +9,9 @@
 
 <p align="center">
   <b>Point, don't describe.</b><br>
-  Your coding agent gets the element you point at, not a screenshot.<br>
-  Point at one element in a Mac app, an iPhone app in the Simulator, or a web page; say what should change; paste.<br>
-  Free, open source, macOS 15+, Apple silicon and Intel.
+  Point at one element in a Mac app, an iPhone app in the iOS Simulator, or a web page, and say what should change.<br>
+  Claude Code, Cursor, or Codex gets that exact element, and often its source line, instead of a screenshot.<br>
+  Free, open source, macOS 15+, Apple silicon and Intel. MCP server built in.
 </p>
 
 <p align="center">
@@ -29,6 +29,7 @@
 <p align="center">
   <a href="https://locant.malikzhang.com">Website</a> ·
   <a href="https://github.com/Malik1942/locant/releases/latest/download/Locant.dmg">Download</a> ·
+  <a href="https://locant.malikzhang.com/compare/">Compared with React Grab</a> ·
   <a href="https://www.producthunt.com/posts/locant">Product Hunt</a>
 </p>
 
