@@ -10,7 +10,7 @@
 <p align="center">
   <b>Point, don't describe.</b><br>
   Point at one element in a Mac app, an iPhone app in the iOS Simulator, or a web page, and say what should change.<br>
-  Claude Code, Cursor, or Codex gets that exact element, and often its source line, instead of a screenshot.<br>
+  Claude Code, Cursor, or Codex gets that element by name, with its image, your note, and often its source line.<br>
   Free, open source, macOS 15+, Apple silicon and Intel. MCP server built in.
 </p>
 
@@ -29,6 +29,7 @@
 <p align="center">
   <a href="https://locant.malikzhang.com">Website</a> ·
   <a href="https://github.com/Malik1942/locant/releases/latest/download/Locant.dmg">Download</a> ·
+  <a href="#install">Homebrew</a> ·
   <a href="https://locant.malikzhang.com/compare/">Compared with React Grab</a> ·
   <a href="https://www.producthunt.com/posts/locant">Product Hunt</a>
 </p>
@@ -61,13 +62,13 @@ looks like, before and after.
 
 ## Install
 
-1. [Download Locant.dmg](https://github.com/Malik1942/locant/releases/latest/download/Locant.dmg) and
+```bash
+brew install --cask Malik1942/locant/locant
+```
+
+1. Or [download Locant.dmg](https://github.com/Malik1942/locant/releases/latest/download/Locant.dmg) and
    drag Locant to Applications. Signed with a Developer ID and notarized, so it opens like any other app.
-   Or, with Homebrew: `brew install Malik1942/locant/locant`.
-   Updates install from the app: when a newer version exists, Locant offers Install and Relaunch,
-   checks that the download is signed by the same developer, swaps it in, and reopens; the permissions
-   carry over. Opened from a disk image or Downloads, it offers the download instead. Copies up to
-   1.3.1 update through the browser one last time.
+   Later versions install from inside the app, and the permissions carry over.
 2. Launch it. There is no Dock icon; look for the pointing hand in the menu bar.
 3. Allow the two permissions it asks for, in this order:
    - **Accessibility** reads what is under your cursor and listens for the hotkey. Without it nothing works.
@@ -246,7 +247,7 @@ the hotkey.
 | **The ball** | A 48 pt glass disc. Rests translucent, tucks into the nearest edge after two seconds without use (left, right, or the bottom beside the Dock; on a first launch, not until you have found it), wakes where it rests as the cursor approaches, starts Point on click. Hold half a second for the ring: Snap ↑, Text →, Color ↓, Cut ←; release at center cancels. Drag it anywhere, or flick it at an edge and it tucks where it was heading. |
 | **Hotkeys** | Point is ⌃⌃ (double-tap Control) or ⌃⌥1, and the menu shows both; Snap, Text, Color, and Cut are ⌃⌥2 through ⌃⌥5, their place in the menu. Re-record or clear any of them in Settings › Hotkeys, which refuses a clash inside Locant and warns when a chord is also a macOS shortcut. A matched chord is swallowed before the frontmost app sees it. |
 | **Feedback** | A light trackpad tap when the outline moves to a new element, when the ring opens and between its segments, and when a capture lands; a short, quiet note when a capture reaches the clipboard and a lower one when nothing did, fired with a tap of its own. The sounds follow the system's switch for interface sounds. Settings › General has a switch for each. |
-| **Updates** | Once a day, 10 s after launch, Locant asks the GitHub releases API for the newest version and offers Install and Relaunch, Later, or Skip This Version. The request carries the version number and nothing else. Settings › General has the switch and Check Now. Install and Relaunch downloads the versioned dmg, checks that it is signed by the same Developer ID and notarized, moves the old copy to the Trash, puts the new one in its place, and reopens. Where Locant can't replace itself (a disk image, Downloads, or a folder you can't write to), the alert says why and offers Download. |
+| **Updates** | Once a day, 10 s after launch, Locant asks the GitHub releases API for the newest version and offers Install and Relaunch, Later, or Skip This Version. The request carries the version number and nothing else. Settings › General has the switch and Check Now. Install and Relaunch downloads the versioned dmg, checks that it is signed by the same Developer ID and notarized, moves the old copy to the Trash, puts the new one in its place, and reopens. Copies up to 1.3.1 update through the browser one last time. Where Locant can't replace itself (a disk image, Downloads, or a folder you can't write to), the alert says why and offers Download. |
 | **Diagnostics** | Settings › General › Diagnostics puts one block on the clipboard for an issue: version, macOS, chip, displays, the two grants, hotkeys, settings, and the last failure's reason. Your user name is replaced by `~`; nothing from any capture; nothing is sent. |
 | **Nothing to notice** | No Dock icon. Idle memory under 30 MB. Locant never appears in its own captures. |
 
@@ -260,7 +261,10 @@ the hotkey.
 - **Apps:** the iOS Simulator, Mac apps in SwiftUI and AppKit, and Electron.
 
 The payload is plain Markdown, so most agents take it on paste; Claude Code, Cursor, and Codex can also
-fetch it over MCP. What each one did, and when it was run:
+fetch it over MCP.
+
+<details>
+<summary><b>What each agent did, and when it was tested</b></summary>
 
 | Agent | Over MCP | On paste | Tested |
 |---|---|---|---|
@@ -276,11 +280,19 @@ fetch it over MCP. What each one did, and when it was run:
 Statuses say "untested" until someone tests them. A report of what your agent did with a payload, or
 over MCP, is a welcome issue.
 
+</details>
+
 Ran it on a Mac that is not mine? The [tester form](https://github.com/Malik1942/locant/issues/new?template=tester.yml)
 takes two minutes, and [`docs/rc-checklist.md`](docs/rc-checklist.md) lists what to try. Reports from a
 Mac on macOS 15, an Intel Mac, a non-English system, or a second display are the ones still missing.
 
 ## Known limitations
+
+SwiftUI, AppKit, and the iOS Simulator work best. Figma, games, and custom-drawn interfaces expose little
+of their structure; there the agent gets the image and your note, and the payload says so.
+
+<details>
+<summary><b>The full list</b>: Electron, the Simulator, web pages, source lines, menus, hover</summary>
 
 - Element quality follows the target app. SwiftUI, AppKit, and the iOS Simulator work well. Electron
   and Chromium apps (Claude, VS Code, Slack, Chrome) build their tree only when asked; Locant asks when
@@ -318,6 +330,8 @@ Mac on macOS 15, an Intel Mac, a non-English system, or a second display are the
   the outline is of what is behind. A web element that has left the page gets no source line.
 - Snap and Cut open on a normal window, or on the device's screen in Xcode 27's Device Hub; on the
   desktop, the menu bar, or the Dock they open on the largest element there is.
+
+</details>
 
 ## Under the hood
 
@@ -513,7 +527,7 @@ Locant was called Deixis until Sep 14, 2026; tags up to v0.6.1 carry the old nam
 
 ## Contributing
 
-Solo project; issues and PRs are welcome. The most useful bug report is the JSON sidecar of the capture
+Issues and PRs are welcome. The most useful bug report is the JSON sidecar of the capture
 that went wrong, plus the name of the app you pointed at.
 
 Questions, ideas, or something you built with it go in
