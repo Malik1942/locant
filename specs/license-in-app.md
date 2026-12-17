@@ -92,7 +92,7 @@ for as long as that is true:
 
 - **Get a License** opens `https://www.malikzhang.com/#contact`. The address is one constant, so a page with a price can replace it.
 - **I Have a License** stores that answer and ends the reminders. Locant takes your word for it.
-- It never opens over a capture, a paste in flight, or another alert. It waits until Locant is idle (`waitForIdle`, R111).
+- It never opens over a capture, a paste in flight, an update being installed, or another alert. It waits until Locant is idle (`waitForIdle`, R111).
 - While Locant runs, it checks once a day, as the update check does.
 
 **R228. Settings › General.** The group with the version gains two rows after it:
