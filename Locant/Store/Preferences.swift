@@ -162,6 +162,9 @@ final class Preferences {
         static let completesPaste = "completesPaste" // specs/handoff.md R83
         static let trackpadTaps = "trackpadTaps" // v0.8.1 R61
         static let sounds = "sounds" // v0.8.1 R61
+        static let licenseUse = "licenseUse" // specs/license-in-app.md R229
+        static let trialStarted = "trialStarted"
+        static let lastLicenseReminder = "lastLicenseReminder"
     }
 
     /// The actions that can carry a hotkey (R29), in menu and ring order; each one's digit is its position here.
@@ -356,6 +359,27 @@ final class Preferences {
         }
     }
 
+    /// specs/license-in-app.md R224: the answer; nil until there is one, and every launch asks until then.
+    private(set) var licenseUse: LicenseUse? {
+        didSet { defaults.set(licenseUse?.rawValue, forKey: Key.licenseUse) }
+    }
+
+    /// R226: when the trial for work began. Written once, so leaving Work and coming back starts no second trial.
+    private(set) var trialStarted: Date? {
+        didSet { defaults.set(trialStarted, forKey: Key.trialStarted) }
+    }
+
+    /// R227: when the trial's end was last said.
+    var lastLicenseReminder: Date? {
+        didSet { defaults.set(lastLicenseReminder, forKey: Key.lastLicenseReminder) }
+    }
+
+    /// Stores the answer. The first Work starts the trial.
+    func setLicenseUse(_ use: LicenseUse, now: Date = .now) {
+        licenseUse = use
+        if use == .work, trialStarted == nil { trialStarted = now }
+    }
+
     var captureFolderURL: URL { URL(filePath: captureFolder, directoryHint: .isDirectory) }
 
     init(defaults: UserDefaults = .standard) {
@@ -390,6 +414,9 @@ final class Preferences {
         sounds = defaults.object(forKey: Key.sounds) as? Bool ?? true
         lastUpdateCheck = defaults.object(forKey: Key.lastUpdateCheck) as? Date
         skippedUpdateVersion = defaults.string(forKey: Key.skippedUpdateVersion)
+        licenseUse = defaults.string(forKey: Key.licenseUse).flatMap(LicenseUse.init(rawValue:))
+        trialStarted = defaults.object(forKey: Key.trialStarted) as? Date
+        lastLicenseReminder = defaults.object(forKey: Key.lastLicenseReminder) as? Date
         if let data = defaults.data(forKey: Key.actionHotkeySettings), let stored = try? JSONDecoder().decode([String: ActionHotkeySetting].self, from: data) {
             actionHotkeySettings = stored
         } else if let data = defaults.data(forKey: Key.actionHotkeys), let legacy = try? JSONDecoder().decode([String: Hotkey].self, from: data) {
