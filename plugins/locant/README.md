@@ -47,4 +47,5 @@ resolved, and Locant keeps it past its retention period.
 
 ## License
 
-MIT, like Locant.
+The same as [Locant's](https://github.com/Malik1942/locant#license): free for individuals, and a 31-day trial
+for work at a company or for a client.

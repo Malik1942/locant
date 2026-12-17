@@ -11,14 +11,14 @@
   <b>Point, don't describe.</b><br>
   Point at one element in a Mac app, an iPhone app in the iOS Simulator, or a web page, and say what should change.<br>
   Claude Code, Cursor, or Codex gets that element by name, with its image, your note, and often its source line.<br>
-  Free, open source, macOS 15+, Apple silicon and Intel. MCP server built in.
+  Free for individuals, macOS 15+, Apple silicon and Intel. MCP server built in.
 </p>
 
 <p align="center">
   <a href="https://github.com/Malik1942/locant/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Malik1942/locant?label=release&color=0A84FF"></a>
   <img alt="macOS 15+" src="https://img.shields.io/badge/macOS-15%2B-black?logo=apple">
   <a href="https://github.com/Malik1942/locant/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Malik1942/locant/total?color=0A84FF"></a>
-  <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
+  <a href="LICENSE"><img alt="PolyForm Noncommercial" src="https://img.shields.io/badge/license-PolyForm_Noncommercial-blue"></a>
 </p>
 
 <p align="center">
@@ -535,4 +535,15 @@ Questions, ideas, or something you built with it go in
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+**Free for individuals.** Personal, noncommercial use is free under the
+[PolyForm Noncommercial License](LICENSE), which also covers charities, schools, public research, and
+government. One person building their own products, paid ones included, is free under an
+[added permission](LICENSE-INDIVIDUALS.md).
+
+**For work at a company or for a client:** try it free for 31 days under the
+[PolyForm Free Trial License](LICENSE-TRIAL.md). After that you need a commercial license;
+[write to me](https://www.malikzhang.com/#contact).
+
+The source is here to read, build, and change on those terms, which makes it source-available, not
+open source. Versions up to 1.4.1, and code published here before the license changed, stay under the
+[MIT License](https://github.com/Malik1942/locant/blob/v1.4.1/LICENSE).
