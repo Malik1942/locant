@@ -4,7 +4,8 @@ Every release is a signed, notarized `Locant.dmg` on [GitHub Releases](https://g
 
 ## Unreleased
 
-- **A paste into Claude's Chat keeps the text.** Claude's Chat took the image of a capture and dropped the note and everything else Locant wrote, while its Code kept both. Claude now gets what Cursor, Codex, and Grok Bot already get: your ⌘V pastes the text, and Locant adds the image right after. This is the Claude app; claude.ai in a browser still keeps only the image.
+- **A paste of a capture keeps both halves, in any message box.** Most agents keep only half of a capture: Claude's Chat, Gemini, and Muse took the image and dropped your note and everything else Locant wrote, and ChatGPT took the text and dropped the image. Your ⌘V now pastes the text, and Locant adds the image right after, wherever the caret is in a message box. Until now this worked only in Cursor, Codex, and Grok Bot, by name. Terminals, code editors, and one-line fields get what they got before.
+- **Grok Bot no longer loses the image.** Grok Bot 1.9.0 reads a pasted image twice, and Locant put the clipboard back between the two reads. Locant now leaves each half in place for 200 ms after it is read.
 
 ## 1.4.1 (2026-11-27)
 

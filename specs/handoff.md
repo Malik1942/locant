@@ -17,13 +17,17 @@ many hotkeys.
 **Revision 4:** Dec 16, 2026, after Malik pasted a capture into Claude's Chat and got the image alone: Claude joins the
 apps R83 lists. Its Chat and its Code are one app with one bundle id and two message boxes, and they differ: Chat keeps
 only the image of Return's item, Code keeps both halves. The Sep 19 dogfood row below does not say which it was.
+**Revision 5:** Dec 16, 2026, after a run in every agent on Malik's Mac and his goal, a hand-off that works anywhere:
+R83 no longer waits for an app to be listed. A ⌘V of a capture is made whole wherever the caret is in a message box.
+Text and then image landed whole in every box tried; which half one item loses depends on the app, and a list can only
+ever name the apps someone has already run.
 **Scope of this spec:** how a capture reaches an agent's message box whole: after Return while Paste into your agent
 (`specs/v0.8.1-paste.md`, R63) is on (R80, R81, R82), on the user's own ⌘V (R83), and the words (R84).
 **Out of scope:** any way to choose a target other than pasting there: a menu, dragging the note onto a window, a
-per-capture key. Terminals: a terminal takes the Markdown from an ordinary ⌘V, and Locant does nothing there. Browser
-chats, Antigravity, and Gemini: each joins R83 after a calibration run of its own; until then a paste there is what it
-is today. Paste from the Edit menu or a context menu, which Locant does not see. Claude Code's own ⌃V image paste. An
-"attached" mark on the `Image:` line: an app can read a type and still drop it, so Locant cannot know the image landed,
+per-capture key. Terminals: a terminal takes the Markdown from an ordinary ⌘V, and Locant does nothing there. An HTML
+copy of the text in Return's item: it makes claude.ai keep both halves, but it turns Grok Bot from the image alone to
+the text alone and changes nothing in Gemini and Muse (Dec 16). New targets for Paste into your agent (R63). Paste from
+the Edit menu or a context menu, which Locant does not see. Claude Code's own ⌃V image paste. An "attached" mark on the `Image:` line: an app can read a type and still drop it, so Locant cannot know the image landed,
 and a wrong mark would make the agent skip its only copy. MCP. Deep links that open a new chat (Cursor, Codex, and
 Claude Code have them; text only, never an existing conversation).
 
@@ -47,7 +51,24 @@ took a screenshot. Nothing was sent; every draft was cleared and the clipboard r
 | Antigravity 2.15.0 | both | both |
 | Terminal | the Markdown, as one bracketed paste | the Markdown; the PNG is never read |
 
-The Dec 16 rows were run twice: in claude.ai in Chrome, with paste events made in the page, and in the Claude app with
+Run on Dec 16, 2026, in the apps themselves with a real ⌘V, nothing sent, every draft cleared:
+
+| Where | Return's one item, PNG + Markdown | The Markdown alone, then the PNG alone |
+|---|---|---|
+| Grok Bot 1.9.0 | the image | both |
+| Gemini 1.156.8, the Mac app | the image | both |
+| Muse 17.2 | the image | both |
+| ChatGPT 26.1212, in Codex and in ChatGPT | the Markdown | both |
+| ChatGPT Classic 1.2026.184 | the Markdown | both |
+| Antigravity 2.41.1 | both | both |
+| Notes | the image | both |
+| Mail, a new message | the image | both |
+| Slack, a new message | both | both |
+| TextEdit, a plain-text file | not run | the Markdown; the image is ignored |
+
+Grok Build is Cursor: the same app and bundle id, which renames itself while it runs.
+
+The two Claude rows of Dec 16 were run twice: in claude.ai in Chrome, with paste events made in the page, and in the Claude app with
 a posted ⌘V. Both agree; the one item into the app's Code was not run there.
 
 R63 pastes into Cursor and Codex today, so with the option on, Cursor gets the picture without the note or the
@@ -78,6 +99,10 @@ the text in place.
   after ⌘V in every app. Locant waits for it up to 1 s. A read before the ⌘V does not count; when there was one (a
   history that ignores the marker), the pasteboard has cached the data and no receipt can come, so Locant waits 300 ms
   instead.
+- **An item stays 200 ms after its read.** An app may read it twice. On Dec 16 Grok Bot 1.9.0 lost the image when
+  Return's item went back right after the first read: 8 of 8 times with a picture of 1 MB or more, some of the time with
+  one of 10 KB. With the image left for 50 ms more it landed 8 of 8 times, up to 7.6 MB. Until then Locant waited 120 ms
+  after the text's read and no time after the image's.
 - **A read is not a keep.** Grok Bot and Cursor read the Markdown and dropped it. The receipt times the next step; it
   never judges what landed.
 - **No receipt.** For the text: nothing more is pasted, and the toast says `Copied · Cursor didn't take the paste`.
@@ -111,22 +136,37 @@ the message box; ChatGPT reported no focus until its tree was built; and R63's d
 Cursor's editor).
 
 **R83. Your ⌘V, made whole.** The user chooses where a capture goes by pasting it there. While the clipboard still
-holds a capture's item, a ⌘V in a listed agent pastes the text with the user's own keystroke, and Locant adds the image.
+holds a capture's item, a ⌘V in a message box pastes the text with the user's own keystroke, and Locant adds the image.
 - **When.** A key-down of ⌘V with no other modifier and no repeat (the V of the current layout, as R63 finds it); the
-  frontmost app is listed; the clipboard's change count is that of Locant's newest capture item (Return's, or the one a
-  hand-off put back); no capture is open and no hand-off is in flight. Otherwise nothing happens and the key passes, as
-  every key does today.
-- **Listed:** the apps a calibration run showed dropping a half: Cursor, Codex, Grok Bot (Oct 1), and Claude (Dec 16),
-  whose Chat keeps only the image. Claude's Code keeps both halves either way, and the bundle id cannot tell the two
-  apart, so both get the text and then the image. Antigravity, which Malik asked to add, is not listed: its run on
-  Oct 1 showed it keeps both. An app joins after a run of its own.
+  clipboard's change count is that of Locant's newest capture item (Return's, or the one a hand-off put back); no
+  capture is open and no hand-off is in flight; and the caret is in a message box, or the frontmost app is one of
+  R63's agents. Otherwise nothing happens and the key passes, as every key does today.
+- **A message box** is the frontmost app's focused element when all of these hold:
+  - its role is `AXTextArea`, or it is an `AXWebArea` whose value can be set (the body of a Mail message; a page that
+    is only read cannot be set). A one-line `AXTextField` or an `AXComboBox`, such as an address bar, a search field,
+    or Slack's To: field, is not one;
+  - it is at least 40 by 10 points. A canvas catches keys in a hidden element: Figma's is 1 by 1;
+  - it is not a code editor (R82's test, and CodeMirror's `cm-content`) and not a terminal pane (`xterm-helper-textarea`);
+  - the app is not a terminal, Xcode, or a JetBrains IDE, which are left alone by bundle id: their text area is the
+    shell or the code.
+- **Agent apps** are R63's five: Claude, Cursor, Codex, Grok Bot, and Antigravity. They need no read at the key, since
+  a focus that cannot be read yet (ChatGPT's tree took 2 s to appear) must not cost them the text. In their code
+  editors and terminal panes the text alone is pasted, as before. Antigravity keeps both halves either way.
+- **When the focus cannot be read** in any other app, nothing happens: the paste is what it is today. The rule can miss
+  a message box; it never makes a paste worse than the app's own.
+- **Reading the focus in time.** The read happens inside the key tap, only once everything else in "When" holds, so an
+  ordinary ⌘V costs nothing. Measured Dec 16 on 24 running apps: 0.1 to 0.6 ms, after a first contact of 22 to 85 ms.
+  So when an app comes forward while the clipboard holds a capture, Locant asks for its accessibility tree (R169's
+  `warm`) and makes that first contact then. At the key, one message waits at most 100 ms and the whole read 150 ms;
+  past that the focus counts as unread.
+- **Nothing new reaches the app.** Both halves were in the item the user pasted; the app is offered the same bytes, one
+  type at a time.
 - **At the key.** Inside the key tap, before the key reaches the app, Locant writes the text item (R81's one-type
-  item) and lets the key pass untouched: the app pastes the Markdown from the user's own keystroke, wherever the caret
-  is. Measured Oct 1: the write takes 0.11 ms (median of 200; 1.95 ms at most), and the tap runs on the main run loop.
+  item) and lets the key pass untouched: the app pastes the Markdown from the user's own keystroke. Measured Oct 1: the write takes 0.11 ms (median of 200; 1.95 ms at most), and the tap runs on the main run loop.
   Locant never swallows, delays, or re-posts the user's key.
-- **Then.** On the text's receipt (R81), if the app is still frontmost and its focused element is editable text that
-  is not a code editor (R82's test), Locant writes the image item and posts one ⌘V of its own, marked as R63's are. In
-  a code editor, a terminal pane, or any other field, the text is all that is pasted. Then Return's item goes back, and
+- **Then.** On the text's receipt (R81), if the app is still frontmost and the caret is in a message box (read again,
+  by the same definition), Locant writes the image item and posts one ⌘V of its own, marked as R63's are. Anywhere else
+  the text is all that is pasted. A plain-text box ignores the image, perhaps with the system's alert sound. Then Return's item goes back, and
   its change count is the capture's again, so the capture can be pasted elsewhere the same way.
 - **When it fails.** No receipt for the text (the paste went nowhere): Return's item goes back and nothing else
   happens. Anything after the text fails: the text is already in place, which is the half that matters. R81's rules on
@@ -143,11 +183,12 @@ holds a capture's item, a ⌘V in a listed agent pastes the text with the user's
 - Settings › Agents › Paste into your agent: "After Return, Locant pastes the capture into the agent you used last: the
   text, then the image. Locant never sends it; you do." Footnote: "Off, the capture waits on the clipboard: paste it into
   the conversation you want. In Cursor, Codex, and Grok Bot, Locant adds the image after your paste."
+- No toast and no Settings text for R83: the paste itself is the feedback.
 - Toasts: `Copied · Cursor didn't take the paste` and `Copied · no message box in Cursor` join R63's; the others are
   unchanged.
 - README, Under the hood: the sentence that every other key passes through untouched gains what is now also true: after
-  a ⌘V of a capture in Cursor, Codex, or Grok Bot, Locant posts one paste of its own, for the image. Works where you
-  paste: the On paste cells for Cursor and Grok Bot, and a row for the Codex app, say both halves arrive, with the date.
+  a ⌘V of a capture in a message box, Locant posts one paste of its own, for the image. Works where you paste: the On
+  paste cells say both halves arrive, with the version and the date of the run, for each app that was run.
 - Site: unchanged until the release that carries this; it describes the download. Then the Grok Bot row no longer
   says a paste carries only the image.
 - `plugins/locant/README.md`: the line saying Paste into your agent never pastes into Grok Bot goes.
@@ -155,15 +196,15 @@ holds a capture's item, a ⌘V in a listed agent pastes the text with the user's
 
 ## 3. Layout
 
-- `Locant/Payload/AgentPaste.swift`, pure and tested: Grok Bot in `bundleIds`; the apps R83 lists; the steps (text,
-  then image); the code-editor test; the message-box choice over plain values (role, DOM classes, frame, focused); R83's
-  "when" as one pure predicate; the two new toast texts. `AgentPaster` performs R80's two pastes and R83's one.
+- `Locant/Payload/AgentPaste.swift`, pure and tested: Grok Bot in `bundleIds`; R83's message box over plain values
+  (role, settable, size, DOM classes) and the apps it leaves alone; the steps (text, then image); the code-editor test; the message-box choice over plain values (role, DOM classes, frame, focused); R83's
+  "when" as one pure predicate, which asks for the focus last; the two new toast texts. `AgentPaster` performs R80's two pastes and R83's one.
   The window list, the picks, the menu model, and the terminal list of the first R83 go.
 - `Locant/Payload/HandoffPasteboard.swift`: the one-type lazy item with the transient marker, the receipt (a data
   provider with an async wait and the 1 s and 300 ms limits), the change-count bookkeeping, and the write-back through
   `PasteboardWriter.write(markdown:png:)`.
-- `Locant/Resolve/AccessibilityReader.swift`: find and focus the message box in a window (R82); whether the focused
-  element takes an image paste (R83). The window tokens of the first R83 go.
+- `Locant/Resolve/AccessibilityReader.swift`: find and focus the message box in a window (R82); the focused element as
+  plain values, with a time limit, callable from the key tap (R83); the first contact when an app comes forward. The window tokens of the first R83 go.
 - `Locant/Capture/KeyEventTap.swift`: a second handler for R83, asked before the hotkeys, which never swallows.
 - `Locant/Capture/SelectionOverlay.swift`: the label's click and menu go; the middle cut of a long title stays.
 - `Locant/App/AppState.swift`: the newest capture's Markdown, PNG, and change count, kept in memory for R83; the
@@ -175,11 +216,16 @@ holds a capture's item, a ⌘V in a listed agent pastes the text with the user's
 
 - `AgentPasteTests`: Grok Bot is an agent; the steps are text, then image; `isCodeEditor` is true for Monaco's classes
   and false for tiptap, ProseMirror, and none; the message box is the focused editable area when it is not a code
-  editor, else the lowest editable area that is not one, and none when only a code editor is editable; R83's predicate
-  is true only for a plain ⌘V key-down, not repeated, in a listed app, with the capture's change count, idle, and the
-  setting on, and false for Antigravity, for ⌘⇧V, and after anything else was copied; the new toast texts.
+  editor, else the lowest editable area that is not one, and none when only a code editor is editable; R83's message box
+  is true for the boxes read on Dec 16 (Slack's, Notes', Mail's, a tiptap one) and false for a text field, a combo box,
+  Figma's 1 by 1 target, a page that is only read, Monaco, CodeMirror, and xterm; R83's predicate is true only for a
+  plain ⌘V key-down, not repeated, with the capture's change count, idle, and the setting on, in an agent without
+  asking for the focus or in any other app whose focus is a message box, and false in a terminal, in Xcode, with an
+  unread focus, for ⌘⇧V, and after anything else was copied, none of which asks for the focus before the cheaper tests
+  fail; the new toast texts.
 - `HandoffPasteboardTests`, on a private named pasteboard released after each test: a one-type item carries the
-  transient marker; reading the type fires the receipt; a read before the paste is not a receipt; the change-count
+  transient marker; reading the type fires the receipt, which comes only after the item has stayed its 200 ms; a read
+  before the paste is not a receipt; the change-count
   check stops on a foreign write.
 - `PreferencesTests`: `completesPaste` defaults to true and round-trips.
 - The existing tests pass.
@@ -196,7 +242,21 @@ holds a capture's item, a ⌘V in a listed agent pastes the text with the user's
   app's Chat, in its Code, and in Chat again landed the text and then the image each time, nothing sent, the clipboard
   ending with Return's item. With that build quit and the same item still on the clipboard, a ⌘V in Chat landed the
   image alone.
-- By hand, the list as written before that run, with Paste into your agent off: after Return, a ⌘V in the
+- By hand, done Dec 16 for Revision 5 (Paste into your agent off), each with a real capture and one ⌘V: Gemini, Muse,
+  Antigravity, and Codex in ChatGPT landed one copy of the text and one image, nothing sent, the clipboard ending with
+  Return's item. Grok Bot lost the image three times out of three, which led to R81's 200 ms; with it, three out of
+  three landed both. Gemini and Muse ran before that change, which only lengthens the wait.
+- By hand, done later on Dec 16 on the build with the 200 ms, the same way: Notes, a new Mail message, and a new Slack
+  message landed one copy of the text and one image, the clipboard ending with Return's item; TextEdit's plain-text file
+  got the text alone. In Mail's Subject field, a one-line field, the clipboard's change count did not move, so the paste
+  was Mail's own (the text).
+- By hand, done Dec 16 by Malik on the same build, in Dia 1.62.1: a new chat on claude.ai landed one copy of the text and
+  one image (its box is a tiptap `AXTextArea`). Dia's address bar landed both too: it is a chat box of its own, with
+  attachments and a Chat button. Its role was not read.
+- By hand, still to run for Revision 5: the Claude app on this build (its Chat and Code passed on the one before);
+  ChatGPT and Gemini in a browser; Terminal and a plain address bar get what they get today. Figma's canvas was not pasted into (the open file was real work); its focused
+  element, read that day as 1 by 1 points, is a case in `AgentPasteTests`.
+- By hand, the list as written before the Oct 1 run, with Paste into your agent off: after Return, a ⌘V in the
   message box of Cursor, Codex, and Grok Bot lands the text and then the image, nothing sent, and the clipboard ends
   with Return's item; a second ⌘V in another of them does the same; in Cursor's code editor the text alone is pasted
   and no file appears in the folder; in Claude and in Terminal the paste is what it is today; after copying something
@@ -207,4 +267,5 @@ holds a capture's item, a ⌘V in a listed agent pastes the text with the user's
 
 1. Whether the image arriving a moment after the text reads as one paste.
 2. Whether anyone pastes from the Edit menu, where Locant cannot help.
-3. Browser chats, Antigravity, and Gemini: one calibration run each before they join R83.
+3. Whether the image is unwanted anywhere the rule now reaches: a web form that uploads a pasted image at once, or a
+   plain-text box that answers with the alert sound.

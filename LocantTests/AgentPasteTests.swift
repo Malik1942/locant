@@ -89,40 +89,81 @@ final class AgentPasteTests: XCTestCase {
         XCTAssertTrue(AgentPaste.canPaste(focusTook: false, areas: [box]))
     }
 
-    // 10: R83, only a plain ⌘V in a listed app, with the capture still on the clipboard, while idle.
-    func testOnlyAPasteOfTheCaptureInAListedAgentIsCompleted() {
-        func completes(
-            enabled: Bool = true, plainCommandV: Bool = true, isRepeat: Bool = false,
-            frontmost: String? = "com.todesktop.230313mzl4w4u92", clipboard: Int = 7, capture: Int? = 7,
-            idle: Bool = true, inFlight: Bool = false
-        ) -> Bool {
-            AgentPaste.completesPaste(
-                enabled: enabled, plainCommandV: plainCommandV, isRepeat: isRepeat, frontmost: frontmost,
-                clipboardCount: clipboard, captureCount: capture, idle: idle, inFlight: inFlight
-            )
-        }
-        XCTAssertTrue(completes())
-        XCTAssertTrue(completes(frontmost: "com.openai.codex"))
-        XCTAssertTrue(completes(frontmost: "com.anysphere.sand"))
-        XCTAssertTrue(completes(frontmost: "com.anthropic.claudefordesktop")) // its Chat drops the text
-        XCTAssertFalse(completes(frontmost: "com.google.antigravity")) // keeps both halves itself
-        XCTAssertFalse(completes(frontmost: "com.apple.Terminal"))
-        XCTAssertFalse(completes(frontmost: nil))
-        XCTAssertFalse(completes(enabled: false))
-        XCTAssertFalse(completes(plainCommandV: false)) // ⌘⇧V, or another key
-        XCTAssertFalse(completes(isRepeat: true))
-        XCTAssertFalse(completes(clipboard: 8)) // something else was copied since
-        XCTAssertFalse(completes(capture: nil)) // no capture yet
-        XCTAssertFalse(completes(idle: false))
-        XCTAssertFalse(completes(inFlight: true))
+    /// R83: a focused element as read on this Mac on Dec 16, 2026; the default is a tiptap message box.
+    private func focus(
+        role: String = "AXTextArea", isSettable: Bool = true, width: Double = 600, height: Double = 40,
+        classes: [String] = ["tiptap", "ProseMirror"], ancestorClasses: [[String]] = []
+    ) -> AgentPaste.Focus {
+        .init(role: role, isSettable: isSettable, width: width, height: height, classes: classes, ancestorClasses: ancestorClasses)
     }
 
-    // 11: R83, the image follows only into a message box: not code, not a terminal pane, not a button.
-    func testTheImageFollowsOnlyIntoAMessageBox() {
-        XCTAssertTrue(AgentPaste.takesImagePaste(editable: true, classes: ["tiptap", "ProseMirror"], ancestorClasses: [["ui-prompt-input-editor"]]))
-        XCTAssertFalse(AgentPaste.takesImagePaste(editable: false, classes: ["tiptap", "ProseMirror"], ancestorClasses: []))
-        XCTAssertFalse(AgentPaste.takesImagePaste(editable: true, classes: ["xterm-helper-textarea"], ancestorClasses: []))
-        XCTAssertFalse(AgentPaste.takesImagePaste(editable: true, classes: ["inputarea", "monaco-mouse-cursor-text"], ancestorClasses: []))
-        XCTAssertFalse(AgentPaste.takesImagePaste(editable: true, classes: [], ancestorClasses: [["monaco-editor"]]))
+    // 10: R83, only a plain ⌘V with the capture still on the clipboard, while idle.
+    func testOnlyAPasteOfTheCaptureIsCompleted() {
+        func completes(
+            enabled: Bool = true, plainCommandV: Bool = true, isRepeat: Bool = false, frontmost: String? = "com.meta.endo",
+            clipboard: Int = 7, capture: Int? = 7, idle: Bool = true, inFlight: Bool = false
+        ) -> (completes: Bool, askedForFocus: Bool) {
+            var asked = false
+            let result = AgentPaste.completesPaste(
+                enabled: enabled, plainCommandV: plainCommandV, isRepeat: isRepeat, frontmost: frontmost,
+                clipboardCount: clipboard, captureCount: capture, idle: idle, inFlight: inFlight
+            ) {
+                asked = true
+                return focus()
+            }
+            return (result, asked)
+        }
+        XCTAssertTrue(completes().completes)
+        // The focus is asked for last: an ordinary ⌘V never waits for another app's answer.
+        for refused in [
+            completes(frontmost: nil), completes(enabled: false), completes(plainCommandV: false), // ⌘⇧V, or another key
+            completes(isRepeat: true), completes(clipboard: 8), // something else was copied since
+            completes(capture: nil), completes(idle: false), completes(inFlight: true),
+        ] {
+            XCTAssertFalse(refused.completes)
+            XCTAssertFalse(refused.askedForFocus)
+        }
+    }
+
+    // 11: R83, any app whose caret is in a message box; an agent without asking, since a tree still
+    // being built must not cost it the text; never a terminal or a native code editor.
+    func testWhereAPasteIsCompleted() {
+        func completes(_ bundleId: String, focus: AgentPaste.Focus?) -> Bool {
+            AgentPaste.completesPaste(
+                enabled: true, plainCommandV: true, isRepeat: false, frontmost: bundleId,
+                clipboardCount: 7, captureCount: 7, idle: true, inFlight: false
+            ) { focus }
+        }
+        for app in ["com.google.GeminiMacOS", "com.meta.endo", "com.openai.chat", "com.google.Chrome", "com.apple.Notes", "com.example.next-agent"] {
+            XCTAssertTrue(completes(app, focus: focus()), app)
+            XCTAssertFalse(completes(app, focus: nil), app) // unread: the app's own paste
+            XCTAssertFalse(completes(app, focus: focus(role: "AXGroup")), app)
+        }
+        for agent in AgentPaste.bundleIds {
+            XCTAssertTrue(completes(agent, focus: nil), agent)
+        }
+        for other in [
+            "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "com.cmuxterm.app", "dev.warp.Warp-Stable",
+            "net.kovidgoyal.kitty", "org.alacritty", "com.github.wez.wezterm", "com.apple.dt.Xcode", "com.jetbrains.intellij",
+        ] {
+            XCTAssertFalse(completes(other, focus: focus(classes: [])), other)
+        }
+    }
+
+    // 12: R83, what counts as a message box. The sizes and roles are the ones read on Dec 16, 2026.
+    func testAMessageBoxIsAVisibleTextArea() {
+        XCTAssertTrue(AgentPaste.isMessageBox(focus()))
+        XCTAssertTrue(AgentPaste.isMessageBox(focus(width: 841, height: 38, classes: ["ql-editor", "ql-blank"]))) // Slack
+        XCTAssertTrue(AgentPaste.isMessageBox(focus(width: 491, height: 592, classes: []))) // Notes
+        XCTAssertTrue(AgentPaste.isMessageBox(focus(role: "AXWebArea", width: 543, height: 465, classes: []))) // Mail, a new message
+        XCTAssertFalse(AgentPaste.isMessageBox(focus(role: "AXWebArea", isSettable: false, width: 963, height: 184, classes: []))) // Mail, reading
+        XCTAssertFalse(AgentPaste.isMessageBox(focus(role: "AXTextField")))
+        XCTAssertFalse(AgentPaste.isMessageBox(focus(role: "AXComboBox", width: 776, height: 21, classes: ["input__dViuc"]))) // Slack, To:
+        XCTAssertFalse(AgentPaste.isMessageBox(focus(role: "AXGroup", width: 1, height: 1, classes: ["focus-target"]))) // Figma's canvas
+        XCTAssertFalse(AgentPaste.isMessageBox(focus(width: 1, height: 1, classes: []))) // a canvas's hidden text area
+        XCTAssertFalse(AgentPaste.isMessageBox(focus(classes: ["xterm-helper-textarea"])))
+        XCTAssertFalse(AgentPaste.isMessageBox(focus(classes: ["inputarea", "monaco-mouse-cursor-text"])))
+        XCTAssertFalse(AgentPaste.isMessageBox(focus(classes: [], ancestorClasses: [["monaco-editor"]])))
+        XCTAssertFalse(AgentPaste.isMessageBox(focus(classes: ["cm-content", "cm-lineWrapping"])))
     }
 }
