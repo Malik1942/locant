@@ -24,6 +24,9 @@ final class PreferencesTests: XCTestCase {
         XCTAssertTrue(p.sounds)
         XCTAssertNil(p.lastUpdateCheck)
         XCTAssertNil(p.skippedUpdateVersion)
+        XCTAssertNil(p.licenseUse)
+        XCTAssertNil(p.trialStarted)
+        XCTAssertNil(p.lastLicenseReminder)
         XCTAssertEqual(p.actionHotkeys, Preferences.defaultActionHotkeys)
         XCTAssertEqual(p.actionHotkeys["point"]?.title, "⌃⌥1")
         XCTAssertEqual(p.actionHotkeys["snap"]?.title, "⌃⌥2")
@@ -46,6 +49,35 @@ final class PreferencesTests: XCTestCase {
         XCTAssertEqual(again.hintCount("launch"), 1)
         XCTAssertEqual(again.hintCount("overlay.point"), 4)
         XCTAssertEqual(again.hintCount("color"), 0)
+    }
+
+    // specs/license-in-app.md R226: the trial starts with the first Work answer, and only once.
+    func testTheTrialStartsOnce() {
+        let defaults = isolatedDefaults()
+        let p = Preferences(defaults: defaults)
+        let first = Date(timeIntervalSince1970: 1_797_500_000), later = first.addingTimeInterval(40 * 86_400)
+        p.setLicenseUse(.personal, now: first)
+        XCTAssertNil(p.trialStarted, "Personal starts no trial")
+        p.setLicenseUse(.work, now: first)
+        p.setLicenseUse(.personal, now: later)
+        p.setLicenseUse(.work, now: later)
+        XCTAssertEqual(p.trialStarted, first)
+
+        let again = Preferences(defaults: defaults)
+        XCTAssertEqual(again.licenseUse, .work)
+        XCTAssertEqual(again.trialStarted, first)
+        again.setLicenseUse(.work, now: later)
+        XCTAssertEqual(again.trialStarted, first, "a relaunch does not start a second trial")
+        again.lastLicenseReminder = later
+        XCTAssertEqual(Preferences(defaults: defaults).lastLicenseReminder, later)
+    }
+
+    // R228: "Work, licensed" chosen before any trial starts none.
+    func testALicenseStartsNoTrial() {
+        let p = Preferences(defaults: isolatedDefaults())
+        p.setLicenseUse(.licensed)
+        XCTAssertEqual(p.licenseUse, .licensed)
+        XCTAssertNil(p.trialStarted)
     }
 
     // R29: a recorded hotkey and a cleared one both survive a relaunch; the rest stay default.

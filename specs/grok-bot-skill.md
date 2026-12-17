@@ -84,7 +84,8 @@ version.
 
 **R65 The plugin.** `plugins/locant/.cursor-plugin/plugin.json`: `name` `locant`, `description`,
 `version` `1.0.0`, `author` `{ "name": "Malik Zhang" }`, `homepage` https://locant.malikzhang.com,
-`repository` https://github.com/Malik1942/locant, `license` `MIT`, `keywords`
+`repository` https://github.com/Malik1942/locant, `license` `PolyForm-Noncommercial-1.0.0` (`MIT` until
+Dec 17, 2026), `keywords`
 `["macos", "accessibility", "screenshot", "ui", "grok-bot"]`, `logo` `assets/logo.png`.
 Skills are found in `skills/`; the manifest doesn't list them. No MCP server: in Grok Bot a plugin's
 server would start on the bot's computer and fail as in §1. `.cursor-plugin/marketplace.json` at the

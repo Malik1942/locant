@@ -2,6 +2,11 @@
 
 Every release is a signed, notarized `Locant.dmg` on [GitHub Releases](https://github.com/Malik1942/locant/releases). From 1.4.0 on, Locant installs it for you from the update alert; your permissions carry over.
 
+## Unreleased
+
+- **Locant has a new license.** It leaves MIT for the PolyForm Noncommercial License. It stays free for individuals, also when you build a product you sell, and for schools, charities, public research, and government. For work at a company or for a client, try it free for 31 days; after that it needs a commercial license. Versions up to 1.4.1 stay MIT. The README's License section has the terms.
+- **Locant asks how you use it, once.** The first time this version opens, it asks whether you use it for personal projects or for work. For work, it says when the 31 days are over. No feature stops or slows down, and the answer never leaves your Mac. Settings › General changes it.
+
 ## 1.4.1 (2026-11-27)
 
 - **Agents reach for Locant when you say "this".** The MCP server's instructions and its four tools now say when to call them, not only what they return: when you refer to something on screen the agent can't see ("this", "that button", "here", in any language), or ask to change part of an app or a page without giving a screenshot or a file. The agent fetches your latest capture before it asks you for a screenshot, and checks how old it is. Agents that load tools only when they need them, such as Claude Code with tool search, now find Locant's tools from those words.
