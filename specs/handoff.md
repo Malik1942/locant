@@ -14,6 +14,9 @@ someone with one agent, off by default, with the plain label R63 had. No ⌘↩ 
 many hotkeys.
 **Revision 3:** Oct 1, 2026, at the pull request: 0.9.1 was released the same day without this work, so the file is
 `specs/handoff.md`, named for what it is, as `specs/ball-edges.md` is; it ships in the release after 0.9.1.
+**Revision 4:** Dec 16, 2026, after Malik pasted a capture into Claude's Chat and got the image alone: Claude joins the
+apps R83 lists. Its Chat and its Code are one app with one bundle id and two message boxes, and they differ: Chat keeps
+only the image of Return's item, Code keeps both halves. The Sep 19 dogfood row below does not say which it was.
 **Scope of this spec:** how a capture reaches an agent's message box whole: after Return while Paste into your agent
 (`specs/v0.8.1-paste.md`, R63) is on (R80, R81, R82), on the user's own ⌘V (R83), and the words (R84).
 **Out of scope:** any way to choose a target other than pasting there: a menu, dragging the note onto a window, a
@@ -36,11 +39,16 @@ took a screenshot. Nothing was sent; every draft was cleared and the clipboard r
 | Agent | Return's one item, PNG + Markdown | The Markdown alone, then the PNG alone |
 |---|---|---|
 | Claude 2.19675 | both (dogfood, Sep 19) | not run: the app was in use |
+| Claude 19.28495.1, Chat, Dec 16 | the image; **the Markdown is dropped** | both |
+| Claude 19.28495.1, Code, Dec 16 | both, in the browser | both |
 | Cursor 3.22.12, Agents window | the image; **the Markdown is dropped** | both |
 | Codex in ChatGPT 26.928 | the Markdown; **the image is dropped** | both |
 | Grok Bot 0.63.0 | the image; **the Markdown is dropped** | both |
 | Antigravity 2.15.0 | both | both |
 | Terminal | the Markdown, as one bracketed paste | the Markdown; the PNG is never read |
+
+The Dec 16 rows were run twice: in claude.ai in Chrome, with paste events made in the page, and in the Claude app with
+a posted ⌘V. Both agree; the one item into the app's Code was not run there.
 
 R63 pastes into Cursor and Codex today, so with the option on, Cursor gets the picture without the note or the
 identifier. Reading the apps' code predicted Codex wrong (image only); only a run says what an app keeps.
@@ -108,9 +116,10 @@ holds a capture's item, a ⌘V in a listed agent pastes the text with the user's
   frontmost app is listed; the clipboard's change count is that of Locant's newest capture item (Return's, or the one a
   hand-off put back); no capture is open and no hand-off is in flight. Otherwise nothing happens and the key passes, as
   every key does today.
-- **Listed:** the apps a calibration run showed dropping a half: Cursor, Codex, Grok Bot (Oct 1). Claude keeps both
-  halves of Return's item and is not listed; neither is Antigravity, which Malik asked to add and whose run the same
-  evening showed it keeps both too. An app joins after a run of its own.
+- **Listed:** the apps a calibration run showed dropping a half: Cursor, Codex, Grok Bot (Oct 1), and Claude (Dec 16),
+  whose Chat keeps only the image. Claude's Code keeps both halves either way, and the bundle id cannot tell the two
+  apart, so both get the text and then the image. Antigravity, which Malik asked to add, is not listed: its run on
+  Oct 1 showed it keeps both. An app joins after a run of its own.
 - **At the key.** Inside the key tap, before the key reaches the app, Locant writes the text item (R81's one-type
   item) and lets the key pass untouched: the app pastes the Markdown from the user's own keystroke, wherever the caret
   is. Measured Oct 1: the write takes 0.11 ms (median of 200; 1.95 ms at most), and the tap runs on the main run loop.
@@ -168,7 +177,7 @@ holds a capture's item, a ⌘V in a listed agent pastes the text with the user's
   and false for tiptap, ProseMirror, and none; the message box is the focused editable area when it is not a code
   editor, else the lowest editable area that is not one, and none when only a code editor is editable; R83's predicate
   is true only for a plain ⌘V key-down, not repeated, in a listed app, with the capture's change count, idle, and the
-  setting on, and false for Claude, for ⌘⇧V, and after anything else was copied; the new toast texts.
+  setting on, and false for Antigravity, for ⌘⇧V, and after anything else was copied; the new toast texts.
 - `HandoffPasteboardTests`, on a private named pasteboard released after each test: a one-type item carries the
   transient marker; reading the type fires the receipt; a read before the paste is not a receipt; the change-count
   check stops on a foreign write.
@@ -183,6 +192,10 @@ holds a capture's item, a ⌘V in a listed agent pastes the text with the user's
   clipboard ending with Return's item; in Cursor's code editor the text alone was pasted, nothing was attached, and no
   file appeared; after copying something else, ⌘V pasted that and Locant did nothing. Not run: Claude and Terminal
   (not listed, so the paste is the app's own), `completesPaste` off, and a clipboard history.
+- By hand, done Dec 16 on the build that lists Claude (Paste into your agent off): one capture, then a ⌘V in the Claude
+  app's Chat, in its Code, and in Chat again landed the text and then the image each time, nothing sent, the clipboard
+  ending with Return's item. With that build quit and the same item still on the clipboard, a ⌘V in Chat landed the
+  image alone.
 - By hand, the list as written before that run, with Paste into your agent off: after Return, a ⌘V in the
   message box of Cursor, Codex, and Grok Bot lands the text and then the image, nothing sent, and the clipboard ends
   with Return's item; a second ⌘V in another of them does the same; in Cursor's code editor the text alone is pasted

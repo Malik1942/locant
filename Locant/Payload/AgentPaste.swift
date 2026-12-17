@@ -117,9 +117,11 @@ enum AgentPaste {
     }
 
     /// R83: the apps whose message box drops a half of Return's item, each after a calibration run:
-    /// Cursor, Codex, and Grok Bot on Oct 1, 2026. Claude and Antigravity keep both halves and are not
-    /// listed.
+    /// Cursor, Codex, and Grok Bot on Oct 1, 2026, Claude on Dec 16. Claude's Chat keeps only the image;
+    /// its Code keeps both, either way, and shares the bundle id. Antigravity keeps both halves and is
+    /// not listed.
     static let completingBundleIds: Set<String> = [
+        "com.anthropic.claudefordesktop", // Claude
         "com.todesktop.230313mzl4w4u92", // Cursor
         "com.openai.codex", // Codex, installed as ChatGPT.app
         "com.anysphere.sand", // Grok Bot

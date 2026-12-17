@@ -104,8 +104,8 @@ final class AgentPasteTests: XCTestCase {
         XCTAssertTrue(completes())
         XCTAssertTrue(completes(frontmost: "com.openai.codex"))
         XCTAssertTrue(completes(frontmost: "com.anysphere.sand"))
-        XCTAssertFalse(completes(frontmost: "com.anthropic.claudefordesktop")) // keeps both halves itself
-        XCTAssertFalse(completes(frontmost: "com.google.antigravity")) // so does Antigravity
+        XCTAssertTrue(completes(frontmost: "com.anthropic.claudefordesktop")) // its Chat drops the text
+        XCTAssertFalse(completes(frontmost: "com.google.antigravity")) // keeps both halves itself
         XCTAssertFalse(completes(frontmost: "com.apple.Terminal"))
         XCTAssertFalse(completes(frontmost: nil))
         XCTAssertFalse(completes(enabled: false))

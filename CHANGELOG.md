@@ -2,6 +2,10 @@
 
 Every release is a signed, notarized `Locant.dmg` on [GitHub Releases](https://github.com/Malik1942/locant/releases). From 1.4.0 on, Locant installs it for you from the update alert; your permissions carry over.
 
+## Unreleased
+
+- **A paste into Claude's Chat keeps the text.** Claude's Chat took the image of a capture and dropped the note and everything else Locant wrote, while its Code kept both. Claude now gets what Cursor, Codex, and Grok Bot already get: your ⌘V pastes the text, and Locant adds the image right after. This is the Claude app; claude.ai in a browser still keeps only the image.
+
 ## 1.4.1 (2026-11-27)
 
 - **Agents reach for Locant when you say "this".** The MCP server's instructions and its four tools now say when to call them, not only what they return: when you refer to something on screen the agent can't see ("this", "that button", "here", in any language), or ask to change part of an app or a page without giving a screenshot or a file. The agent fetches your latest capture before it asks you for a screenshot, and checks how old it is. Agents that load tools only when they need them, such as Claude Code with tool search, now find Locant's tools from those words.
