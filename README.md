@@ -255,7 +255,8 @@ the hotkey.
 
 ## Works where you work
 
-- **Agents:** Claude Code, Cursor, Codex, Grok Bot, Antigravity, and anything else that takes a paste.
+- **Agents:** Claude, Claude Code, Cursor, Codex, ChatGPT, Gemini, Muse, Grok Bot, Antigravity, and anything else
+  that takes a paste.
 - **Browsers:** Chrome, Safari, Edge, Firefox, Brave, Dia. In Chrome, Edge, Brave, and Dia a local
   React page also gives its component and source line.
 - **Apps:** the iOS Simulator, Mac apps in SwiftUI and AppKit, and Electron.
@@ -271,10 +272,14 @@ fetch it over MCP.
 | Claude Code 2.1.272 | Works: `latest_capture` answered "what did I just point at" with the element, app, and image path | Markdown text; reads the PNG from the `Image:` path | Sep 15, 2026 |
 | Cursor (agent CLI 2026.09) | Works, after `cursor-agent mcp enable locant`; the IDE prompts once instead | Markdown text; reads the path | Sep 15, 2026 |
 | Codex CLI 0.147.0 | Works: same answer; `view_image` opens the path, image blocks are never sent unasked | Markdown text | Sep 15, 2026 |
+| Claude 19.28495.1, the app | | The Markdown and the image, in Chat and in Code: your ⌘V pastes the text, Locant adds the image | Dec 16, 2026 |
+| claude.ai in Dia 1.62.1 | | The Markdown and the image, the same way | Dec 16, 2026 |
 | Cursor 3.23.12, the app | | The Markdown and the image: your ⌘V pastes the text, Locant adds the image | Oct 1, 2026 |
-| Codex in ChatGPT 26.928 | | The Markdown and the image, the same way | Oct 1, 2026 |
-| Grok Bot 0.63.0 | Fails: stdio connectors start on the bot's own cloud computer (`spawn … ENOENT`); the [Locant skill](#in-grok-bot) reads the capture on the Mac instead | The Markdown and the image, the same way | Oct 1, 2026 |
-| Antigravity 2.15.0 | Not connected | The Markdown and the image, from an ordinary paste | Oct 1, 2026 |
+| ChatGPT 26.1212, the app, in Codex | | The Markdown and the image, the same way | Dec 16, 2026 |
+| Gemini 1.156.8, the Mac app | | The Markdown and the image, the same way | Dec 16, 2026 |
+| Muse 17.2 | | The Markdown and the image, the same way | Dec 16, 2026 |
+| Grok Bot 1.9.0 | Fails (tested Oct 1, on 0.63.0): stdio connectors start on the bot's own cloud computer (`spawn … ENOENT`); the [Locant skill](#in-grok-bot) reads the capture on the Mac instead | The Markdown and the image, the same way | Dec 16, 2026 |
+| Antigravity 2.41.1 | Not connected | The Markdown and the image, the same way; it keeps both from an ordinary paste too | Dec 16, 2026 |
 | Gemini CLI | The snippet from Settings › Agents; untested | Markdown text; untested | |
 
 Statuses say "untested" until someone tests them. A report of what your agent did with a payload, or
@@ -336,9 +341,11 @@ of their structure; there the agent gets the image and your note, and the payloa
 ## Under the hood
 
 Locant's event tap matches its hotkeys and passes every other key through untouched; nothing is
-logged. One key it also watches: when you press ⌘V in the message box of Cursor, Codex, or Grok Bot
-while the clipboard still holds a capture, your keystroke pastes the text and Locant posts one paste
-of its own for the image, because those apps keep only half of a capture pasted whole.
+logged. One key it also watches: when you press ⌘V in a message box while the clipboard still holds a
+capture, your keystroke pastes the text and Locant posts one paste of its own for the image, because
+most agents keep only half of a capture pasted whole. To tell a message box from a terminal, a code
+editor, or a canvas, it reads the kind, size, and class names of the element that has the caret, never
+its text, and only while the clipboard holds a capture.
 `defaults write com.malikzhang.deixis completesPaste -bool NO` turns that off. It never talks to the network except the release check and the update you install, and, for a local page's source lines, your own dev server, and stores nothing but its settings
 and the captures you make.
 
