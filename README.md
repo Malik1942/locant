@@ -544,6 +544,9 @@ government. One person building their own products, paid ones included, is free 
 [PolyForm Free Trial License](LICENSE-TRIAL.md). After that you need a commercial license;
 [write to me](https://www.malikzhang.com/#contact).
 
+Locant asks which applies to you the first time it opens. The answer stays on your Mac, and
+Settings › General changes it.
+
 The source is here to read, build, and change on those terms, which makes it source-available, not
 open source. Versions up to 1.4.1, and code published here before the license changed, stay under the
 [MIT License](https://github.com/Malik1942/locant/blob/v1.4.1/LICENSE).
