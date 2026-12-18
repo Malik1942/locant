@@ -92,6 +92,12 @@ enum MarkTracker {
         others.contains { $0.intersects(badge) }
     }
 
+    /// R213: the hover label on its usual side of the outline, or on the other side where the usual one would cover a
+    /// mark's number and the other would not.
+    static func labelSide(usual: CGRect, other: CGRect, numbers: [CGRect]) -> CGRect {
+        covers(usual, others: numbers) && !covers(other, others: numbers) ? other : usual
+    }
+
     enum HoverDraw: Equatable, Sendable {
         case draw(CGRect)
         case keep

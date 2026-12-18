@@ -91,6 +91,24 @@ final class MarkTrackerTests: XCTestCase {
         XCTAssertFalse(MarkTracker.covers(wide, others: [CGRect(x: 600, y: 170, width: 50, height: 50)]))
     }
 
+    // MARK: R213: the hover label leaves the numbers clear
+
+    func testTheHoverLabelMovesToTheOtherSideWhenItsUsualSideCoversANumber() {
+        let usual = CGRect(x: 200, y: 230, width: 90, height: 18)
+        let other = CGRect(x: 200, y: 176, width: 90, height: 18)
+        let number = CGRect(x: 180, y: 232, width: 120, height: 18)
+        XCTAssertEqual(MarkTracker.labelSide(usual: usual, other: other, numbers: [number]), other)
+        XCTAssertEqual(MarkTracker.labelSide(usual: usual, other: other, numbers: []), usual)
+        XCTAssertEqual(MarkTracker.labelSide(usual: usual, other: other, numbers: [CGRect(x: 600, y: 232, width: 20, height: 18)]), usual)
+    }
+
+    func testTheHoverLabelStaysOnItsUsualSideWhenBothSidesCoverANumber() {
+        let usual = CGRect(x: 200, y: 230, width: 90, height: 18)
+        let other = CGRect(x: 200, y: 176, width: 90, height: 18)
+        let numbers = [CGRect(x: 180, y: 232, width: 40, height: 18), CGRect(x: 180, y: 178, width: 40, height: 18)]
+        XCTAssertEqual(MarkTracker.labelSide(usual: usual, other: other, numbers: numbers), usual)
+    }
+
     // MARK: R213: the hover outline does not blink
 
     func testOverAGapTheOutlineWaits150MillisecondsBeforeItGoes() {

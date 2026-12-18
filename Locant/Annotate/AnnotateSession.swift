@@ -925,11 +925,12 @@ final class MarkDrawPanel: NSPanel {
         Geometry.appKitRect(fromCG: rect, primaryHeight: SelectionOverlay.currentPrimaryHeight()).offsetBy(dx: -frame.minX, dy: -frame.minY)
     }
 
-    /// A label of `size` beside `rect` (local), above it unless that is off the top.
-    func place(_ size: CGSize, _ rect: CGRect) -> CGRect {
+    /// A label of `size` beside `rect` (local), under it unless that is off the bottom; `otherSide` swaps the two.
+    func place(_ size: CGSize, _ rect: CGRect, otherSide: Bool = false) -> CGRect {
         guard let bounds = contentView?.bounds else { return .zero }
-        var origin = CGPoint(x: rect.minX, y: rect.minY - DesignTokens.spaceM - size.height)
-        if rect.minY < DesignTokens.flipMargin { origin.y = rect.maxY + DesignTokens.spaceM }
+        let under = rect.minY - DesignTokens.spaceM - size.height
+        let over = rect.maxY + DesignTokens.spaceM
+        var origin = CGPoint(x: rect.minX, y: (rect.minY < DesignTokens.flipMargin) != otherSide ? over : under)
         origin.x = min(max(origin.x, DesignTokens.spaceM), bounds.width - size.width - DesignTokens.spaceM)
         origin.y = min(max(origin.y, DesignTokens.spaceM), bounds.height - size.height - DesignTokens.spaceM)
         return CGRect(origin: origin, size: size)
@@ -945,7 +946,8 @@ final class MarkDrawPanel: NSPanel {
         let fresh = hover.isHidden
         hover.isFallback = readout.isFallback
         label.set(HudText.readout(readout))
-        let labelFrame = place(label.hudSize, target)
+        let labelFrame = MarkTracker.labelSide(usual: place(label.hudSize, target), other: place(label.hudSize, target, otherSide: true),
+                                               numbers: views.values.map(\.badge.frame))
         hover.isHidden = false
         label.isHidden = false
         NSAnimationContext.runAnimationGroup { context in
