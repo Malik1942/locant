@@ -68,6 +68,7 @@ private struct StatusMenu: View {
             state.beginCapture()
         }
         .keyboardShortcut(point.keyEquivalent?.keyboardShortcut)
+        Button("Annotate") { state.toggleAnnotate() }
         Button("Show before & after") { state.showBeforeAfter() }
         Divider()
         Button("Snap") { state.beginAction(.snap) }

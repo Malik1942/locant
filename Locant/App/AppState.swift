@@ -288,6 +288,33 @@ final class AppState {
         restartHotkey()
     }
 
+    // MARK: Annotate (specs/annotate.md)
+
+    /// R210: starts a round of marks, leaves it, or comes back to it. Not while another action's session is open.
+    func toggleAnnotate() {
+        guard phase == .idle, NSApp.modalWindow == nil else { return }
+        annotate.toggle()
+    }
+
+    @ObservationIgnored private lazy var annotate = AnnotateSession(reader: reader, toast: toast, hooks: AnnotateSession.Hooks(
+        signals: { [unowned self] context in
+            ModeClassifier.signals(for: context, myApps: preferences.myApps, userTeamIDs: userTeamIDs)
+        },
+        store: { [unowned self] in FileStore(directory: preferences.captureFolderURL, organization: preferences.organization) },
+        copied: { [unowned self] markdown, png, anchor in
+            // As Return in Point: kept for ⌘V in an agent (specs/handoff.md R83), and pasted when that option is on (R63).
+            lastCapture = (markdown, png, NSPasteboard.general.changeCount)
+            Task {
+                if preferences.pastesIntoAgent {
+                    await pasteIntoAgent(near: anchor, markdown: markdown, png: png)
+                } else {
+                    showAgentHintIfNeeded()
+                }
+            }
+        },
+        feedback: { [unowned self] in feedback }
+    ))
+
     // MARK: Session
 
     /// R1/R5: collect context for the app the user was looking at, then show the overlay.
@@ -759,7 +786,7 @@ final class AppState {
 
     /// R25: the magnifier session. Click copies the pixel in the chosen format; Esc cancels.
     func beginColorPick() {
-        guard phase == .idle, colorSession == nil, NSApp.modalWindow == nil else { return }
+        guard phase == .idle, colorSession == nil, NSApp.modalWindow == nil, !annotate.isActive else { return }
         guard ScreenCapture.hasPermission() else {
             fail(.noScreenRecordingPermission, nearRect: nil, during: "Color")
             return
@@ -791,8 +818,9 @@ final class AppState {
 
     /// R22: Snap, Text, and Cut open the same overlay in their mode.
     func beginAction(_ requested: Action) {
-        // R111: no session opens over an alert; the hotkey tap still fires during runModal.
-        guard phase == .idle, NSApp.modalWindow == nil else { return }
+        // R111: no session opens over an alert; the hotkey tap still fires during runModal. specs/annotate.md R210: nor
+        // over a round of marks.
+        guard phase == .idle, NSApp.modalWindow == nil, !annotate.isActive else { return }
         action = requested
         overlay.mode = requested.overlayMode
         overlay.adjustsRegion = preferences.adjustSelection
@@ -1382,13 +1410,8 @@ final class AppState {
             if let url = snapshot?.url { context?.source.url = url }
             // specs/web-source.md R146, R151: ask a local page for the component and source lines while the note is typed.
             // R174: not for an element the page has dropped; the page would answer for what is there now.
-            if let element, element.dom != nil, snapshot?.fromRecording != true, let url = snapshot?.url,
-               let bundleId = context?.source.app.bundleId, WebSourceLocator.asks(bundleId: bundleId, url: url) {
-                let pid = window?.ownerPID
-                componentTask = Task.detached {
-                    await WebSourceLocator.locate(element: element, bundleId: bundleId, url: url, point: point, pid: pid)
-                }
-            }
+            componentTask = CaptureMaker.askPage(about: element, snapshot: snapshot, bundleId: context?.source.app.bundleId,
+                                                 point: point, pid: window?.ownerPID)
 
             overlay.setHighlight(element?.frame.cgRect, readout: .describing(element), around: point)
             showNoteField(anchoredTo: element?.frame.cgRect, around: point)
@@ -1403,13 +1426,7 @@ final class AppState {
     private func startReadingSource() {
         guard let context else { return }
         let signals = ModeClassifier.signals(for: context, myApps: preferences.myApps, userTeamIDs: userTeamIDs)
-        let url = context.source.url
-        corpusTask = Task.detached {
-            let decision = ModeInference.infer(signals)
-            guard decision.mode == .fix,
-                  let root = decision.projectRoot ?? url.flatMap(WebSourceLocator.devServerRoot(for:)) else { return nil }
-            return SourceHints.Corpus.load(root: URL(filePath: root))
-        }
+        corpusTask = CaptureMaker.readSource(signals: signals, url: context.source.url)
     }
 
     /// v0.8 R58: the final click on a set. The clicked element joins it unless it is already in;

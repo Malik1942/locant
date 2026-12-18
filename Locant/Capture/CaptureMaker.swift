@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// What a click has locked by the time its note is saved. Point's session and an Annotate mark both make their capture
@@ -26,6 +27,29 @@ enum CaptureMaker {
         var png: Data
         /// The web page's answer and its browser, for Diagnostics and the setup hint.
         var web: (outcome: WebSourceLocator.Outcome?, browser: WebBrowser)?
+    }
+
+    /// specs/web-source.md R146, R151: ask a local page for the component and source lines while the note is typed.
+    /// R174: not for an element the page has dropped; the page would answer for what is there now.
+    static func askPage(about element: ResolvedElement?, snapshot: ElementSnapshot?, bundleId: String?, point: CGPoint,
+                        pid: pid_t?) -> Task<WebSourceLocator.Outcome, Never>? {
+        guard let element, element.dom != nil, snapshot?.fromRecording != true, let url = snapshot?.url,
+              let bundleId, WebSourceLocator.asks(bundleId: bundleId, url: url) else { return nil }
+        return Task.detached {
+            await WebSourceLocator.locate(element: element, bundleId: bundleId, url: url, point: point, pid: pid)
+        }
+    }
+
+    /// specs/source-hints.md R163: once an element is locked, a fix capture's project folder is read in the background,
+    /// so saving only has to search what is already in memory. A localhost page has no project folder of its own; its
+    /// dev server's folder stands in (R166).
+    static func readSource(signals: ModeSignals, url: String?) -> Task<SourceHints.Corpus?, Never> {
+        Task.detached {
+            let decision = ModeInference.infer(signals)
+            guard decision.mode == .fix,
+                  let root = decision.projectRoot ?? url.flatMap(WebSourceLocator.devServerRoot(for:)) else { return nil }
+            return SourceHints.Corpus.load(root: URL(filePath: root))
+        }
     }
 
     /// `id` and `createdAt` come from the caller: Point stamps the save, a mark stamps its click (R219).

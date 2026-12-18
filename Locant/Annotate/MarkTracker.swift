@@ -1,3 +1,4 @@
+import ApplicationServices
 import CoreGraphics
 import Foundation
 
@@ -112,6 +113,166 @@ enum MarkTracker {
             let since = blankSince ?? now
             blankSince = since
             return now - since >= MarkTracker.gapHold - 0.000_1 ? .hide : .keep
+        }
+    }
+}
+
+// MARK: Holding a marked element (R213, R215, R223)
+
+extension MarkTracker {
+    /// What is held of a marked element between reads, read and used off the main actor. AXUIElement is a CF type that
+    /// is safe to pass between threads.
+    struct Handle: @unchecked Sendable {
+        var element: AXUIElement
+        var outline: Outline
+        /// The page the element is on, when it is on one: a mark shows only on the page it was made on.
+        var page: AXUIElement?
+        var url: String?
+        /// R223: what Open presses, the element or the nearest ancestor that presses.
+        var press: AXUIElement?
+        var isField = false
+        var role = ""
+        var domID: String?
+        var identifier: String?
+        var text: String?
+
+        static let fieldRoles: Set<String> = ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"]
+        static let pressRoles: Set<String> = ["AXLink", "AXButton", "AXRadioButton", "AXCheckBox", "AXPopUpButton", "AXMenuItem",
+                                              "AXMenuBarItem", "AXMenuButton", "AXDisclosureTriangle", "AXTab", "AXSwitch", "AXCell",
+                                              "AXRow", "AXImage", "AXStaticText", "AXGroup"]
+
+        /// The element under `point` whose frame is the outline, else the one hit; nil when nothing answers.
+        static func at(_ point: CGPoint, pid: pid_t, outline: CGRect) -> Handle? {
+            let app = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(app, 0.4)
+            var hit: AXUIElement?
+            guard AXUIElementCopyElementAtPosition(app, Float(point.x), Float(point.y), &hit) == .success, let hit else { return nil }
+            var chain = [hit]
+            var page: AXUIElement? = AX.role(hit) == "AXWebArea" ? hit : nil
+            while page == nil, chain.count < 40, let up = AX.element(chain.last!, "AXParent") {
+                let role = AX.role(up)
+                if role == "AXWebArea" { page = up; break }
+                if role == "AXWindow" || role == "AXApplication" { break }
+                chain.append(up)
+            }
+            let frames = chain.map(AX.frame)
+            let match = frames.firstIndex { frame in
+                frame.map { AnnotateRound.clickTarget(element: outline, marks: [(0, $0)]) != nil } ?? false
+            }
+            let index = match ?? 0
+            guard let held = frames[index] else { return nil }
+            let element = chain[index]
+            var handle = Handle(element: element, outline: Outline(outlined: outline, held: held, exact: match != nil))
+            handle.page = page
+            handle.url = page.flatMap(AX.url)
+            handle.role = AX.role(element)
+            handle.domID = AX.string(element, "AXDOMIdentifier")
+            handle.identifier = AX.string(element, "AXIdentifier")
+            handle.text = AX.text(element)
+            for (i, candidate) in chain.prefix(7).enumerated() {
+                let role = AX.role(candidate)
+                let area = frames[i].map { $0.width * $0.height } ?? .infinity
+                if fieldRoles.contains(role) { handle.isField = true; handle.press = candidate; break }
+                if pressRoles.contains(role), AX.presses(candidate), area < 400_000 { handle.press = candidate; break }
+            }
+            return handle
+        }
+
+        /// R215: where the element is now, as an outline, with what changed in the handle. `look`: the page or the
+        /// element may be searched for again, at most every 0.4 s.
+        func read(pid: pid_t, look: Bool) -> (frame: CGRect?, handle: Handle, looked: Bool) {
+            var handle = self
+            if let page {
+                // A browser keeps the page you left alive for Back: its elements still answer, but it is in no window.
+                var url = AX.element(page, "AXWindow") == nil ? nil : AX.url(page)
+                if url == nil, look, let area = Self.webArea(pid: pid) {
+                    handle.page = area
+                    url = AX.url(area)
+                }
+                guard let url, url == self.url else { return (nil, handle, url == nil && look) }
+            }
+            if let frame = AX.frame(handle.element) {
+                return (frame.width > 1 && frame.height > 1 ? handle.outline.outline(forHeld: frame) : nil, handle, false)
+            }
+            // The element went with its page. On the same page again, find it by its id or its text.
+            guard look, let root = handle.page ?? AX.element(AXUIElementCreateApplication(pid), "AXFocusedWindow"),
+                  let found = Self.find(like: handle, in: root) else { return (nil, handle, look) }
+            handle.element = found
+            return (AX.frame(found).map(handle.outline.outline(forHeld:)), handle, true)
+        }
+
+        /// The same element after its page came back: one match by id or text, or nothing.
+        static func find(like handle: Handle, in root: AXUIElement) -> AXUIElement? {
+            guard handle.domID != nil || handle.identifier != nil || handle.text != nil else { return nil }
+            var queue = [root]
+            var index = 0
+            var found: AXUIElement?
+            while index < queue.count, index < 6000 {
+                let element = queue[index]
+                index += 1
+                if AX.role(element) == handle.role {
+                    let same = handle.domID != nil ? AX.string(element, "AXDOMIdentifier") == handle.domID
+                        : handle.identifier != nil ? AX.string(element, "AXIdentifier") == handle.identifier
+                        : AX.text(element) == handle.text
+                    if same {
+                        guard found == nil else { return nil }
+                        found = element
+                    }
+                }
+                queue += AX.children(element)
+            }
+            return found
+        }
+
+        static func webArea(pid: pid_t) -> AXUIElement? {
+            let app = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(app, 0.4)
+            guard let window = AX.element(app, "AXFocusedWindow") ?? AX.element(app, "AXMainWindow") else { return nil }
+            var queue = [window]
+            var index = 0
+            while index < queue.count, index < 1500 {
+                let element = queue[index]
+                index += 1
+                if AX.role(element) == "AXWebArea" { return element }
+                queue += AX.children(element)
+            }
+            return nil
+        }
+    }
+
+    /// Accessibility reads for the handle; each blocks, so they run off the main actor.
+    enum AX {
+        static func copy(_ element: AXUIElement, _ attribute: String) -> CFTypeRef? {
+            var value: CFTypeRef?
+            return AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success ? value : nil
+        }
+        static func element(_ element: AXUIElement, _ attribute: String) -> AXUIElement? {
+            guard let value = copy(element, attribute), CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+            return (value as! AXUIElement)
+        }
+        static func string(_ element: AXUIElement, _ attribute: String) -> String? {
+            (copy(element, attribute) as? String).flatMap { $0.isEmpty ? nil : $0 }
+        }
+        static func url(_ element: AXUIElement) -> String? {
+            let value = copy(element, "AXURL")
+            return (value as? URL)?.absoluteString ?? value as? String
+        }
+        static func role(_ element: AXUIElement) -> String { string(element, "AXRole") ?? "" }
+        static func children(_ element: AXUIElement) -> [AXUIElement] { copy(element, "AXChildren") as? [AXUIElement] ?? [] }
+        static func text(_ element: AXUIElement) -> String? {
+            string(element, "AXTitle") ?? string(element, "AXDescription") ?? string(element, "AXValue")
+        }
+        static func frame(_ element: AXUIElement) -> CGRect? {
+            guard let position = copy(element, "AXPosition"), let size = copy(element, "AXSize"),
+                  CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID() else { return nil }
+            var origin = CGPoint.zero
+            var extent = CGSize.zero
+            guard AXValueGetValue(position as! AXValue, .cgPoint, &origin), AXValueGetValue(size as! AXValue, .cgSize, &extent) else { return nil }
+            return CGRect(origin: origin, size: extent)
+        }
+        static func presses(_ element: AXUIElement) -> Bool {
+            var names: CFArray?
+            return AXUIElementCopyActionNames(element, &names) == .success && ((names as? [String]) ?? []).contains(kAXPressAction)
         }
     }
 }

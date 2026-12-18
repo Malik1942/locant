@@ -59,6 +59,9 @@ enum MarkSheet {
         return Layout(size: CGSize(width: right + margin, height: y + row + margin), cells: cells)
     }
 
+    /// The sheet's long edge in pixels, at most. Provisional: step 1 of section 5 (the sheet tried in agents) sets it.
+    static let limit: CGFloat = 4000
+
     /// Pixels per point: the captured scale, unless the sheet's long edge would pass `limit` pixels.
     static func scale(sheet: CGSize, captured: CGFloat, limit: CGFloat) -> CGFloat {
         let long = max(sheet.width, sheet.height)
