@@ -100,6 +100,27 @@
       },
       "minItems": 2,
       "description": "Present when more than one element was selected with Shift (v0.8): every element in the order it was added. The first is also `element`, so readers of one element keep working. Elements may come from different apps."
+    },
+    "round": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "order"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9]{8}-[0-9]{6}-[a-z0-9]{4}$",
+          "description": "The capture id of the round's first mark. It stays the same if that mark is removed."
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The mark's place in the order it was made. It only grows; the number shown is the mark's place among those left."
+        }
+      },
+      "description": "Present when the capture is a mark of an Annotate round (specs/annotate.md R219): many elements marked one by one and copied together. Each mark is an ordinary capture with its own image and sidecar."
     }
   },
   "$defs": {

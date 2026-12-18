@@ -22,9 +22,11 @@ struct Capture: Codable, Sendable, Equatable {
     var nearby: [RegionElement]? = nil
     /// v0.8 R58: every element selected with Shift, in order; `element` is the first of them.
     var targets: [CaptureTarget]? = nil
+    /// specs/annotate.md R219: a mark of an Annotate round.
+    var round: RoundInfo? = nil
 
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, id, createdAt, mode, image, source, element, note, ocr, iterations, resolved, elements, nearby, targets
+        case schemaVersion, id, createdAt, mode, image, source, element, note, ocr, iterations, resolved, elements, nearby, targets, round
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -43,6 +45,7 @@ struct Capture: Codable, Sendable, Equatable {
         try c.encodeIfPresent(elements, forKey: .elements)
         try c.encodeIfPresent(nearby, forKey: .nearby)
         try c.encodeIfPresent(targets, forKey: .targets)
+        try c.encodeIfPresent(round, forKey: .round)
     }
 }
 
@@ -66,7 +69,15 @@ extension Capture {
         elements = try c.decodeIfPresent([RegionElement].self, forKey: .elements)
         nearby = try c.decodeIfPresent([RegionElement].self, forKey: .nearby)
         targets = try c.decodeIfPresent([CaptureTarget].self, forKey: .targets)
+        round = try c.decodeIfPresent(RoundInfo.self, forKey: .round)
     }
+}
+
+/// specs/annotate.md R219: which round a mark belongs to. `id` is the first mark's capture id; `order` only grows,
+/// so the number people see is the mark's place among those left.
+struct RoundInfo: Codable, Sendable, Equatable {
+    var id: String
+    var order: Int
 }
 
 /// v0.8 R58: one of several elements selected with Shift. Each names its own app and window, since
