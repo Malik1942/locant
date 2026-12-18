@@ -1587,79 +1587,30 @@ final class AppState {
     private func commit(note: String) {
         guard phase == .noting, let context, let cropTask else { return }
         phase = .writing
-        var element = lockedElement
-        let componentTask = componentTask
-        let elements = lockedElements
-        let nearby = lockedNearby
-        let neighborLabels = lockedNeighborLabels
-        let corpusTask = corpusTask
-        var targets = lockedTargets
-        let extraCrops = extraCropTasks
+        let locked = LockedCapture(
+            context: context, crop: cropTask, element: lockedElement, component: componentTask,
+            elements: lockedElements, nearby: lockedNearby, neighborLabels: lockedNeighborLabels, corpus: corpusTask,
+            targets: lockedTargets, extraCrops: extraCropTasks
+        )
+        let element = lockedElement
+        let targets = lockedTargets
         let anchor = (targets?.last?.element ?? element)?.frame.cgRect ?? SelectionOverlay.fallbackRect(around: clickPoint)
         let signals = ModeClassifier.signals(for: context, myApps: preferences.myApps, userTeamIDs: userTeamIDs)
         let store = FileStore(directory: preferences.captureFolderURL, organization: preferences.organization)
         Task {
             do {
-                let image = try await cropTask.value
-                var webSetup: WebBrowser?
-                if let componentTask, element != nil, let browser = WebSourceLocator.browser(bundleId: context.source.app.bundleId) {
-                    let outcome = await WebSourceLocator.answer(of: componentTask, within: WebSourceLocator.commitWait)
-                    if case .found(let info) = outcome { element?.component = info }
-                    if case .failed(let failure) = outcome, failure.needsSetup { webSetup = browser }
-                    lastWebSource = Diagnostics.WebSource(browser: browser.name, result: Self.webSourceResult(outcome, browser: browser), at: Date())
-                }
-                // v0.3 R17: fix or reference, and the project root, from signals; touches the disk.
-                // v0.4 R33: remember HEAD so Verify can diff against it later.
-                let (decision, head) = await Task.detached { () -> (ModeDecision, String?) in
-                    let decision = ModeInference.infer(signals)
-                    return (decision, decision.projectRoot.flatMap(GitFacts.head(at:)))
-                }.value
-                var source = context.source
-                source.projectRoot = decision.projectRoot
-                source.gitCommit = head
                 let now = Date()
-                var capture = Capture(
-                    id: FileStore.makeID(date: now),
-                    createdAt: FileStore.isoTimestamp(date: now),
-                    mode: decision.mode,
-                    image: ImageInfo(path: "", widthPt: image.widthPt, heightPt: image.heightPt, scale: image.scale, crop: Frame(image.crop)),
-                    source: source,
-                    element: element,
-                    note: note,
-                    elements: elements,
-                    nearby: nearby
-                )
-                // v0.8 R58: elements that did not fit the one image get their own, written first so
-                // the sidecar can name them.
-                if targets != nil, !extraCrops.isEmpty {
-                    for (offset, task) in extraCrops.enumerated() {
-                        let extra = try await task.value
-                        let url = try store.writeExtraImage(png: extra.png, capture: capture, index: offset + 2)
-                        targets?[offset + 1].imagePath = url.path(percentEncoded: false)
-                    }
-                    capture.targets = targets
-                } else {
-                    capture.targets = targets
+                let made = try await CaptureMaker.make(locked, note: note, id: FileStore.makeID(date: now), createdAt: now,
+                                                       signals: signals, store: store)
+                var webSetup: WebBrowser?
+                if let web = made.web {
+                    if case .failed(let failure) = web.outcome, failure.needsSetup { webSetup = web.browser }
+                    lastWebSource = Diagnostics.WebSource(browser: web.browser.name, result: Self.webSourceResult(web.outcome, browser: web.browser), at: Date())
                 }
-                // v0.2 R14: text in the image when nothing has an identifier.
-                let hasIdentifier = element?.identifier != nil || (elements?.contains { $0.identifier != nil } ?? false)
-                    || (targets?.contains { $0.element.identifier != nil || $0.element.dom?.id != nil } ?? false)
-                if !hasIdentifier, let lines = try? await TextRecognizer.lines(inPNG: image.png), !lines.isEmpty {
-                    capture.ocr = lines.joined(separator: "\n")
-                }
-                // specs/source-hints.md R157, R163: in a fix capture, look the element's strings up in the
-                // project, which has been read since the click.
-                if decision.mode == .fix, let corpusTask,
-                   let read = await WebSourceLocator.answer(of: corpusTask, within: SourceHints.commitWait), let corpus = read {
-                    let subject = capture
-                    capture = await Task.detached {
-                        SourceHints.annotate(subject, corpus: corpus, neighbors: neighborLabels)
-                    }.value
-                }
-                let written = try store.write(png: image.png, capture: capture)
+                let written = made.capture
                 let markdown = MarkdownBuilder.build(written)
-                PasteboardWriter.write(markdown: markdown, png: image.png)
-                lastCapture = (markdown, image.png, NSPasteboard.general.changeCount)
+                PasteboardWriter.write(markdown: markdown, png: made.png)
+                lastCapture = (markdown, made.png, NSPasteboard.general.changeCount)
                 reset()
                 if let count = targets?.count {
                     toast.show(HudText.plain("Copied · \(count) elements"), near: anchor)
@@ -1669,7 +1620,7 @@ final class AppState {
                 feedback?.play(.landed)
                 // v0.8.1 R63: with the option on, the hint about fetching over MCP stays unspent.
                 if preferences.pastesIntoAgent {
-                    await pasteIntoAgent(near: anchor, markdown: markdown, png: image.png)
+                    await pasteIntoAgent(near: anchor, markdown: markdown, png: made.png)
                 } else {
                     showAgentHintIfNeeded()
                 }
