@@ -205,7 +205,8 @@ enum ShapeFinder {
     static let enclosingLevels = 3
 
     /// One fill from the pointer: the samples it took, so its answer stands while the pointer stays on
-    /// them (R127), and the shape when R127 accepted it.
+    /// them (R127), and the shape when R127 accepted it. A fill that met the background stopped there:
+    /// `taken` holds the rows it had taken by then, not the whole background, and no shape stands on those.
     struct Fill: Sendable {
         let generation: Int
         let box: SampleBox
@@ -293,10 +294,13 @@ enum ShapeFinder {
         var extent: SampleBox?
     }
 
-    private static let steps = [(-1, 0), (1, 0), (0, -1), (0, 1)]
-
-    /// The 4-connected fill from `seeds` inside `box`: a neighbor joins when it is not an edge sample
-    /// (`PixelGrid.edges`) and is within `seedTolerance` of the seed color.
+    /// The 4-connected fill from `seeds` inside `box`: a sample joins when it is not an edge sample
+    /// (`PixelGrid.edges`) and is within `seedTolerance` of the seed color. Which samples join does not depend
+    /// on the order they are taken in, so they are taken a row at a time: a taken sample takes the run of
+    /// joining samples beside it, then the first of each stretch of joining samples above and below that run
+    /// waits its turn. A background that crosses the bound is known from its first row. Taken one sample at a
+    /// time, depth first, it was known only once 60% of the bound was taken: on Dec 19, 2026, 1,987,921
+    /// samples and about 40 ms for every element hovered on a plain page in a 2200×1506 browser window.
     private static func grow(from seeds: [(x: Int, y: Int)], seed: RGB, in grid: PixelGrid, box: SampleBox) -> Growth {
         let bw = box.width, bh = box.height
         var taken = [Bool](repeating: false, count: bw * bh)
@@ -308,41 +312,62 @@ enum ShapeFinder {
         var minX = Int.max, minY = Int.max, maxX = Int.min, maxY = Int.min
         var count = 0
         var overflow = false
-        var stack: [Int] = []
-        stack.reserveCapacity(4096)
+        // Taken samples whose row has not been walked yet.
+        var waiting: [Int] = []
+        waiting.reserveCapacity(1024)
         grid.bytes.withUnsafeBufferPointer { px in
             grid.edges.withUnsafeBufferPointer { edge in
                 taken.withUnsafeMutableBufferPointer { took in
-                    func take(_ local: Int) {
-                        took[local] = true
+                    func joins(x: Int, y: Int) -> Bool {
+                        guard !took[y * bw + x] else { return false }
+                        let at = (oy + y) * gw + ox + x
+                        guard !edge[at] else { return false }
+                        let r = Int(px[at * 4]), g = Int(px[at * 4 + 1]), b = Int(px[at * 4 + 2])
+                        return max(abs(r - sr), abs(g - sg), abs(b - sb)) <= seedTolerance
+                    }
+                    func take(x: Int, y: Int) {
+                        took[y * bw + x] = true
                         count += 1
-                        let x = local % bw, y = local / bw
-                        minX = min(minX, x); maxX = max(maxX, x)
+                    }
+                    // The background: past the area limit, or across the bound from side to side.
+                    func isBackground() -> Bool {
+                        count > limit || (minX <= slack && maxX >= bw - 1 - slack) || (minY <= slack && maxY >= bh - 1 - slack)
+                    }
+                    // The first sample of each stretch that joins in row `y` under `left...right` is taken and
+                    // waits; the rest of the stretch is taken when that sample's row is walked.
+                    func queue(row y: Int, from left: Int, through right: Int) {
+                        guard y >= 0, y < bh else { return }
+                        var x = left
+                        while x <= right {
+                            if joins(x: x, y: y) {
+                                take(x: x, y: y)
+                                waiting.append(y * bw + x)
+                                repeat { x += 1 } while x <= right && joins(x: x, y: y)
+                            }
+                            x += 1
+                        }
+                    }
+                    for s in seeds where !took[(s.y - oy) * bw + (s.x - ox)] {
+                        take(x: s.x - ox, y: s.y - oy)
+                        waiting.append((s.y - oy) * bw + (s.x - ox))
+                    }
+                    while !isBackground(), let current = waiting.popLast() {
+                        let y = current / bw
+                        var left = current % bw, right = left
+                        while left > 0, joins(x: left - 1, y: y) {
+                            left -= 1
+                            take(x: left, y: y)
+                        }
+                        while right < bw - 1, joins(x: right + 1, y: y) {
+                            right += 1
+                            take(x: right, y: y)
+                        }
+                        minX = min(minX, left); maxX = max(maxX, right)
                         minY = min(minY, y); maxY = max(maxY, y)
-                        stack.append(local)
+                        queue(row: y - 1, from: left, through: right)
+                        queue(row: y + 1, from: left, through: right)
                     }
-                    for s in seeds {
-                        let local = (s.y - oy) * bw + (s.x - ox)
-                        if !took[local] { take(local) }
-                    }
-                    while let current = stack.popLast() {
-                        // The background: past the area limit, or across the bound from side to side.
-                        if count > limit || (minX <= slack && maxX >= bw - 1 - slack) || (minY <= slack && maxY >= bh - 1 - slack) {
-                            overflow = true
-                            return
-                        }
-                        let x = current % bw, y = current / bw
-                        for (dx, dy) in steps {
-                            let nx = x + dx, ny = y + dy
-                            guard nx >= 0, ny >= 0, nx < bw, ny < bh else { continue }
-                            let next = ny * bw + nx
-                            let at = (oy + ny) * gw + ox + nx
-                            guard !took[next], !edge[at] else { continue }
-                            let r = Int(px[at * 4]), g = Int(px[at * 4 + 1]), b = Int(px[at * 4 + 2])
-                            guard max(abs(r - sr), abs(g - sg), abs(b - sb)) <= seedTolerance else { continue }
-                            take(next)
-                        }
-                    }
+                    overflow = isBackground()
                 }
             }
         }
