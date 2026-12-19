@@ -86,7 +86,7 @@ brew install --cask Malik1942/locant/locant
 
 Three seconds, start to paste.
 
-1. **⌃⌃** (double-tap Control within 350 ms) or **⌃⌥1**, or click the ball. The screen freezes under the overlay.
+1. **⌃⌃** (double-tap Control within 350 ms), or click the ball. The screen freezes under the overlay.
    Hover to see the highlight and the label `role · identifier`. The label tells you before you click
    whether the element has a declared identifier, only a label, or no accessibility tree at all.
 2. **Click** the element, or press **Return** while it is highlighted. Drag instead to capture a frame
@@ -98,6 +98,13 @@ Three seconds, start to paste.
 <p align="center">
   <img src="site/assets/overlay-note.jpg" width="720" alt="The equals key outlined in blue on the overlay, with a note field below reading make this key bigger, a Return button and an × at its right.">
 </p>
+
+**Many things at once: Annotate.** Press **⌃⌥1**, or hold the ball and release left. The screen stays
+live. Click an element and type a note; it gets a number, and the next click starts the next mark. Scroll,
+change pages, or switch apps in between: **Open**, above the note field, or a double-click uses the page
+instead of marking it. **Esc** steps away and keeps the marks; **⌃⌥1** or **Continue** comes back.
+**⌘Return** copies every note and one image with the numbers on it. Each mark is also saved as its own
+capture.
 
 Paste into your agent. Each capture also lands in `~/Pictures/Locant/` as a PNG and a JSON sidecar that
 validates against [`schema/capture.schema.json`](schema/capture.schema.json).
@@ -203,14 +210,13 @@ Mac.
 **Four more actions**, on the same gesture. Hold the ball for half a second and release on one, or use
 the hotkey.
 
+- **Annotate** (⌃⌥1): many elements, each with its own note and number, copied together (above).
 - **Snap** (⌃⌥2): the window under the cursor, or a dragged region, as a PNG. Option picks the
   element under the cursor instead, and again its parent, up to the window. Hold ⌘ at the click to
   keep it off disk.
 - **Text** (⌃⌥3): the text in an element or a region, recognized, to the clipboard. Nothing on disk.
 - **Color** (⌃⌥4): a magnifier follows the cursor; arrows nudge by a pixel, click copies the value.
   Hex, rgb(), hsl(), or SwiftUI Color, in sRGB or Display P3.
-- **Cut** (⌃⌥5): the subject cut onto a transparent background, from the window, a frame, or with
-  Option an element.
 
 **And**
 
@@ -238,14 +244,14 @@ the hotkey.
 | | What it does |
 |---|---|
 | **Overlay** | The screen freezes under a dimmed frame. Hover picks the smallest real control near the cursor and sticks to it across padding; a whole-window group appears only in blank areas. The label reads `role · identifier`, or the label, or a symbol name, so you know what the agent will get before you click. Return takes the highlighted element; Esc cancels everywhere. |
-| **Drawn frames** | Drag on the overlay to capture a frame and every element inside it (`### Elements in frame`). When nothing has an identifier, the text in the image is recognized and listed, and the nearest labeled elements are named (`### Text in image`, `### Nearby`). A dragged region for Snap, Text, or Cut waits with handles until Return (**Adjust selection**, on by default). |
+| **Drawn frames** | Drag on the overlay to capture a frame and every element inside it (`### Elements in frame`). When nothing has an identifier, the text in the image is recognized and listed, and the nearest labeled elements are named (`### Text in image`, `### Nearby`). A dragged region for Snap or Text waits with handles until Return (**Adjust selection**, on by default). |
 | **Desktop and menu bar** | Targets too. Desktop icons resolve through Finder, widgets through Notification Center, menu titles through the app that owns the menu bar, status items through Control Center or the app that placed them (`menuExtra · id=com.apple.menuextra.wifi`), Dock items through the Dock. A normal window in front of any of these wins. |
 | **Mode inference** | Fix mode for your own code, reference mode for everything else. Signals: the iOS Simulator, a build found through DerivedData, a folder with an Xcode project or `Package.swift`, a bundle signed with your Team ID. When a project folder is found the payload carries `Project:`. My Apps overrides. |
 | **Payload** | One pasteboard item carrying both the PNG and the Markdown. The Markdown is derived from the JSON sidecar, never the other way around; the schema is the only contract with the outside. A failed capture never touches the clipboard. |
 | **Iterations** | After a Point capture in an app you build, each launch or activation of that app within a day is a chance to capture the element again. Locant refinds it by identifier, then by role and label, then by the nearest same-role frame. When the pixels differ beyond a tolerance, it records the git facts (commit at capture time versus HEAD, or the working tree when nothing was committed) and appends an iteration to the sidecar. **Show before & after** in the menu bar opens the newest: slide, side by side, or flip, with every iteration in a strip. Switch: Settings › Captures › Recapture when your app changes. |
 | **Lifecycle** | Images older than the retention period (7, 30, 90 days, or forever) move to the Trash on launch and daily, with their sidecars. Captures an agent marked `resolved` in the sidecar stay, and so do pinned ones (extended attribute `app.locant.pinned`). Actions that make text or a value keep nothing. |
-| **The ball** | A 48 pt glass disc. Rests translucent, tucks into the nearest edge after two seconds without use (left, right, or the bottom beside the Dock; on a first launch, not until you have found it), wakes where it rests as the cursor approaches, starts Point on click. Hold half a second for the ring: Snap ↑, Text →, Color ↓, Cut ←; release at center cancels. Drag it anywhere, or flick it at an edge and it tucks where it was heading. |
-| **Hotkeys** | Point is ⌃⌃ (double-tap Control) or ⌃⌥1, and the menu shows both; Snap, Text, Color, and Cut are ⌃⌥2 through ⌃⌥5, their place in the menu. Re-record or clear any of them in Settings › Hotkeys, which refuses a clash inside Locant and warns when a chord is also a macOS shortcut. A matched chord is swallowed before the frontmost app sees it. |
+| **The ball** | A 48 pt glass disc. Rests translucent, tucks into the nearest edge after two seconds without use (left, right, or the bottom beside the Dock; on a first launch, not until you have found it), wakes where it rests as the cursor approaches, starts Point on click. Hold half a second for the ring: Snap ↑, Text →, Color ↓, Annotate ←; release at center cancels. Drag it anywhere, or flick it at an edge and it tucks where it was heading. |
+| **Hotkeys** | Point is ⌃⌃ (double-tap Control). Annotate, Snap, Text, and Color are ⌃⌥1 through ⌃⌥4, their place in the menu. Re-record or clear any of them in Settings › Hotkeys, which refuses a clash inside Locant and warns when a chord is also a macOS shortcut. A matched chord is swallowed before the frontmost app sees it. |
 | **Feedback** | A light trackpad tap when the outline moves to a new element, when the ring opens and between its segments, and when a capture lands; a short, quiet note when a capture reaches the clipboard and a lower one when nothing did, fired with a tap of its own. The sounds follow the system's switch for interface sounds. Settings › General has a switch for each. |
 | **Updates** | Once a day, 10 s after launch, Locant asks the GitHub releases API for the newest version and offers Install and Relaunch, Later, or Skip This Version. The request carries the version number and nothing else. Settings › General has the switch and Check Now. Install and Relaunch downloads the versioned dmg, checks that it is signed by the same Developer ID and notarized, moves the old copy to the Trash, puts the new one in its place, and reopens. Copies up to 1.3.1 update through the browser one last time. Where Locant can't replace itself (a disk image, Downloads, or a folder you can't write to), the alert says why and offers Download. |
 | **Diagnostics** | Settings › General › Diagnostics puts one block on the clipboard for an issue: version, macOS, chip, displays, the two grants, hotkeys, settings, and the last failure's reason. Your user name is replaced by `~`; nothing from any capture; nothing is sent. |
@@ -328,7 +334,7 @@ of their structure; there the agent gets the image and your note, and the payloa
   opens. Not when the menu is more than about 600 pt from the pointer, in the first capture over
   Chrome or an Electron app after it starts, or when a page hides its menu with opacity alone; there
   the outline is of what is behind. A web element that has left the page gets no source line.
-- Snap and Cut open on a normal window, or on the device's screen in Xcode 27's Device Hub; on the
+- Snap opens on a normal window, or on the device's screen in Xcode 27's Device Hub; on the
   desktop, the menu bar, or the Dock they open on the largest element there is.
 
 </details>
@@ -371,8 +377,9 @@ Locant/
     FileStore.swift            PNG and sidecar, nothing written until both exist
     Lifecycle.swift            the retention sweep; pinned and resolved captures stay
     Preferences.swift          UserDefaults; a fresh install works with every default
+  Annotate/                    rounds of marks: the session, the bar, the tracker, the numbered image
   Launcher/                    the ball, its spring, and the ring
-  Modules/                     Snap, Text, Color, Cut
+  Modules/                     Snap, Text, Color
 ```
 
 **The hit test.** Accessibility calls run on a background actor and reads are cached for 400 ms, so
@@ -460,7 +467,7 @@ published as a GitHub release asset by `scripts/publish.sh`.
 | The first hover over VS Code, Slack, Chrome, or Claude is slow | Electron builds its accessibility tree when first asked, which takes up to a few seconds. Locant asks as the capture starts, and a click made before the tree arrives waits for it. Later hovers are instant. |
 | The payload says `element: null` | The app exposes no accessibility tree there (Figma, games, canvases). If the view is yours, give it `.accessibilityElement()` and `.accessibilityIdentifier("…")`; Locant points at it next time. |
 | A capture says "Capture failed" | Settings › General › Diagnostics › Copy: its Last failure line names what failed and why. Every failure is also in the system log, with no file names: `log show --last 1h --predicate 'subsystem == "com.malikzhang.deixis"'`. Paste either into an issue. |
-| A hotkey also fires a macOS shortcut | Settings › Hotkeys shows the clash. Re-record the hotkey; the defaults (⌃⌃, ⌃⌥1 to 5) are chosen because nothing else uses them. |
+| A hotkey also fires a macOS shortcut | Settings › Hotkeys shows the clash. Re-record the hotkey; the defaults (⌃⌃, ⌃⌥1 to 4) are chosen because nothing else uses them. |
 | No pointing hand in the menu bar | On a notched MacBook the icon hides under the notch when the bar is full. The hotkey and the ball still work. |
 | The Simulator element is missed right after launch | The simulated app's tree is built lazily. Locant retries for 600 ms; hover again. |
 | Rebuilt from source and asked for permissions again | Ad hoc signing. Use a real identity; see Build from source. |
