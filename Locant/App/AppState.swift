@@ -1096,14 +1096,9 @@ final class AppState {
         let bound = shapeBound(at: point, in: snapshot)
         sampler.want(bound)
         guard let grid = sampler.image(for: bound) else { return HitRefiner.selectionLevels(for: snapshot, at: point) }
-        let holding = lastHoverElement
-        let memo = shapeMemo
         let started = ContinuousClock.now
-        let (levels, kept) = await Task.detached(priority: .userInitiated) {
-            var lookup = ShapeLookup(grid: grid, bound: bound, memo: memo)
-            let levels = HitRefiner.selectionLevels(for: snapshot, at: point, shapes: &lookup, holding: holding)
-            return (levels, lookup.memo)
-        }.value
+        let (levels, kept) = await ShapeLookup.levels(for: snapshot, at: point, in: grid, bound: bound, memo: shapeMemo,
+                                                      holding: lastHoverElement)
         if phase == .hovering { shapeMemo = kept } // a session that ended during the lookup keeps no memo
         #if DEBUG
         NSLog("Locant shapes: %.2f ms", (ContinuousClock.now - started) / .milliseconds(1))
@@ -1112,17 +1107,7 @@ final class AppState {
         // follows. Not in Text, which would read one line instead of the card, nor in Snap, whose first ⌥
         // from the window would land on a line.
         guard action == .point else { return levels }
-        return withLine(for: snapshot, at: point, in: grid, ahead: levels)
-    }
-
-    /// R135: on Device Hub's screen, `levels` with the line of text under the pointer ahead of them, inside an answer
-    /// that merges its lines, once they are read from the sample; cut to the answer's tightened outline when that is
-    /// rung 0 (`HitRefiner.addingLine`). Until then, and anywhere else, `levels`. Point only.
-    private func withLine(for snapshot: ElementSnapshot, at point: CGPoint, in grid: PixelGrid, ahead levels: [ResolvedElement?]) -> [ResolvedElement?] {
-        guard let area = HitRefiner.textArea(of: snapshot, at: point), let answer = ElementResolver.resolve(snapshot),
-              let lines = textReader.lines(in: area, of: grid, label: answer.label) else { return levels }
-        let line = HitRefiner.textRung(lines: lines, at: point, answer: answer, answerFrame: Frame(area))
-        return HitRefiner.addingLine(line, to: levels, answer: answer)
+        return textReader.addingLine(for: snapshot, at: point, in: grid, ahead: levels)
     }
 
     /// R127's bound: the simulated screen in Device Hub, else the window under the point, else its display.

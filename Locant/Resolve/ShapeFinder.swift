@@ -394,6 +394,19 @@ protocol ShapeSource {
     mutating func ink(inside rect: CGRect) -> CGRect?
 }
 
+extension ShapeLookup {
+    /// R125–R127: hover's ladder with the shapes in `grid`, worked out off the main actor, and the memo to keep for
+    /// the next step. Point and Annotate (specs/annotate.md R213) both hover with it.
+    static func levels(for snapshot: ElementSnapshot, at point: CGPoint, in grid: PixelGrid, bound: CGRect, memo: Memo,
+                       holding: ResolvedElement?) async -> (levels: [ResolvedElement?], memo: Memo) {
+        await Task.detached(priority: .userInitiated) {
+            var lookup = ShapeLookup(grid: grid, bound: bound, memo: memo)
+            let levels = HitRefiner.selectionLevels(for: snapshot, at: point, shapes: &lookup, holding: holding)
+            return (levels, lookup.memo)
+        }.value
+    }
+}
+
 /// The live `ShapeSource` over one screen sample. `memo` carries the last fill, the shapes found around
 /// rectangles, and what is drawn inside them (R134) from one hover step to the next while the sample and the
 /// bound stay the same (R127).

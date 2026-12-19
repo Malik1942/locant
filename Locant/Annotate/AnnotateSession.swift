@@ -105,6 +105,11 @@ final class AnnotateSession {
     private var monitors: [Any] = []
     private var timer: Timer?
     private var clearTurn = 0
+    /// R213: hover has Point's shapes and text lines (specs/capture-shapes.md R125–R135), read from a sample of the
+    /// live screen. Sampled only while marking with no note open, and taken again after a scroll.
+    private let sampler = ScreenSampler()
+    private var shapeMemo = ShapeLookup.Memo()
+    private let textReader = TextLineReader()
 
     init(reader: AccessibilityReader, toast: Toast, hooks: Hooks) {
         self.reader = reader
@@ -121,6 +126,8 @@ final class AnnotateSession {
         listPanel.contentView = list
         list.onOpen = { [weak self] id in self?.go(to: id) }
         list.onRemove = { [weak self] id in self?.remove(id) }
+        sampler.onUpdate = { [weak self] in self?.rehover() }
+        textReader.onUpdate = { [weak self] in self?.rehover() }
     }
 
     private static func panel(key: Bool = false) -> NSPanel {
@@ -173,12 +180,14 @@ final class AnnotateSession {
         barPanel.orderFrontRegardless()
         if let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier { Task { await reader.warm(pid: pid) } }
         listen()
+        sample()
         hover(Self.pointer)
     }
 
     private func leave() {
         generation += 1
         showHover(nil, nil)
+        stopSampling()
         guard round.hasMarks else { close(); return }
         round.state = .away
         layoutBar()
@@ -188,6 +197,7 @@ final class AnnotateSession {
         guard isActive else { return }
         round.state = .marking
         layoutBar()
+        sample()
         hover(Self.pointer)
     }
 
@@ -198,6 +208,7 @@ final class AnnotateSession {
         if round.open != nil { closeNote(how: .escape) }
         trash(round.expireClear(at: .infinity))
         isActive = false
+        stopSampling()
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
         timer?.invalidate()
@@ -470,6 +481,8 @@ final class AnnotateSession {
         guard isActive else { return }
         scrolledAt = ProcessInfo.processInfo.systemUptime
         showHover(nil, nil)
+        // The page moved under the sample: its shapes are where things were.
+        if sampling { sampler.stop(); sampler.start() }
         for item in live.values { item.settle.scrolled(at: scrolledAt) }
         renderMarks()
     }
@@ -499,7 +512,8 @@ final class AnnotateSession {
                 windows = WindowList.onScreen()
                 let snapshot = await reader.snapshot(at: point, candidates: candidates(at: point), fallbackPID: 0)
                 guard isActive, round.state == .marking, round.open == nil, !hold.settling else { continue }
-                let next = snapshot.map { HitRefiner.selectionLevels(for: $0, at: point) } ?? []
+                let next = await shapeLevels(for: snapshot, at: point)
+                guard isActive, round.state == .marking, round.open == nil, !hold.settling else { continue }
                 let first = next.first ?? nil
                 let isContainer = first.map { ElementResolver.containerRoles.contains($0.role) } ?? true
                 if !(isContainer && HitRefiner.sticks(hoverElement, to: point)) {
@@ -516,6 +530,44 @@ final class AnnotateSession {
                 }
             }
         }
+    }
+
+    /// Point's ladder with the shapes under the pointer once a sample of their area has landed, and on Device Hub's
+    /// screen the line of text under it (R213). Until then, the ladder without them.
+    private func shapeLevels(for snapshot: ElementSnapshot?, at point: CGPoint) async -> [ResolvedElement?] {
+        guard let snapshot else { return [] }
+        let bound = HitRefiner.simulatedScreen(in: snapshot)
+            ?? Geometry.windowOwner(at: point, windows: windows, excludingPID: ownPID)?.bounds
+            ?? SelectionOverlay.displayFrameCG(containing: point)
+        sampler.want(bound)
+        guard let grid = sampler.image(for: bound) else { return HitRefiner.selectionLevels(for: snapshot, at: point) }
+        let (levels, kept) = await ShapeLookup.levels(for: snapshot, at: point, in: grid, bound: bound, memo: shapeMemo,
+                                                      holding: hoverElement)
+        guard sampling else { return levels }
+        shapeMemo = kept
+        return textReader.addingLine(for: snapshot, at: point, in: grid, ahead: levels)
+    }
+
+    private var sampling = false
+
+    private func sample() {
+        guard !sampling, isActive, round.state == .marking, round.open == nil else { return }
+        sampling = true
+        sampler.start()
+        textReader.start()
+    }
+
+    private func stopSampling() {
+        sampling = false
+        sampler.stop()
+        textReader.stop()
+        shapeMemo = ShapeLookup.Memo()
+    }
+
+    /// A sample, or the lines read from it, landed: the spot under the pointer is read again with it.
+    private func rehover() {
+        guard sampling, isActive, round.state == .marking, round.open == nil else { return }
+        hover(pendingHover ?? Self.pointer)
     }
 
     private func candidates(at point: CGPoint) -> [Geometry.WindowRecord] {
@@ -641,6 +693,7 @@ final class AnnotateSession {
 
     private func edit(_ item: Live, turn: Int) {
         guard turn == generation, isActive, round.state == .marking, let open = round.open, open.id == item.id else { return }
+        stopSampling() // as in Point, nothing is sampled while a note is typed
         let note = NoteFieldView(frame: CGRect(x: 0, y: 0, width: DesignTokens.fieldMinWidth, height: NoteFieldView.minHeight))
         note.onCommit = { [weak self] _ in self?.closeNote(how: .returnKey) }
         note.onCancel = { [weak self] in self?.closeNote(how: .escape) }
@@ -723,6 +776,7 @@ final class AnnotateSession {
         generation += 1
         field = nil
         for panel in [notePanel, openPanel, removePanel] { panel.orderOut(nil) }
+        sample()
     }
 
     /// R219: the mark becomes a capture on disk as its note is saved.
