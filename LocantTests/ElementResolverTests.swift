@@ -245,6 +245,55 @@ final class ElementResolverTests: XCTestCase {
         }
     }
 
+    // MARK: The words of a button are the button (specs/annotate.md R231)
+
+    /// From the Dec 18 run in Chrome: the text node "Save" (no id or class) inside `button#save`, in the page.
+    private func webSave(text: AttributeSet? = nil, parentRole: String = "AXButton") -> ElementSnapshot {
+        let word = text ?? AttributeSet(role: "AXStaticText", value: .string("Save"), frame: Frame(x: 246, y: 330, w: 30, h: 18),
+                                        domClasses: [])
+        let button = AttributeSet(role: parentRole, frame: Frame(x: 232, y: 324, w: 58, h: 30), domId: "save", domClasses: [])
+        let page = AttributeSet(role: "AXWebArea", frame: Frame(x: 200, y: 200, w: 900, h: 600), domClasses: [])
+        let window = AttributeSet(role: "AXWindow", frame: Frame(x: 180, y: 120, w: 940, h: 700))
+        return ElementSnapshot(element: word, ancestors: [button, page, window],
+                               siblings: [word, AttributeSet(role: "AXStaticText", frame: Frame(x: 300, y: 330, w: 20, h: 18), domClasses: [])])
+    }
+
+    func testTheWordsOfAWebButtonStartTheLadderAtTheButton() throws {
+        let levels = HitRefiner.selectionLevels(for: webSave(), at: CGPoint(x: 260, y: 338))
+        XCTAssertEqual(levels.map { $0?.role }, ["button", "webArea", "window"], "no staticText rung, no cluster from the word's siblings")
+        let button = try XCTUnwrap(levels[0])
+        XCTAssertEqual(button.frame, Frame(x: 232, y: 324, w: 58, h: 30))
+        XCTAssertEqual(button.dom?.id, "save")
+        XCTAssertNil(button.dom?.parent, "the button has a handle of its own")
+    }
+
+    func testTheWordsOfAWebLinkStartTheLadderAtTheLink() {
+        let levels = HitRefiner.selectionLevels(for: webSave(parentRole: "AXLink"), at: CGPoint(x: 260, y: 338))
+        XCTAssertEqual(levels.first??.role, "link")
+    }
+
+    func testTextInACardOrWithAHandleOrInANativeAppStaysARung() {
+        let card = HitRefiner.selectionLevels(for: webSave(parentRole: "AXGroup"), at: CGPoint(x: 260, y: 338))
+        XCTAssertEqual(card.first??.role, "staticText", "text in a card may be what the note is about")
+        let classed = AttributeSet(role: "AXStaticText", frame: Frame(x: 246, y: 330, w: 30, h: 18), domClasses: ["label"])
+        XCTAssertEqual(HitRefiner.selectionLevels(for: webSave(text: classed), at: CGPoint(x: 260, y: 338)).first??.role, "staticText")
+        let native = AttributeSet(role: "AXStaticText", frame: Frame(x: 246, y: 330, w: 30, h: 18))
+        XCTAssertEqual(HitRefiner.selectionLevels(for: webSave(text: native), at: CGPoint(x: 260, y: 338)).first??.role, "staticText")
+    }
+
+    func testTextThatSticksOutOfTheButtonStaysARung() {
+        let wide = AttributeSet(role: "AXStaticText", frame: Frame(x: 246, y: 330, w: 60, h: 18), domClasses: [])
+        XCTAssertEqual(HitRefiner.selectionLevels(for: webSave(text: wide), at: CGPoint(x: 260, y: 338)).first??.role, "staticText",
+                       "2 pt past the button's right edge")
+    }
+
+    func testWithShapesTheWordsOfAWebButtonStillStartAtTheButton() {
+        var shapes = FixedShapes(rects: [CGRect(x: 232, y: 324, width: 58, height: 30)])
+        let levels = HitRefiner.selectionLevels(for: webSave(), at: CGPoint(x: 260, y: 338), shapes: &shapes, holding: nil)
+        XCTAssertEqual(levels.first??.role, "button")
+        XCTAssertFalse(levels.contains { $0?.role == "staticText" })
+    }
+
     /// The glass capsule around share, pencil, and trash.
     private let capsule = CGRect(x: 250, y: 326, width: 140, height: 44)
 

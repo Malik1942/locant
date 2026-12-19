@@ -611,7 +611,20 @@ enum HitRefiner {
     /// (the fallback square, `element: null` on click). Ancestors without a usable frame are skipped,
     /// so the chain never ends in a phantom, and rungs that outline the same rectangle are one rung.
     static func selectionLevels(for snapshot: ElementSnapshot, at point: CGPoint) -> [ResolvedElement?] {
-        collapsingSameFrames(ladder(for: snapshot, at: point))
+        collapsingSameFrames(ladder(for: wordsAsButton(snapshot), at: point))
+    }
+
+    /// specs/annotate.md R231: a web text node with no id or class of its own, inside its parent button or link (within
+    /// 1 pt), stands as that button or link: the snapshot re-rooted there, its window and page kept. The text's siblings
+    /// and children are not the parent's, so they go. Anything else is returned as it is.
+    static func wordsAsButton(_ snapshot: ElementSnapshot) -> ElementSnapshot {
+        let text = snapshot.element
+        guard text.role == "AXStaticText", text.isWebNode, text.domHandle == nil,
+              let parent = snapshot.ancestors.first, ["AXButton", "AXLink"].contains(parent.role ?? ""),
+              let inner = text.frame?.cgRect, let outer = parent.frame?.cgRect, outer.insetBy(dx: -1, dy: -1).contains(inner)
+        else { return snapshot }
+        return ElementSnapshot(element: parent, ancestors: Array(snapshot.ancestors.dropFirst()), window: snapshot.window,
+                               url: snapshot.url, fromRecording: snapshot.fromRecording)
     }
 
     /// SwiftUI nests several containers in one frame (three in the Simulator, five in Device Hub), and
@@ -709,7 +722,7 @@ extension HitRefiner {
     ///   accessibility tree reports, since the pointer may be in an element's padding.
     static func selectionLevels(for snapshot: ElementSnapshot?, at point: CGPoint,
                                 shapes: inout some ShapeSource, holding previous: ResolvedElement?) -> [ResolvedElement?] {
-        guard let snapshot else { return [] }
+        guard let snapshot = snapshot.map(wordsAsButton) else { return [] }
         let screen = simulatedScreen(in: snapshot)
         var today = selectionLevels(for: snapshot, at: point)
         for index in today.indices {
