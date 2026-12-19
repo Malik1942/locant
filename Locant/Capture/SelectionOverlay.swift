@@ -119,12 +119,12 @@ enum HudText {
 /// points in CG (accessibility) coordinates; draws highlight, label, and the note field.
 /// R22: what the overlay is open for. Point is the default; the one-shot actions reuse the gesture.
 enum OverlayMode: Equatable {
-    case point, snap, text, cut
+    case point, snap, text
 
     var cursor: NSCursor {
         switch self {
         case .point, .text: .pointingHand
-        case .snap, .cut: .crosshair
+        case .snap: .crosshair
         }
     }
 }

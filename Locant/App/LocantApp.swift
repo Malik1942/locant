@@ -69,6 +69,7 @@ private struct StatusMenu: View {
         }
         .keyboardShortcut(point.keyEquivalent?.keyboardShortcut)
         Button("Annotate") { state.toggleAnnotate() }
+            .keyboardShortcut(shortcut("annotate"))
         Button("Show before & after") { state.showBeforeAfter() }
         Divider()
         Button("Snap") { state.beginAction(.snap) }
@@ -77,8 +78,6 @@ private struct StatusMenu: View {
             .keyboardShortcut(shortcut("text"))
         Button("Color") { state.beginColorPick() }
             .keyboardShortcut(shortcut("color"))
-        Button("Cut") { state.beginAction(.cut) }
-            .keyboardShortcut(shortcut("cut"))
         Divider()
         Button("Open capture folder") {
             state.openCaptureFolder()
@@ -95,7 +94,7 @@ private struct StatusMenu: View {
         .keyboardShortcut("q")
     }
 
-    /// R142: every key that starts Point, "Point (⌃⌃)" beside ⌃⌥1 by default.
+    /// R142: every key that starts Point; "Point (⌃⌃)" by default, with no key equivalent (specs/annotate.md R221).
     private var pointItem: (title: String, keyEquivalent: Hotkey?) {
         Hotkey.pointMenuItem(Hotkey.pointKeys(capture: state.preferences.hotkey, action: state.preferences.actionHotkeys["point"]))
     }

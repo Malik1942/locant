@@ -12,7 +12,15 @@ final class RingTests: XCTestCase {
         XCTAssertEqual(Ring.segment(for: CGPoint(x: 0, y: 60)), .snap)
         XCTAssertEqual(Ring.segment(for: CGPoint(x: 60, y: 10)), .text)
         XCTAssertEqual(Ring.segment(for: CGPoint(x: -10, y: -60)), .color)
-        XCTAssertEqual(Ring.segment(for: CGPoint(x: -60, y: 20)), .cut)
+        XCTAssertEqual(Ring.segment(for: CGPoint(x: -60, y: 20)), .annotate, "specs/annotate.md R212: where Cut was")
         XCTAssertEqual(Ring.segment(for: CGPoint(x: 40, y: 40)), .snap, "the diagonal belongs to the vertical segment")
+    }
+
+    // specs/annotate.md R212, R220: Annotate takes Cut's place; nothing is called Cut.
+    func testTheLeftSegmentIsAnnotate() {
+        XCTAssertEqual(Ring.Segment.allCases.map(\.title), ["Snap", "Text", "Color", "Annotate"])
+        XCTAssertEqual(Ring.Segment.annotate.symbol, "text.bubble")
+        XCTAssertEqual(Ring.Segment.annotate.actionName, "annotate")
+        XCTAssertFalse(Ring.Segment.annotate.acceptsClipboardOnly)
     }
 }

@@ -1,18 +1,19 @@
 import AppKit
 
 /// R27, PRD P1.11: four segments unfold from the ball on press-and-hold. Snap ↑, Text →, Color ↓,
-/// Cut ←; release over a segment chooses, release at center cancels. Never opens on hover.
+/// Annotate ← (specs/annotate.md R212, where Cut was); release over a segment chooses, release at center cancels.
+/// Never opens on hover.
 @MainActor
 final class Ring {
     enum Segment: CaseIterable, Equatable {
-        case snap, text, color, cut
+        case snap, text, color, annotate
 
         var symbol: String {
             switch self {
             case .snap: "camera.viewfinder"
             case .text: "text.viewfinder"
             case .color: "eyedropper"
-            case .cut: "person.and.background.dotted"
+            case .annotate: "text.bubble"
             }
         }
 
@@ -21,7 +22,7 @@ final class Ring {
             case .snap: "Snap"
             case .text: "Text"
             case .color: "Color"
-            case .cut: "Cut"
+            case .annotate: "Annotate"
             }
         }
 
@@ -31,11 +32,11 @@ final class Ring {
             case .snap: CGPoint(x: 0, y: 1)
             case .text: CGPoint(x: 1, y: 0)
             case .color: CGPoint(x: 0, y: -1)
-            case .cut: CGPoint(x: -1, y: 0)
+            case .annotate: CGPoint(x: -1, y: 0)
             }
         }
 
-        var acceptsClipboardOnly: Bool { self == .snap || self == .cut }
+        var acceptsClipboardOnly: Bool { self == .snap }
 
         /// The name in `Preferences.hotkeyActions`.
         var actionName: String {
@@ -43,7 +44,7 @@ final class Ring {
             case .snap: "snap"
             case .text: "text"
             case .color: "color"
-            case .cut: "cut"
+            case .annotate: "annotate"
             }
         }
     }
@@ -137,7 +138,7 @@ final class Ring {
         if abs(delta.y) >= abs(delta.x) {
             return delta.y > 0 ? .snap : .color
         }
-        return delta.x > 0 ? .text : .cut
+        return delta.x > 0 ? .text : .annotate
     }
 }
 
@@ -300,7 +301,7 @@ final class WedgeView: NSView {
             let base: CGFloat = switch highlighted {
             case .text: -45
             case .snap: 45
-            case .cut: 135
+            case .annotate: 135
             case .color: 225
             }
             let path = NSBezierPath()

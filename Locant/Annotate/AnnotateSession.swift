@@ -12,6 +12,8 @@ final class AnnotateSession {
         /// The round was copied: AppState keeps it for ⌘V in an agent and pastes it when that option is on.
         var copied: @MainActor (_ markdown: String, _ png: Data, _ anchor: CGRect) -> Void
         var feedback: @MainActor () -> Feedback?
+        /// R221: Annotate's hotkey as Settings has it (⌃⌥1 by default); nil when it has none.
+        var hotkey: @MainActor () -> Hotkey?
     }
 
     /// One mark while the round lasts. Its capture is written when its note is saved (R219).
@@ -358,8 +360,6 @@ final class AnnotateSession {
         self.timer = timer
     }
 
-    static let hotkeyCode: Int64 = 18 // ⌃⌥1, R221
-
     /// The tap: true swallows the event.
     private func take(_ type: CGEventType, _ event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
@@ -408,7 +408,7 @@ final class AnnotateSession {
         let modifiers = event.flags.intersection([.maskCommand, .maskControl, .maskAlternate, .maskShift])
         let key: AnnotateRound.Key
         switch (code, modifiers) {
-        case (Self.hotkeyCode, [.maskControl, .maskAlternate]): key = .hotkey
+        case _ where isHotkey(code, event.flags): key = .hotkey
         case (36, .maskCommand), (76, .maskCommand): key = .commandReturn
         case (36, []), (76, []): key = .returnKey
         case (53, []): key = .escape
@@ -435,6 +435,13 @@ final class AnnotateSession {
             if !repeated { DispatchQueue.main.async { self.closeNote(how: how); self.leave() } }
         }
         return true
+    }
+
+    /// R221: the key is Annotate's hotkey from Settings, whichever it is.
+    private func isHotkey(_ code: Int64, _ flags: CGEventFlags) -> Bool {
+        guard case .chord(let wanted, let modifiers, _) = hooks.hotkey() else { return false }
+        return HotkeyMonitor.matches(keyCode: UInt16(truncatingIfNeeded: code), flags: NSEvent.ModifierFlags(rawValue: UInt(flags.rawValue)),
+                                     wantedCode: wanted, wantedModifiers: modifiers)
     }
 
     /// True over Locant's own windows, which take their own clicks: the bar, the list, the note, and the pills.

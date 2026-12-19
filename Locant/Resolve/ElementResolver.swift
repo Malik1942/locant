@@ -320,7 +320,7 @@ enum HitRefiner {
     /// The last small element stays selected while the cursor is within this distance of its frame.
     static let stickiness: Double = 12
 
-    /// v0.9 R77: Snap and Cut end their ladder in the window. Empty rungs go; the window (role
+    /// v0.9 R77: Snap ends its ladder in the window. Empty rungs go; the window (role
     /// `window`, the app's name as its label, the window's bounds) is appended unless the top rung
     /// already is the window, and takes the place of a view that fills it. No window (the desktop,
     /// the menu bar, the Dock): the elements alone. No elements (a canvas, Figma): the window alone.
@@ -412,7 +412,7 @@ enum HitRefiner {
     }
 
     /// Xcode 27: Device Hub draws the simulated device beside a sidebar and under a toolbar, where
-    /// Simulator.app's window was the device. On the device, Snap and Cut end in its screen instead:
+    /// Simulator.app's window was the device. On the device, Snap ends in its screen instead:
     /// the rungs inside it, then the screen as the window rung.
     static func endingInScreen(_ levels: [ResolvedElement?], screen: CGRect, appName: String?) -> [ResolvedElement?] {
         let inside = levels.compactMap { $0 }.filter { rung in

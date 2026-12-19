@@ -45,10 +45,11 @@ struct HelpView: View {
                     Row(symbol: "plus.square.on.square", title: "Select more than one", detail: "⇧-click to add elements, from any app.", key: "⇧ click")
                 }
                 Section("The other actions") {
+                    // specs/annotate.md R222: right after Point's rows.
+                    Row(symbol: "text.bubble", title: "Annotate", detail: "Mark many things, then copy them all.", key: preferences.actionHotkeys["annotate"]?.symbol)
                     Row(symbol: "camera.viewfinder", title: "Snap", detail: "A window, element, or frame as an image.", key: preferences.actionHotkeys["snap"]?.symbol)
                     Row(symbol: "text.viewfinder", title: "Text", detail: "The text in an element or frame.", key: preferences.actionHotkeys["text"]?.symbol)
                     Row(symbol: "eyedropper", title: "Color", detail: "The color under the cursor.", key: preferences.actionHotkeys["color"]?.symbol)
-                    Row(symbol: "person.and.background.dotted", title: "Cut", detail: "The subject without its background.", key: preferences.actionHotkeys["cut"]?.symbol)
                     Row(symbol: "circle.circle", title: "The ring", detail: "Hold the ball, release on an action.", key: nil)
                 }
                 Section("Your agent") {

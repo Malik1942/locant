@@ -28,11 +28,13 @@ final class PreferencesTests: XCTestCase {
         XCTAssertNil(p.trialStarted)
         XCTAssertNil(p.lastLicenseReminder)
         XCTAssertEqual(p.actionHotkeys, Preferences.defaultActionHotkeys)
-        XCTAssertEqual(p.actionHotkeys["point"]?.title, "⌃⌥1")
+        XCTAssertNil(p.actionHotkeys["point"], "specs/annotate.md R221: Point's second key has no default")
+        XCTAssertEqual(p.actionHotkeys["annotate"]?.title, "⌃⌥1")
         XCTAssertEqual(p.actionHotkeys["snap"]?.title, "⌃⌥2")
         XCTAssertEqual(p.actionHotkeys["text"]?.title, "⌃⌥3")
         XCTAssertEqual(p.actionHotkeys["color"]?.title, "⌃⌥4")
-        XCTAssertEqual(p.actionHotkeys["cut"]?.title, "⌃⌥5")
+        XCTAssertNil(p.actionHotkeys["cut"], "R220: Cut is gone")
+        XCTAssertEqual(Preferences.hotkeyActions, ["point", "annotate", "snap", "text", "color"])
         XCTAssertNil(Preferences.defaultActionHotkey("nope"))
     }
 
@@ -95,9 +97,9 @@ final class PreferencesTests: XCTestCase {
         let again = Preferences(defaults: defaults)
         XCTAssertEqual(again.actionHotkeys["snap"], custom)
         XCTAssertNil(again.actionHotkeys["text"], "a cleared action stays cleared")
-        XCTAssertEqual(again.actionHotkeys["point"], Preferences.defaultActionHotkey("point"))
+        XCTAssertNil(again.actionHotkeys["point"])
+        XCTAssertEqual(again.actionHotkeys["annotate"], Preferences.defaultActionHotkey("annotate"))
         XCTAssertEqual(again.actionHotkeys["color"], Preferences.defaultActionHotkey("color"))
-        XCTAssertEqual(again.actionHotkeys["cut"], Preferences.defaultActionHotkey("cut"))
 
         again.setActionHotkey(Preferences.defaultActionHotkey("snap"), for: "snap")
         again.setActionHotkey(Preferences.defaultActionHotkey("text"), for: "text")
@@ -108,11 +110,51 @@ final class PreferencesTests: XCTestCase {
     func testLegacyActionHotkeysMigrate() throws {
         let defaults = isolatedDefaults()
         let custom = Hotkey.chord(keyCode: 7, modifiers: [.command, .option], key: "X")
-        defaults.set(try JSONEncoder().encode(["cut": custom]), forKey: Preferences.Key.actionHotkeys)
+        defaults.set(try JSONEncoder().encode(["text": custom]), forKey: Preferences.Key.actionHotkeys)
         let p = Preferences(defaults: defaults)
-        XCTAssertEqual(p.actionHotkeys["cut"], custom)
+        XCTAssertEqual(p.actionHotkeys["text"], custom)
         XCTAssertEqual(p.actionHotkeys["snap"], Preferences.defaultActionHotkey("snap"))
-        XCTAssertEqual(p.actionHotkeys.count, 5)
+        XCTAssertEqual(p.actionHotkeys.count, 4, "annotate, snap, text, color; Point has none")
+    }
+
+    // specs/annotate.md R220, R221: a stored Cut key is ignored and left alone.
+    func testAStoredCutKeyIsIgnoredAndKept() throws {
+        let defaults = isolatedDefaults()
+        let custom = Hotkey.chord(keyCode: 7, modifiers: [.command, .option], key: "X")
+        defaults.set(try JSONEncoder().encode(["cut": Preferences.ActionHotkeySetting(hotkey: custom)]), forKey: Preferences.Key.actionHotkeySettings)
+        let p = Preferences(defaults: defaults)
+        XCTAssertNil(p.actionHotkeys["cut"])
+        XCTAssertNil(p.action(using: custom))
+        let stored = try XCTUnwrap(defaults.data(forKey: Preferences.Key.actionHotkeySettings))
+        XCTAssertEqual(try JSONDecoder().decode([String: Preferences.ActionHotkeySetting].self, from: stored)["cut"]?.hotkey, custom)
+    }
+
+    // R221: a Point key the user recorded stays; one they cleared stays cleared.
+    func testARecordedPointKeyStays() {
+        let defaults = isolatedDefaults()
+        let custom = Hotkey.chord(keyCode: 2, modifiers: [.command, .shift], key: "D")
+        Preferences(defaults: defaults).setActionHotkey(custom, for: "point")
+        XCTAssertEqual(Preferences(defaults: defaults).actionHotkeys["point"], custom)
+        Preferences(defaults: defaults).setActionHotkey(nil, for: "point")
+        XCTAssertNil(Preferences(defaults: defaults).actionHotkeys["point"])
+    }
+
+    // R221: a key the user recorded wins over Annotate's default, which then is "None" with the clash named.
+    func testAKeyTheUserRecordedWinsOverAnnotatesDefault() throws {
+        let defaults = isolatedDefaults()
+        let one = try XCTUnwrap(Preferences.defaultActionHotkey("annotate"))
+        defaults.set(try JSONEncoder().encode(["snap": Preferences.ActionHotkeySetting(hotkey: one)]), forKey: Preferences.Key.actionHotkeySettings)
+        let p = Preferences(defaults: defaults)
+        XCTAssertEqual(p.actionHotkeys["snap"], one)
+        XCTAssertNil(p.actionHotkeys["annotate"])
+        XCTAssertEqual(p.defaultTaken(for: "annotate"), "snap")
+        XCTAssertEqual(p.action(using: one), "snap")
+
+        let other = Preferences(defaults: isolatedDefaults())
+        other.hotkey = one
+        XCTAssertNil(other.actionHotkeys["annotate"], "the capture hotkey is the user's too")
+        XCTAssertEqual(other.defaultTaken(for: "annotate"), "capture")
+        XCTAssertNil(Preferences(defaults: isolatedDefaults()).defaultTaken(for: "annotate"))
     }
 
     func testActionUsingHotkey() {

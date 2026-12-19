@@ -301,13 +301,16 @@ struct HotkeySettings: View {
                                     onBegin: { state.pauseHotkey() }, onEnd: { state.resumeHotkey() }
                                 )
                             }
-                            HotkeyRecorder(
-                                hotkey: Binding(get: { preferences.actionHotkeys[action] }, set: { preferences.setActionHotkey($0, for: action) }),
-                                fallback: Preferences.defaultActionHotkey(action),
-                                clearable: true,
-                                rejects: { rejection(for: $0, action: action) },
-                                onBegin: { state.pauseHotkey() }, onEnd: { state.resumeHotkey() }
-                            )
+                            // specs/annotate.md R221: Point's second recorder only for someone who has a second key.
+                            if action != "point" || preferences.actionHotkeys["point"] != nil {
+                                HotkeyRecorder(
+                                    hotkey: Binding(get: { preferences.actionHotkeys[action] }, set: { preferences.setActionHotkey($0, for: action) }),
+                                    fallback: Preferences.defaultActionHotkey(action),
+                                    clearable: true,
+                                    rejects: { rejection(for: $0, action: action) },
+                                    onBegin: { state.pauseHotkey() }, onEnd: { state.resumeHotkey() }
+                                )
+                            }
                         }
                     } label: {
                         Text(action.capitalized)
@@ -333,7 +336,11 @@ struct HotkeySettings: View {
         var found: [String: String] = [:]
         found["capture"] = HotkeyConflicts.check(preferences.hotkey, for: "capture", in: preferences).first?.message
         for action in Preferences.hotkeyActions {
-            guard let hotkey = preferences.actionHotkeys[action] else { continue }
+            guard let hotkey = preferences.actionHotkeys[action] else {
+                // R221: a default the user's own key holds leaves the row at None, saying where it went.
+                found[action] = preferences.defaultTaken(for: action).map { HotkeyConflict.locant(action: $0).message }
+                continue
+            }
             found[action] = HotkeyConflicts.check(hotkey, for: action, in: preferences).first?.message
         }
         conflicts = found

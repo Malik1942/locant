@@ -100,16 +100,16 @@ final class HotkeyTests: XCTestCase {
 
     func testHeldChordFiresOnceButStaysSwallowed() {
         var fired = 0
-        let m = monitor([.init(Preferences.defaultActionHotkey("cut")!) { fired += 1 }])
-        XCTAssertTrue(m.handleKey([.control, .option], keyCode: 23))
-        XCTAssertTrue(m.handleKey([.control, .option], keyCode: 23, isRepeat: true))
-        XCTAssertTrue(m.handleKey([.control, .option], keyCode: 23, isRepeat: true))
+        let m = monitor([.init(Preferences.defaultActionHotkey("color")!) { fired += 1 }])
+        XCTAssertTrue(m.handleKey([.control, .option], keyCode: 21))
+        XCTAssertTrue(m.handleKey([.control, .option], keyCode: 21, isRepeat: true))
+        XCTAssertTrue(m.handleKey([.control, .option], keyCode: 21, isRepeat: true))
         XCTAssertEqual(fired, 1)
     }
 
     func testTapEventRoutesByKind() {
         var fired = 0
-        let m = monitor([.init(Preferences.defaultActionHotkey("point")!) { fired += 1 }])
+        let m = monitor([.init(Preferences.defaultActionHotkey("annotate")!) { fired += 1 }])
         let down = KeyEventTap.KeyEvent(kind: .keyDown, keyCode: 18, flags: [.control, .option], isRepeat: false, timestamp: 1)
         XCTAssertTrue(m.handle(down))
         let flags = KeyEventTap.KeyEvent(kind: .flagsChanged, keyCode: 59, flags: [.control], isRepeat: false, timestamp: 1)
@@ -143,7 +143,8 @@ final class HotkeyTests: XCTestCase {
         let system = HotkeyConflicts.systemShortcuts()
         XCTAssertFalse(system.isEmpty, "macOS reports its shortcut list")
         for action in Preferences.hotkeyActions {
-            guard case .chord(let code, let modifiers, _) = Preferences.defaultActionHotkey(action)! else { return XCTFail() }
+            guard let key = Preferences.defaultActionHotkey(action) else { continue }
+            guard case .chord(let code, let modifiers, _) = key else { return XCTFail() }
             XCTAssertFalse(HotkeyConflicts.matchesSystem(keyCode: code, modifiers: modifiers, in: system), "\(action) default clashes with macOS")
         }
     }
@@ -204,7 +205,8 @@ final class HotkeyTests: XCTestCase {
     private let commandShiftD = Hotkey.chord(keyCode: 2, modifiers: [.command, .shift], key: "D")
 
     func testPointKeysAreTheCaptureHotkeyThenPointsOwn() {
-        XCTAssertEqual(Preferences.defaultActionHotkey("point"), pointChord)
+        XCTAssertNil(Preferences.defaultActionHotkey("point"), "specs/annotate.md R221: ⌃⌥1 is Annotate's now")
+        XCTAssertEqual(Preferences.defaultActionHotkey("annotate"), pointChord)
         XCTAssertEqual(Hotkey.pointKeys(capture: controlTwice, action: pointChord), [controlTwice, pointChord])
         XCTAssertEqual(Hotkey.pointKeys(capture: controlTwice, action: nil), [controlTwice], "a cleared action drops out")
         XCTAssertEqual(Hotkey.names([controlTwice, pointChord]), "⌃⌃ or ⌃⌥1")

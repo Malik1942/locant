@@ -115,7 +115,7 @@ enum Hotkey: Codable, Equatable, Sendable {
     }
 
     /// specs/first-run.md R142: Point's keys in the order every place names them, the capture hotkey
-    /// and then Point's action hotkey when it has one (⌃⌃ and ⌃⌥1 by default).
+    /// and then Point's action hotkey when the user recorded one (⌃⌃ alone by default, specs/annotate.md R221).
     static func pointKeys(capture: Hotkey, action: Hotkey?) -> [Hotkey] {
         guard let action, action != capture else { return [capture] }
         return [capture, action]
@@ -167,15 +167,17 @@ final class Preferences {
         static let lastLicenseReminder = "lastLicenseReminder"
     }
 
-    /// The actions that can carry a hotkey (R29), in menu and ring order; each one's digit is its position here.
-    static let hotkeyActions = ["point", "snap", "text", "color", "cut"]
+    /// The actions that can carry a hotkey (R29), in menu order. specs/annotate.md R220: Cut is gone.
+    static let hotkeyActions = ["point", "annotate", "snap", "text", "color"]
 
     /// R29: ⌃⌥ and the action's digit. Types nothing on any keyboard layout, macOS assigns nothing
-    /// there, and neither do Xcode, Figma, or the window managers. Nil for an unknown action.
+    /// there, and neither do Xcode, Figma, or the window managers. specs/annotate.md R221: ⌃⌥1 is Annotate's, and
+    /// Point has ⌃⌃ alone. Nil for Point and for an unknown action.
     static func defaultActionHotkey(_ action: String) -> Hotkey? {
-        guard let index = hotkeyActions.firstIndex(of: action) else { return nil }
-        let digitKeyCodes: [UInt16] = [18, 19, 20, 21, 23] // ANSI 1 2 3 4 5
-        return .chord(keyCode: digitKeyCodes[index], modifiers: [.control, .option], key: String(index + 1))
+        let digits = ["annotate": 1, "snap": 2, "text": 3, "color": 4]
+        let digitKeyCodes: [UInt16] = [18, 19, 20, 21] // ANSI 1 2 3 4
+        guard let digit = digits[action] else { return nil }
+        return .chord(keyCode: digitKeyCodes[digit - 1], modifiers: [.control, .option], key: String(digit))
     }
 
     static var defaultActionHotkeys: [String: Hotkey] {
@@ -273,11 +275,26 @@ final class Preferences {
         }
     }
 
-    /// The assigned hotkey of each action (Point, Snap, Text, Color, Cut) by name; a cleared action is absent.
+    /// The assigned hotkey of each action in `hotkeyActions` by name; a cleared action is absent. specs/annotate.md
+    /// R221: a default some other key the user recorded already holds is absent too, and a stored Cut key is ignored.
     var actionHotkeys: [String: Hotkey] {
-        var result = Self.defaultActionHotkeys
-        for (action, setting) in actionHotkeySettings { result[action] = setting.hotkey }
+        var result: [String: Hotkey] = [:]
+        for action in Self.hotkeyActions {
+            if let setting = actionHotkeySettings[action] {
+                result[action] = setting.hotkey
+            } else if defaultTaken(for: action) == nil {
+                result[action] = Self.defaultActionHotkey(action)
+            }
+        }
         return result
+    }
+
+    /// R221: who holds `action`'s default key when the user recorded it elsewhere: "capture" for the capture hotkey,
+    /// else the action's name. Nil when the default is free, when `action` has none, or when its own key was recorded.
+    func defaultTaken(for action: String) -> String? {
+        guard actionHotkeySettings[action] == nil, let key = Self.defaultActionHotkey(action) else { return nil }
+        if hotkey == key { return "capture" }
+        return Self.hotkeyActions.first { $0 != action && actionHotkeySettings[$0]?.hotkey == key }
     }
 
     /// Record `hotkey` for `action`, or clear it with nil. Recording the default forgets the departure.

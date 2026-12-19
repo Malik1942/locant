@@ -18,14 +18,13 @@ final class AppState {
 
     /// R22: which action the overlay is open for.
     enum Action: Equatable {
-        case point, snap, text, cut
+        case point, snap, text
 
         var overlayMode: OverlayMode {
             switch self {
             case .point: .point
             case .snap: .snap
             case .text: .text
-            case .cut: .cut
             }
         }
 
@@ -35,7 +34,6 @@ final class AppState {
             case .point: "Point"
             case .snap: "Snap"
             case .text: "Text"
-            case .cut: "Cut"
             }
         }
     }
@@ -43,7 +41,7 @@ final class AppState {
     private(set) var phase: Phase = .idle {
         didSet {
             // specs/capture-shapes.md R126: the screen sample is for hover. It stops, and is dropped with its
-            // memo, as soon as the session leaves hover: a click, a drawn frame, Snap, Text, Cut, or the end.
+            // memo, as soon as the session leaves hover: a click, a drawn frame, Snap, Text, or the end.
             // Shift-click pins stay in hover and keep it.
             if phase != .hovering {
                 sampler.stop()
@@ -238,10 +236,10 @@ final class AppState {
     private func fire(forAction name: String) -> (@MainActor () -> Void)? {
         switch name {
         case "point": return { [weak self] in self?.beginCapture() }
+        case "annotate": return { [weak self] in self?.toggleAnnotate() }
         case "snap": return { [weak self] in self?.beginAction(.snap) }
         case "text": return { [weak self] in self?.beginAction(.text) }
         case "color": return { [weak self] in self?.beginColorPick() }
-        case "cut": return { [weak self] in self?.beginAction(.cut) }
         default: return nil
         }
     }
@@ -312,7 +310,8 @@ final class AppState {
                 }
             }
         },
-        feedback: { [unowned self] in feedback }
+        feedback: { [unowned self] in feedback },
+        hotkey: { [unowned self] in preferences.actionHotkeys["annotate"] }
     ))
 
     // MARK: Session
@@ -328,7 +327,7 @@ final class AppState {
         case .snap: clipboardOnlyPreset = clipboardOnly; beginAction(.snap)
         case .text: beginAction(.text)
         case .color: beginColorPick()
-        case .cut: clipboardOnlyPreset = clipboardOnly; beginAction(.cut)
+        case .annotate: toggleAnnotate()
         }
     }
 
@@ -816,7 +815,7 @@ final class AppState {
         phase = .idle
     }
 
-    /// R22: Snap, Text, and Cut open the same overlay in their mode.
+    /// R22: Snap and Text open the same overlay in their mode.
     func beginAction(_ requested: Action) {
         // R111: no session opens over an alert; the hotkey tap still fires during runModal. specs/annotate.md R210: nor
         // over a round of marks.
@@ -1006,14 +1005,13 @@ final class AppState {
         case .point: "overlay.point"
         case .snap: "overlay.snap"
         case .text: "overlay.text"
-        case .cut: "overlay.cut"
         }
     }
 
     private static func hintText(for action: Action) -> String {
         switch action {
         case .point: "↩ picks · drag for a frame · ⌥ for the parent"
-        case .snap, .cut: "↩ takes the window · drag for a frame · ⌥ for an element · ⌘ clipboard only"
+        case .snap: "↩ takes the window · drag for a frame · ⌥ for an element · ⌘ clipboard only"
         case .text: "↩ takes the text · drag for a frame · ⌥ up a level"
         }
     }
@@ -1051,7 +1049,7 @@ final class AppState {
                 freshLevels = await shapeLevels(for: fresh, at: point)
                 guard phase == .hovering, !Task.isCancelled else { return }
             }
-            if action == .snap || action == .cut, closed == nil {
+            if action == .snap, closed == nil {
                 // v0.9 R77: the same ladder as Point, ending in the window under the cursor, which
                 // comes from the window list and needs no accessibility. On a device in Xcode 27's
                 // Device Hub, ending in the device's screen.
@@ -1069,7 +1067,7 @@ final class AppState {
                 // Crossing padding: keep the small element and its Option level.
             } else {
                 if startsAtWindow && snapAtWindow {
-                    // v0.9 R77: Snap and Cut open on the window and stay there as the cursor moves, and as
+                    // v0.9 R77: Snap opens on the window and stays there as the cursor moves, and as
                     // the ladder grows or shrinks under it (specs/capture-shapes.md R126: a landing screen
                     // sample adds shapes between the first rung and the window).
                     levelIndex = max(0, freshLevels.count - 1)
@@ -1111,7 +1109,7 @@ final class AppState {
         NSLog("Locant shapes: %.2f ms", (ContinuousClock.now - started) / .milliseconds(1))
         #endif
         // R135: in Point, the line under the pointer goes ahead of the ladder, which keeps the answer and what
-        // follows. Not in Text, which would read one line instead of the card, nor in Snap and Cut, whose first ⌥
+        // follows. Not in Text, which would read one line instead of the card, nor in Snap, whose first ⌥
         // from the window would land on a line.
         guard action == .point else { return levels }
         return withLine(for: snapshot, at: point, in: grid, ahead: levels)
@@ -1158,7 +1156,7 @@ final class AppState {
     private func renderHover(step: Bool = false) {
         let element = selectedElement()
         var readout = Readout.describing(element)
-        if action == .snap || action == .cut, let element, element.role == "window", element.identifier == nil {
+        if action == .snap, let element, element.role == "window", element.identifier == nil {
             // R77: the window rung reads as it did when Snap hovered windows: `window · Safari`.
             readout = Readout(role: "window", identifier: nil, suffix: element.label, isFallback: false)
         }
@@ -1174,10 +1172,10 @@ final class AppState {
         }
     }
 
-    /// v0.9 R77: Snap and Cut open on the ladder's top rung, the window, since that is what a
+    /// v0.9 R77: Snap opens on the ladder's top rung, the window, since that is what a
     /// screenshot usually is; Option jumps to the element and walks up from there.
-    private var startsAtWindow: Bool { action == .snap || action == .cut }
-    /// R77: whether Snap or Cut is still on the top rung. True until Option leaves it, true again
+    private var startsAtWindow: Bool { action == .snap }
+    /// R77: whether Snap is still on the top rung. True until Option leaves it, true again
     /// when Option comes back around; the cursor's moves keep whichever it is.
     private var snapAtWindow = true
 
@@ -1344,7 +1342,7 @@ final class AppState {
         switch action {
         case .point:
             break
-        case .snap, .cut:
+        case .snap:
             // v0.9 R77: the outline at its level, exactly, when the click is on or near it or a level
             // was chosen on purpose; else the window under the point, else the display.
             let hovered = selectedElement()
@@ -1353,12 +1351,12 @@ final class AppState {
             let rect = (hoverIsCurrent || chosenOnPurpose ? hovered?.frame.cgRect : nil)
                 ?? Geometry.windowOwner(at: point, windows: windows, excludingPID: ownPID)?.bounds
                 ?? SelectionOverlay.displayFrameCG(containing: point)
-            runOneShot(on: rect, at: point, fromRegion: false)
+            runOneShot(on: rect, at: point)
             return
         case .text:
             let rect = selectedElement()?.frame.cgRect.insetBy(dx: -HitRefiner.tolerance, dy: -HitRefiner.tolerance)
                 ?? SelectionOverlay.fallbackRect(around: point)
-            runOneShot(on: rect, at: point, fromRegion: false)
+            runOneShot(on: rect, at: point)
             return
         }
         phase = .resolving
@@ -1475,7 +1473,7 @@ final class AppState {
         pinnedContext = nil
         overlay.setPinned([])
         if action != .point {
-            runOneShot(on: rect, at: start, fromRegion: true)
+            runOneShot(on: rect, at: start)
             return
         }
         phase = .resolving
@@ -1532,9 +1530,9 @@ final class AppState {
 
     // MARK: One-shot actions (R23, R24, R26)
 
-    /// Snap, Text, Cut: the pixels are read, the overlay closes, and the result goes to the
+    /// Snap, Text: the pixels are read, the overlay closes, and the result goes to the
     /// clipboard (and to disk for images unless ⌘ was held, v0.9 R78). Failures leave the clipboard untouched.
-    private func runOneShot(on rect: CGRect, at point: CGPoint, fromRegion: Bool) {
+    private func runOneShot(on rect: CGRect, at point: CGPoint) {
         guard let context else { return }
         let which = action
         let clipboardOnly = NSEvent.modifierFlags.contains(.command) || clipboardOnlyPreset
@@ -1573,18 +1571,6 @@ final class AppState {
                     }
                     PasteboardWriter.write(string: lines.joined(separator: "\n"))
                     finishOneShot(HudText.plain("Copied · \(lines.count) \(lines.count == 1 ? "line" : "lines")"), near: crop, sound: .landed)
-                case .cut:
-                    let normalized = CGPoint(x: (point.x - crop.minX) / crop.width, y: (point.y - crop.minY) / crop.height)
-                    let subject = try await Cutout.subject(inPNG: image.png, at: normalized, wholeRegion: fromRegion)
-                    guard let subject else {
-                        finishOneShot(HudText.plain("No subject found"), near: crop, sound: .missed)
-                        return
-                    }
-                    if !clipboardOnly {
-                        try store.writeImage(png: subject, fileName: Cutout.fileName(appName: appName, id: id), appName: appName, tag: "cut")
-                    }
-                    PasteboardWriter.write(png: subject)
-                    finishOneShot(HudText.plain(clipboardOnly ? "Cut · clipboard only" : "Cut"), near: crop, sound: .landed)
                 case .point:
                     reset()
                 }
