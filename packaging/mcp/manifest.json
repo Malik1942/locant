@@ -27,8 +27,8 @@
     }
   },
   "tools": [
-    { "name": "latest_capture", "description": "The UI element the user last pointed at: screenshot path, element details, source line, and their note." },
-    { "name": "list_captures", "description": "Recent captures, newest first, one line each." },
+    { "name": "latest_capture", "description": "The one or several UI elements the user last pointed at: screenshot path, element details, source line, and their note, each with its capture id when there are several." },
+    { "name": "list_captures", "description": "Recent captures, newest first, one line each, with the round and the mark's place in it for marks made together." },
     { "name": "get_capture", "description": "An earlier capture in full, by id." },
     { "name": "resolve_capture", "description": "Mark a capture as acted on." }
   ],

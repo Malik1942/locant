@@ -10,11 +10,12 @@ struct MCPServer {
     /// R185: written as when to call, not what it is. Clients that defer tools read only this to decide
     /// whether to search for Locant's tools, and tool search ranks on names and descriptions.
     static let instructions = """
-        Locant lets the user point at things on their Mac's screen instead of describing them. They click one \
-        element (a button, a row, a view, part of a web page or a simulator, or a frame they drew) and type a \
-        note such as "make this bigger". Locant saves a capture: the note, a cropped screenshot, the app or page \
-        URL, the element's role, label, accessibility identifier or DOM id and classes, frame, ancestry, and \
-        often an "In source:" file and line.
+        Locant lets the user point at things on their Mac's screen instead of describing them. They click one or \
+        several elements (a button, a row, a view, part of a web page or a simulator, or a frame they drew) and type \
+        a note on each, such as "make this bigger". Locant saves a capture of each: the note, a cropped screenshot, \
+        the app or page URL, the element's role, label, accessibility identifier or DOM id and classes, frame, \
+        ancestry, and often an "In source:" file and line. Several marked in one round come back together, \
+        numbered, each with its capture id.
 
         Call latest_capture first when the user:
         - refers to something on screen you cannot see: "this", "that button", "here", "what I just pointed at", \
@@ -28,7 +29,7 @@ struct MCPServer {
         Then open the Image path, go to the "In source:" line if there is one (otherwise search the code for \
         the identifier, the DOM id or classes, or the label text), and do what the note asks. If a Project line \
         names a different checkout than yours, change the code there or ask which copy to change. Call \
-        resolve_capture with the capture's id when the change is done. Use list_captures and get_capture only \
+        resolve_capture with each capture's id when its change is done. Use list_captures and get_capture only \
         when the user asks about an earlier capture.
         """
 
@@ -132,7 +133,7 @@ struct MCPServer {
         [
             "name": "latest_capture",
             "title": "Latest capture",
-            "description": "Call this when the user refers to something on their screen you cannot see (\"this\", \"this button\", \"here\", \"what I just pointed at\") or asks to change part of an app or web page UI without giving a screenshot or a file. Call it before asking them for a screenshot. Returns the UI element the user last pointed at with Locant on their Mac: the path of a cropped screenshot (PNG) first, and also the app or page URL, the user's note saying what to change, the element's role, label, accessibility identifier or DOM id and classes, frame, ancestry, and often an \"In source:\" file and line.",
+            "description": "Call this when the user refers to something on their screen you cannot see (\"this\", \"this button\", \"here\", \"what I just pointed at\") or asks to change part of an app or web page UI without giving a screenshot or a file. Call it before asking them for a screenshot. Returns the one or several UI elements the user last pointed at with Locant on their Mac (several when they marked a round, numbered, each with its capture id): the path of a cropped screenshot (PNG) first, and also the app or page URL, the user's note saying what to change, the element's role, label, accessibility identifier or DOM id and classes, frame, ancestry, and often an \"In source:\" file and line.",
             "inputSchema": [
                 "type": "object",
                 "properties": [
@@ -195,6 +196,11 @@ struct MCPServer {
         case "latest_capture":
             let entries = index.entries().filter { !unresolvedOnly || !$0.capture.resolved }
             guard let entry = entries.first else { return Self.text(emptyMessage(unresolvedOnly: unresolvedOnly)) }
+            // specs/annotate.md R219: the newest capture's whole round, when it is one of several marks.
+            if let round = entry.capture.round {
+                let marks = CaptureIndex.marks(ofRound: round.id, among: entries)
+                if marks.count > 1 { return roundResult(marks, includeImage: includeImage) }
+            }
             return captureResult(entry, includeImage: includeImage)
         case "list_captures":
             let limit = max(1, min(200, arguments["limit"] as? Int ?? 20))
@@ -202,7 +208,8 @@ struct MCPServer {
             guard !all.isEmpty else { return Self.text(emptyMessage(unresolvedOnly: unresolvedOnly)) }
             let shown = all.prefix(limit)
             var lines = ["\(all.count) capture\(all.count == 1 ? "" : "s") in \(folderPath), newest first\(shown.count < all.count ? " (first \(shown.count))" : ""):"]
-            lines += shown.map { "- " + CaptureIndex.summaryLine($0.capture) }
+            let places = CaptureIndex.places(among: index.entries())
+            lines += shown.map { "- " + CaptureIndex.summaryLine($0.capture, place: places[$0.capture.id]) }
             return Self.text(lines.joined(separator: "\n"))
         case "get_capture":
             guard let id = arguments["id"] as? String, !id.isEmpty else { return Self.text("Missing id.", isError: true) }
@@ -236,6 +243,22 @@ struct MCPServer {
                 content.append(["type": "image", "data": png.base64EncodedString(), "mimeType": "image/png"])
             } else {
                 content.append(["type": "text", "text": "The image at \(entry.capture.image.path) could not be read."])
+            }
+        }
+        return ["content": content, "isError": false]
+    }
+
+    /// R219: R218's text for the round, each mark with its capture id, and each mark's picture on request. No sidecar
+    /// block: `get_capture` has each one.
+    private func roundResult(_ marks: [CaptureIndex.Entry], includeImage: Bool) -> [String: Any] {
+        var content: [[String: Any]] = [["type": "text", "text": MarkdownBuilder.buildRound(marks.map(\.capture), ids: true)]]
+        if includeImage {
+            for mark in marks.map(\.capture) {
+                if let png = try? Data(contentsOf: URL(filePath: mark.image.path)) {
+                    content.append(["type": "image", "data": png.base64EncodedString(), "mimeType": "image/png"])
+                } else {
+                    content.append(["type": "text", "text": "The image at \(mark.image.path) could not be read."])
+                }
             }
         }
         return ["content": content, "isError": false]

@@ -1,6 +1,6 @@
 ---
 name: locant
-description: Read what the user just pointed at with Locant, a macOS app that captures one on-screen element with its role, accessibility identifier, app, a cropped PNG, and the user's note. Use when the user refers to something they pointed at ("what I just pointed at", "this button", "fix this"), mentions Locant or a capture, or pastes a small crop of an app's interface and refers to it.
+description: Read what the user just pointed at with Locant, a macOS app that captures one on-screen element, or several marked in one round, with its role, accessibility identifier, app, a cropped PNG, and the user's note. Use when the user refers to something they pointed at ("what I just pointed at", "this button", "fix this"), mentions Locant or a capture, or pastes a small crop of an app's interface and refers to it.
 ---
 
 # Locant
@@ -32,7 +32,10 @@ what to search the code for.
 
    It prints the capture: the image path first, then the app, the note, the target element
    (role · identifier) and its path, then `### Sidecar` with the JSON, which holds the capture's `id`.
-3. Open the PNG at the `Image:` path on the user's Mac to see the element.
+   When the user marked several elements in one round, it prints `## Locant annotations (N marks)`
+   instead: each mark under its number with its `Capture id:`, note, image path, and element, and no
+   sidecar.
+3. Open the PNG at the `Image:` path on the user's Mac to see the element, or each mark's.
 
 ## Act on it
 
@@ -48,7 +51,8 @@ what to search the code for.
    {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"resolve_capture","arguments":{"id":"<id>"}}}
    ```
 
-   Locant then keeps the capture past its retention period.
+   Locant then keeps the capture past its retention period. In a round, resolve each mark's id when
+   its change is done.
 6. Read only the latest capture. Only when the user asks about an earlier one, call `list_captures`
    (with `"limit"`) or `get_capture` (with `"id"`) the same way. Never browse the capture folder.
 

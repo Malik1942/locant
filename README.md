@@ -134,7 +134,9 @@ Locant is its own MCP server. The app binary started with `--mcp` speaks MCP ove
 sidecars in the capture folder; nothing to install, nothing runs until an agent starts it. Four tools:
 `latest_capture`, `list_captures`, `get_capture`, `resolve_capture`. Every result is text with the image
 path first; an image block is added only when the agent asks for it (`include_image`); there is never
-`structuredContent`, so Codex sees the text too.
+`structuredContent`, so Codex sees the text too. When the newest capture is a mark of an Annotate round,
+`latest_capture` returns the whole round, each mark with its capture id, and `list_captures` names the round
+and the mark's place in it.
 
 Connect from **Settings › Agents**: one row each for Claude Code, Cursor, and Codex, with Connect and
 Disconnect. Each writes one server named `locant` into that agent's own user-level configuration. Or by

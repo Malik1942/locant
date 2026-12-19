@@ -18,7 +18,8 @@ final class MCPServerTests: XCTestCase {
 
     private static let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
 
-    private func write(id: String, createdAt: String, note: String = "", identifier: String? = "saveButton", resolved: Bool = false) throws -> Capture {
+    private func write(id: String, createdAt: String, note: String = "", identifier: String? = "saveButton", resolved: Bool = false,
+                       round: RoundInfo? = nil) throws -> Capture {
         let element = ResolvedElement(
             role: "button", rawRole: "AXButton", label: "Save", identifier: identifier,
             identifierSource: identifier == nil ? .unknown : .declared, value: nil,
@@ -32,6 +33,7 @@ final class MCPServerTests: XCTestCase {
             element: element, note: note
         )
         capture.resolved = resolved
+        capture.round = round
         return try FileStore(directory: dir).write(png: Self.png, capture: capture)
     }
 
@@ -109,6 +111,66 @@ final class MCPServerTests: XCTestCase {
         XCTAssertTrue(unresolved.contains("(first 1)"), unresolved)
         XCTAssertTrue(unresolved.contains("20260914-103000-cccc"))
         XCTAssertFalse(unresolved.contains("20260914-110000-bbbb"))
+    }
+
+    // MARK: specs/annotate.md R219: rounds
+
+    /// Three marks of one round (the mark with order 3 was removed), after an older capture of its own.
+    @discardableResult
+    private func writeRound() throws -> [Capture] {
+        _ = try write(id: "20261217-150000-zzzz", createdAt: "2026-12-17T15:00:00-08:00", note: "alone")
+        let round = "20261217-162011-k3f9"
+        return [
+            try write(id: round, createdAt: "2026-12-17T16:20:11-08:00", note: "make this blue", round: RoundInfo(id: round, order: 1)),
+            try write(id: "20261217-162030-m2aa", createdAt: "2026-12-17T16:20:30-08:00", note: "shorter text", round: RoundInfo(id: round, order: 2)),
+            try write(id: "20261217-162105-q9bb", createdAt: "2026-12-17T16:21:05-08:00", note: "line these up", round: RoundInfo(id: round, order: 4)),
+        ]
+    }
+
+    func testLatestCaptureOfARoundIsTheWholeRoundWithEachMarksId() throws {
+        let marks = try writeRound()
+        let result = call("latest_capture")
+        let payload = text(result)
+        XCTAssertTrue(payload.hasPrefix("## Locant annotations (3 marks, fix)\n"), payload)
+        var rest = Substring(payload)
+        for (number, mark) in marks.enumerated() {
+            let block = try XCTUnwrap(rest.range(of: "### \(number + 1)\nCapture id: \(mark.id)\nNote: \(mark.note)\nImage: \(mark.image.path)\n"), payload)
+            rest = rest[block.upperBound...]
+        }
+        XCTAssertFalse(payload.contains("alone"))
+        XCTAssertFalse(payload.contains("### Sidecar"), "get_capture has each mark's sidecar")
+        XCTAssertEqual((result["content"] as? [[String: Any]])?.count, 1)
+
+        let withImages = call("latest_capture", ["include_image": true])
+        let content = try XCTUnwrap(withImages["content"] as? [[String: Any]])
+        XCTAssertEqual(content.map { $0["type"] as? String }, ["text", "image", "image", "image"], "each mark's picture")
+    }
+
+    func testUnresolvedOnlyLeavesTheResolvedMarksOfARoundOut() throws {
+        let marks = try writeRound()
+        _ = try server.index.resolve(id: marks[1].id)
+        let payload = text(call("latest_capture", ["unresolved_only": true]))
+        XCTAssertTrue(payload.hasPrefix("## Locant annotations (2 marks, fix)\n"), payload)
+        XCTAssertFalse(payload.contains(marks[1].id))
+        XCTAssertTrue(text(call("latest_capture")).hasPrefix("## Locant annotations (3 marks, fix)\n"))
+    }
+
+    func testGetCaptureReturnsOneMarkAndListCapturesNamesTheRound() throws {
+        let marks = try writeRound()
+        XCTAssertTrue(text(call("get_capture", ["id": marks[1].id])).hasPrefix("## Locant capture (fix)\n"))
+        let lines = text(call("list_captures")).split(separator: "\n").map(String.init)
+        XCTAssertTrue(lines[1].contains("· round 20261217-162011-k3f9, mark 3 of 3 ·"), lines[1])
+        XCTAssertTrue(lines[2].contains("· round 20261217-162011-k3f9, mark 2 of 3 ·"), lines[2])
+        XCTAssertTrue(lines[3].contains("· round 20261217-162011-k3f9, mark 1 of 3 ·"), lines[3])
+        XCTAssertFalse(lines[4].contains("round"), lines[4])
+    }
+
+    func testTheInstructionsAndLatestCaptureSayOneOrSeveral() throws {
+        XCTAssertTrue(MCPServer.instructions.contains("one or several"))
+        let response = try XCTUnwrap(server.handle(request(1, "tools/list")))
+        let tools = try XCTUnwrap((response["result"] as? [String: Any])?["tools"] as? [[String: Any]])
+        let latest = try XCTUnwrap(tools.first { $0["name"] as? String == "latest_capture" })["description"] as? String ?? ""
+        XCTAssertTrue(latest.contains("one or several"), latest)
     }
 
     // 4

@@ -371,7 +371,8 @@ enum MarkdownBuilder {
 extension MarkdownBuilder {
     /// The text of a round: the context of the first mark in a heading block, then every mark with its note first.
     /// A later mark repeats only the context that differs from the mark before it. One mark is Point's payload.
-    static func buildRound(_ captures: [Capture]) -> String {
+    /// R219: `ids` puts each mark's capture id under its number, for the MCP server.
+    static func buildRound(_ captures: [Capture], ids: Bool = false) -> String {
         guard captures.count > 1, let first = captures.first else { return captures.first.map(build) ?? "" }
         let modes = Set(captures.map(\.mode))
         let mode = modes.count == 1 ? ", \(first.mode.rawValue)" : ""
@@ -381,6 +382,7 @@ extension MarkdownBuilder {
         var blocks = [heading.joined(separator: "\n")]
         for (index, capture) in captures.enumerated() {
             var lines = ["### \(index + 1)" + (modes.count == 1 ? "" : " (\(capture.mode.rawValue))")]
+            if ids { lines.append("Capture id: \(capture.id)") }
             if index > 0 {
                 let before = captures[index - 1].source, now = capture.source
                 let app = contextLines(now)[0]
