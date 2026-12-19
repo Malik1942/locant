@@ -248,6 +248,22 @@ final class ShapeFinderTests: XCTestCase {
         XCTAssertTrue(fill.covers(CGPoint(x: 300, y: 200), in: grid), "its answer stands where it started")
     }
 
+    // A pane beside a sidebar that runs the window's height, as in a Mac app: its background crosses the bound
+    // from top to bottom but never reaches the left side. Known from a few columns, as the page is from a few rows.
+    func testABackgroundDownTheBoundIsKnownAfterAFewColumns() throws {
+        var canvas = Canvas(400, 300, background: RGB(r: 255, g: 255, b: 255))
+        canvas.paint(CGRect(x: 0, y: 0, width: 80, height: 300), RGB(r: 230, g: 232, b: 236)) // the sidebar
+        canvas.outline(CGRect(x: 120, y: 60, width: 200, height: 60), width: 2, RGB(r: 60, g: 110, b: 230)) // a card
+        let grid = canvas.grid()
+        let fill = try XCTUnwrap(ShapeFinder.fill(at: CGPoint(x: 200, y: 200), in: grid, bound: canvas.bounds))
+        XCTAssertNil(fill.shape)
+        let taken = fill.taken.filter { $0 }.count
+        XCTAssertLessThan(taken, fill.taken.count / 20, "the fill took \(taken) of \(fill.taken.count) samples")
+        XCTAssertTrue(fill.covers(CGPoint(x: 200, y: 200), in: grid), "its answer stands where it started")
+        // The ring around the card is the same background: no shape around it.
+        XCTAssertNil(ShapeFinder.shape(around: CGRect(x: 120, y: 60, width: 200, height: 60), in: grid, bound: canvas.bounds))
+    }
+
     // The fill takes every sample it can reach one neighbor at a time, whatever the way there: corridors that
     // turn back up, down, left and right, and dead ends. A walled-off room of the same color is not reached.
     func testAFillTakesEverySampleItCanReach() throws {

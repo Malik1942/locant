@@ -294,13 +294,19 @@ enum ShapeFinder {
         var extent: SampleBox?
     }
 
+    /// The rows that look up and down from their ends before the fill goes on by rows alone. On Dec 19, 2026,
+    /// on a browser capture turned a quarter turn (a pane beside a sidebar), 4 took the median fill from
+    /// 977,000 samples looked at to 13,000; 8 and 32 found nothing more.
+    private static let columnLooks = 4
+
     /// The 4-connected fill from `seeds` inside `box`: a sample joins when it is not an edge sample
     /// (`PixelGrid.edges`) and is within `seedTolerance` of the seed color. Which samples join does not depend
     /// on the order they are taken in, so they are taken a row at a time: a taken sample takes the run of
     /// joining samples beside it, then the first of each stretch of joining samples above and below that run
-    /// waits its turn. A background that crosses the bound is known from its first row. Taken one sample at a
-    /// time, depth first, it was known only once 60% of the bound was taken: on Dec 19, 2026, 1,987,921
-    /// samples and about 40 ms for every element hovered on a plain page in a 2200×1506 browser window.
+    /// waits its turn. A background that crosses the bound is known from its first row, or from the columns
+    /// looked at before the rows. Taken one sample at a time, depth first, a page under a toolbar was known only
+    /// once 60% of the bound was taken: on Dec 19, 2026, 1,987,921 samples and about 40 ms for every element
+    /// hovered on a plain page in a 2200×1506 browser window.
     private static func grow(from seeds: [(x: Int, y: Int)], seed: RGB, in grid: PixelGrid, box: SampleBox) -> Growth {
         let bw = box.width, bh = box.height
         var taken = [Bool](repeating: false, count: bw * bh)
@@ -347,10 +353,31 @@ enum ShapeFinder {
                             x += 1
                         }
                     }
+                    // How far the samples straight above and below a taken sample join, through taken ones. They
+                    // are part of the fill, so its extent holds them before the rows reach them. Nothing is taken:
+                    // a taken column would cut every row it meets in two.
+                    func column(x: Int, y from: Int) {
+                        minX = min(minX, x); maxX = max(maxX, x)
+                        for step in [-1, 1] {
+                            var y = from
+                            while y + step >= 0, y + step < bh, took[(y + step) * bw + x] || joins(x: x, y: y + step) {
+                                y += step
+                            }
+                            minY = min(minY, y); maxY = max(maxY, y)
+                        }
+                    }
                     for s in seeds where !took[(s.y - oy) * bw + (s.x - ox)] {
                         take(x: s.x - ox, y: s.y - oy)
                         waiting.append((s.y - oy) * bw + (s.x - ox))
                     }
+                    // The walk goes by rows, so a background that only a column crosses, a pane beside a sidebar,
+                    // would be known late. Columns are looked at first: beside what the seeds surround, then at
+                    // both ends of the first rows, where a pane's margins are.
+                    if let left = seeds.min(by: { $0.x < $1.x }), let right = seeds.max(by: { $0.x < $1.x }) {
+                        column(x: left.x - ox, y: left.y - oy)
+                        column(x: right.x - ox, y: right.y - oy)
+                    }
+                    var looks = columnLooks
                     while !isBackground(), let current = waiting.popLast() {
                         let y = current / bw
                         var left = current % bw, right = left
@@ -364,6 +391,11 @@ enum ShapeFinder {
                         }
                         minX = min(minX, left); maxX = max(maxX, right)
                         minY = min(minY, y); maxY = max(maxY, y)
+                        if looks > 0 {
+                            looks -= 1
+                            column(x: left, y: y)
+                            column(x: right, y: y)
+                        }
                         queue(row: y - 1, from: left, through: right)
                         queue(row: y + 1, from: left, through: right)
                     }
