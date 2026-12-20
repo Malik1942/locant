@@ -2,7 +2,7 @@
 
 Every release is a signed, notarized `Locant.dmg` on [GitHub Releases](https://github.com/Malik1942/locant/releases). From 1.4.0 on, Locant installs it for you from the update alert; your permissions carry over.
 
-## Unreleased
+## 1.5.0 (2026-12-20)
 
 - **Locant has a new license.** It leaves MIT for the PolyForm Noncommercial License. It stays free for individuals, also when you build a product you sell, and for schools, charities, public research, and government. For work at a company or for a client, try it free for 31 days; after that it needs a commercial license. Versions up to 1.4.1 stay MIT. The README's License section has the terms.
 - **Locant asks how you use it, once.** The first time this version opens, it asks whether you use it for personal projects or for work. For work, it says when the 31 days are over. No feature stops or slows down, and the answer never leaves your Mac. Settings › General changes it.
