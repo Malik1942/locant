@@ -57,6 +57,18 @@ final class AnnotateBarTests: XCTestCase {
         XCTAssertEqual(close.symbols.first!.1.frame.midX, close.bounds.midX, accuracy: 0.5)
     }
 
+    // R223: Open's arrow beside a mark stands on the word's cap-height midline too; on the baseline it sat about 2 pt low.
+    func testTheOpenPillsArrowStandsOnTheWordsMidline() {
+        let pill = MarkPill("Open", symbol: "arrow.up.right", tip: "Open")
+        var attachments: [NSTextAttachment] = []
+        let string = pill.text.attributedStringValue
+        string.enumerateAttribute(.attachment, in: NSRange(location: 0, length: string.length)) { value, _, _ in
+            if let attachment = value as? NSTextAttachment { attachments.append(attachment) }
+        }
+        XCTAssertEqual(attachments.count, 1)
+        XCTAssertEqual(attachments.first!.bounds.midY, DesignTokens.sans.capHeight / 2, accuracy: 0.25)
+    }
+
     func testTheDotSitsAtTheCenterOfTheBarsRoundedEnd() {
         let (view, size) = bar(.marking(3))
         let dot = view.subviews.first!.subviews.first { !($0 is BarPill) && !$0.isHidden }!

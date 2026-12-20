@@ -7,7 +7,7 @@ import AppKit
 @MainActor
 final class MarkPill: NSVisualEffectView {
     var action: (() -> Void)?
-    private let text = NSTextField(labelWithString: "")
+    let text = NSTextField(labelWithString: "")
     private let wash = CALayer()
 
     init(_ title: String, symbol: String? = nil, tip: String) {
@@ -23,6 +23,9 @@ final class MarkPill: NSVisualEffectView {
             .withSymbolConfiguration(.init(pointSize: 9, weight: .semibold).applying(.init(hierarchicalColor: .secondaryLabelColor))) {
             let attachment = NSTextAttachment()
             attachment.image = image
+            // On the baseline the arrow sat about 2 pt below the word's middle; centered on the cap height, as in the bar.
+            attachment.bounds = CGRect(x: 0, y: (DesignTokens.sans.capHeight - image.size.height) / 2,
+                                       width: image.size.width, height: image.size.height)
             string.append(NSAttributedString(string: " ", attributes: HudText.sansAttributes))
             string.append(NSAttributedString(attachment: attachment))
         }
