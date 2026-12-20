@@ -172,8 +172,10 @@ final class BarPill: NSView {
         NSBezierPath(roundedRect: bounds, xRadius: bounds.height / 2, yRadius: bounds.height / 2).fill()
     }
 
+    /// A hidden pill takes no click: the stack keeps hidden pills as subviews at their last frame, and a hidden Continue
+    /// at the bar's start took every click on "N marks" (Dec 19).
     override func hitTest(_ point: NSPoint) -> NSView? {
-        look == .label ? nil : frame.contains(point) ? self : nil
+        !isHidden && look != .label && frame.contains(point) ? self : nil
     }
     override var mouseDownCanMoveWindow: Bool { look == .label }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

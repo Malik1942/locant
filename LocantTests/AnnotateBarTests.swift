@@ -22,9 +22,11 @@ final class AnnotateBarTests: XCTestCase {
                 let frame = pill.convert(pill.bounds, to: view)
                 XCTAssertEqual(frame.minY, AnnotateBarView.inset, accuracy: 0.5, "\(state) \(pill.title.stringValue)")
                 XCTAssertEqual(frame.maxY, size.height - AnnotateBarView.inset, accuracy: 0.5, "\(state) \(pill.title.stringValue)")
-                // A click on the pill's edge, away from its words, is the pill's.
-                let edge = CGPoint(x: frame.minX + 3, y: frame.minY + 2)
-                XCTAssertTrue(pill.hitTest(pill.superview!.convert(edge, from: view)) === pill, "\(state) \(pill.title.stringValue)")
+                // A click on the pill's edge, away from its words, is the pill's, asked of the whole bar as a click is: a
+                // hidden pill under it must not take it (Dec 19: hidden Continue took every click on "N marks").
+                for point in [CGPoint(x: frame.minX + 3, y: frame.minY + 2), CGPoint(x: frame.midX, y: frame.midY)] {
+                    XCTAssertTrue(view.hitTest(point) === pill, "\(state) \(pill.title.stringValue) at \(point)")
+                }
             }
             // Pills stand an even gap apart.
             let frames = actions.map { $0.convert($0.bounds, to: view) }.sorted { $0.minX < $1.minX }
@@ -32,6 +34,40 @@ final class AnnotateBarTests: XCTestCase {
                 XCTAssertEqual(right.minX - left.maxX, AnnotateBarView.gap, accuracy: 0.5, "\(state)")
             }
             XCTAssertEqual(size.width - frames.last!.maxX, AnnotateBarView.inset, accuracy: 0.5, "\(state): the last pill's end follows the bar's")
+        }
+    }
+
+    /// A click sent to the bar's window does what the pill it lands on says, and nothing else.
+    func testAClickOnEachActionDoesThatAction() {
+        for state in [AnnotateRound.Bar.marking(3), .away(3), .empty, .cleared(3)] {
+            let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            let view = AnnotateBarView(frame: .zero)
+            panel.contentView = view
+            var done: [String] = []
+            view.onList = { done.append("list") }
+            view.onUndo = { done.append("undo") }
+            view.onContinue = { done.append("resume") }
+            view.onCopy = { done.append("copy") }
+            view.onClear = { done.append("clear") }
+            view.onClose = { done.append("close") }
+            let size = view.set(state, listOpen: false)
+            panel.setFrame(CGRect(origin: .zero, size: size), display: false)
+            view.frame = CGRect(origin: .zero, size: size)
+            view.layoutSubtreeIfNeeded()
+            // A window takes mouse events only while it is on screen; unseen here.
+            panel.alphaValue = 0
+            panel.orderFrontRegardless()
+            defer { panel.orderOut(nil) }
+            let pills = ["list": view.list, "undo": view.undo, "resume": view.resume, "copy": view.copy, "clear": view.clear, "close": view.close]
+            for (name, pill) in pills.sorted(by: { $0.key < $1.key }) where !pill.isHidden {
+                done = []
+                let center = pill.convert(CGPoint(x: pill.bounds.midX, y: pill.bounds.midY), to: nil)
+                for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                    panel.sendEvent(NSEvent.mouseEvent(with: type, location: center, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
+                                                       context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
+                }
+                XCTAssertEqual(done, [name], "\(state)")
+            }
         }
     }
 
