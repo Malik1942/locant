@@ -1,0 +1,318 @@
+# Locant: the Library
+
+**Status:** Spec written Dec 17, 2026, for Malik's review. Nothing is built. Decided with Malik on Dec 16 and 17: a
+library divided by element, where each element opens to its versions and when each was made; its purpose is comparing
+versions and keeping a record for a portfolio, not checking an agent's work; the date rail with dots and the info column
+on the right; and that Locant may now carry a brand of its own.
+**Proposed here, for this review:** the name Library; numbers instead of A and B; the four brand parts of R196; a fixed
+blue instead of the system accent; the Dock icon while the window is open (R199); opening Locant opens the Library (R198);
+and the kill criterion in section 0.
+**Decided Dec 20, 2026:** Malik keeps this approach and wants the whole Library built, as a way to trace history. Step 1
+of section 8 ships first as 1.5.1; steps 2 to 4 are 1.6.0. No gate between them. The Dec 19 review's corrections that
+step 1 needs are in R203, R205, and R206 below; its other points are listed in section 10 for Malik before step 3.
+**Scope of this spec:** the Library window, which replaces Before & After (R188–R194); its look and the new brand rule
+(R195–R197); where it opens from and its place in Settings (R198–R200); which captures are one element (R201, R202); when
+a version is saved and what is never saved (R203–R206); what is kept (R207, R208); the words that change (R209).
+**Out of scope:** a grid view, a zoom between days and months, themes or a canvas, AI summaries, merging or splitting
+elements by hand, versions of drawn frames, clusters, read text, and Shift sets (each stays its own element with one
+version), reference captures, Snap, Text, and Color images in the Library, sync, sharing links, any change to the
+Markdown payload, and any change to the overlay, the ball, the app icon, or the site.
+**Read first:** `specs/v0.4.md` (R31–R35), `specs/v0.6.md` (R52), `specs/first-run.md` (R143, R144),
+`specs/settings-cleanup.md` (R91–R98), `specs/capture-shapes.md` (R134), `specs/source-hints.md` (R157–R172),
+`specs/annotate.md` (R210–R223, which removed Cut and changed the menu and the MCP texts), `specs/license-in-app.md`,
+`docs/brand.md`.
+
+**What it overrides:**
+
+| Before | Now |
+|---|---|
+| PRD 6.0, 6.1 rule 1, and `docs/brand.md`: "Borrow, don't brand" everywhere in the app | R195: Point borrows, the Library is ours |
+| PRD: "No timeline, no gallery"; v0.4 out of scope and R35's single panel | R188–R194 |
+| v0.4 R31: the nearest same-role element within 200 pt stands in | R204: nothing stands in |
+| v0.4 R32 and v0.6 R52: the after is cut from the display | R205: it is cut from the app's own window |
+| v0.6 R52: only the newest capture is watched, only when the app comes forward | R203 |
+| v0.8 R58: a Shift set gets an after of its shared picture | R203: a set is not watched; it was one picture of several elements |
+| v0.3 R28: an unresolved capture goes to the Trash after the retention time | R207: not when its element has two versions |
+| v0.5 R44, R97: "Show before & after" in the menu | R198: "Library", in the same place |
+| R94: the rows of Settings › Captures | R200 |
+
+## 0. Why
+
+Read on Dec 16, 2026 from Malik's own capture folder, 65 captures of apps Malik builds since Sep 15:
+
+- **The window cannot be navigated.** It opens the newest capture that has an after; nothing picks another element.
+- **Most afters are wrong.** 10 captures ever got one. 3 of the 10 were usable, 1 partly, 6 not: the nearest element stood
+  in for the real one, or another window lay on top. One capture collected 27 afters, 3 of them real changes.
+- **Most captures never get one.** 33 of 65 were replaced by a newer capture within 10 minutes, and only the newest is
+  watched.
+- **Pointing again is already a version.** One capture shows the exact change the capture six minutes earlier asked for.
+
+**What to expect, plainly.** By R201 those 65 captures are 59 elements, and 3 of them have more than one capture. On the
+first day the Library is mostly elements with one version. R203 is what fills it, and whether it does is not yet known.
+
+**Proposed kill criterion (Malik's to set):** on Jan 31, 2027, if Malik's own Library has fewer than 10 elements with three or
+more correct versions, or nothing from it has been used in a portfolio piece, the Library stays a window and does not
+become what Locant is about.
+
+## 1. The window
+
+**R188. One window, two pages.** "Library" replaces `BeforeAfterWindow`: standard, resizable, 1200×760 pt at first,
+at least 760×480, remembering its frame. It opens on the list; an element opens in the same window. It reads the
+sidecars each time it opens and whenever Locant writes one while it is open. There is no second database: an element
+and its versions are computed from the sidecars, which stay the only record.
+
+**R189. The list.**
+- **The rail:** a hairline with a dot per day, newest first; left of it, the date and "9 elements". Today and Yesterday
+  are written as words, other days as "Dec 11", with the year when it is not this one.
+- **An element with versions** is one row on the day of its latest version: its name, its page or app, its source line in
+  the mono face, and below, its versions from first to latest, left to right. Each version is its picture, its number,
+  and its time, with the date when it is from another day. A row longer than the window scrolls sideways and opens
+  at its latest version.
+- **Elements with one version** of the same day share one line of small pictures after the rows, ending "8 with one
+  version". The line wraps.
+- **Clicking** a version opens the element with that version picked; clicking the name picks the latest.
+
+**R190. Names.** The element's label, else its text, else its identifier, else the first line of its note, else its
+role. Never more than one line.
+
+**R191. Finding.** A project filter, "All" and then the projects by latest version, with those past the fourth in a
+menu. A project is the folder's name (R202). Search (⌘F) matches names, notes, pages, and source files; what does not
+match leaves, and a day with nothing left leaves with it.
+
+**R192. The element page.**
+- **Top:** Library (back), ‹ and › to the next element in the list's order, and Export….
+- **The stage** compares two versions. The picked one is on the right. The one before it is on the left until another
+  is chosen. Each has its number and its date above it. Both are drawn at one scale with the elements' top left corners
+  level, so a change in size shows as one. Side by side, Slide, and Flip are today's three modes, and zoom stays. With
+  one version the stage shows it alone and the modes are hidden.
+- **The strip** holds every version, as in the list. A click picks the right one, ⌥-click the left one; ← and → move the
+  picked one.
+- **The info column,** 288 pt: the name, "6 versions", First, Latest, Source (a click opens the file where it is), and,
+  when the version recorded one, its code change ("3 files, +12 −4"); web captures record none today. Below, the notes, newest
+  first, each with the number of the version it was written on. The column hides when the window is narrower than 960 pt.
+
+**R193. Taking it out.**
+- **Export…** saves a PNG of either this comparison or all versions in a row, with numbers and dates, on the window's
+  ground, at twice the size. It carries no Locant name or mark, and no notes: it goes into someone's own work.
+- A version dragged out of the window is its PNG file.
+- A version's context menu: Copy Image, Show in Finder, Move to Trash. ⌫ is Move to Trash, with undo. An after
+  goes alone, and its entry leaves the sidecar. A capture goes with its sidecar, its note, and the afters saved from it, and
+  when it has afters an alert says how many first. The numbers close up.
+
+**R194. Empty.** The two corners around an empty space, "Point, don't describe.", one line, "Elements you point at in apps
+you build appear here, with every version Locant saves.", and a Point button. A search with no result is the line "No
+matches".
+
+## 2. The look
+
+**R195. Point borrows, the Library is ours.** This replaces "Borrow, don't brand" in PRD 6.1 and `docs/brand.md`:
+
+> What Locant draws over other people's apps (the overlay, its label, the note field, toasts, the menu, Settings) borrows
+> from macOS, because it sits on someone else's work. The Library is Locant's own room, and it carries the brand.
+
+PRD 6.0's "never 'I opened an app'" is then about Point. 6.1's second and third rules stand for Point.
+
+**R196. The brand is four things Locant already has.**
+1. **The corners.** The app icon's two selection corners, top left and bottom right, mark the version under the pointer,
+   the picked version, and the empty page. Nothing else gets an outline. 20 pt arms, 2.5 pt stroke, 6 pt outside the
+   picture. The bend is the icon's square one, eased a little on both sides: radius 4.5 pt outside, 2 pt inside (Malik,
+   Dec 17; an arc that follows the picture's corner was tried and rejected). They move between versions with
+   `motion.hover`, so looking through the Library feels like pointing.
+2. **The numbers.** A locant is the number that says which position. Versions are numbered from 1, and a hairline joins
+   each number to the next. Numbers replace "before" and "after", and A and B. They are large on the stage and stand
+   beside each note, so "go back to 4" means one thing.
+3. **Locant Blue means the one you point at.** `#0A84FF` for the corners; for numbers, the two ends of the icon's gradient,
+   `#0060DF` in light and `#2A96FF` in dark, which read at 5.2:1 and 6.9:1 on the ground (`#0A84FF` reads at 3.4:1 in light,
+   enough for a mark, not for text). It is fixed, not the system accent. The compared version is the secondary color.
+   Nothing else in the window is blue.
+4. **The ball's glass.** Controls float on the ball's material: `NSGlassEffectView` on macOS 26, `.hudWindow` on macOS 15.
+
+**R197. The rest stays quiet, because the pictures are the content.**
+- Ground, surface, ink, secondary, and hairline are the site's values in `docs/brand.md`, light and dark.
+- The system face, at the site's 600 weight and `-0.022em` for the page title and the stage numbers; SF Mono 11 for source
+  lines only; tabular figures.
+- No logo, gradient, illustration, or custom font in the window, and no tint behind a picture: it would change how the
+  picture's own colors look.
+- With Reduce Motion the corners appear without moving. With Increase Contrast hairlines use the ink color. VoiceOver reads
+  a version as "Malik Zhang, version 5 of 6, December 11, 02:11".
+
+New tokens sit in `LibraryTokens`, apart from `DesignTokens`, whose rule ("Nothing here is a value of our own") stands.
+
+## 3. Where it opens from
+
+**R198. Three ways in, and nothing new on screen.**
+1. **The menu bar menu:** "Library", where "Show before & after" is. One in, one out; the menu keeps its length (R97).
+2. **Opening Locant while it runs,** from Spotlight or Applications (`applicationShouldHandleReopen`, which no code
+   answers today). Starting Locant opens no window, as today.
+3. **The toast:** the first saved version says "Saved version 2 of Malik Zhang · Library in the menu bar" for `hintLife`;
+   later ones "Version 3 · Malik Zhang" for `toastLife`.
+
+No hotkey (Malik's call of Oct 1: too many already), and no fifth action on the ring.
+
+**R199. A window you can switch to.** While the Library is open, Locant has a Dock icon and a place in ⌘Tab; when it
+closes, both go. Help and Settings do not change this. The Library never appears in a capture (the existing filter).
+
+**R200. Settings › Captures.** No new tab. The first group gets the header "Library", as "Web pages" has one:
+1. **Save to**, **Organize**: as today.
+2. **Save a version when your app changes** (was "Recapture when your app changes", in the second group). Same preference,
+   `collectsIterations`. On hover: "Locant saves the element again when your agent marks it done or your app comes forward,
+   if it looks different."
+3. **Keep single captures** (was "Keep captures"): the same choices. On hover: "Elements with two or more versions are
+   always kept."
+
+**Adjust selection before capturing** is then a group of its own. The rest of the tab stays.
+
+## 4. Which captures are one element
+
+**R201. The rule.** Fix captures are read oldest first. Each joins the element with the strongest match, or starts a new
+one. Strongest first:
+
+| Handle | Two captures match when |
+|---|---|
+| Identifier | same app (the app inside the Simulator, not the Simulator) and page, same identifier |
+| Source line | same file and line, from `component.source`, or from a hint of kind `only` with one place and one line; and one label contains the other, or one has none |
+| DOM id | same project and page, same id; a text takes its parent's |
+| Label | same app or project, same page, same role, same label or text |
+
+- A style, markup, or string file (`.css`, `.scss`, `.sass`, `.less`, `.html`, `.json`, `.strings`, `.xcstrings`, `.md`) is not a source line: on
+  Malik's captures `global.css:130` joined three different elements.
+- An element that is one of a row (R167) matches by source line only when the labels are equal, since every item of a
+  list shares its line.
+- Two captures with different identifiers, DOM ids, or source files never match by anything weaker. Different lines of one
+  file may: an edit above moves the line.
+- A page is the URL's path. Port, query, and a plain fragment are ignored; a fragment that begins `#/` or `#!` counts.
+- A path in a worktree (`.claude/worktrees/<name>/`, `.worktrees/<name>/`, or a folder whose `.git` is a file) is read as
+  the same path in its repository.
+
+Checked on Dec 17 against the 65 captures: 34 have a handle, 59 elements, three with several captures (4, 3, and 2), and no
+wrong join. Splitting one element in two is the accepted cost; joining two is not.
+
+**R202. The project of a web page.** `source.projectRoot` is empty in all 48 web captures. The folder the dev server runs in
+is already found for hints (R166); it is now written as `source.devServerRoot`, a new optional key in the schema. The
+payload does not change. For older captures: the repository of the source hint's file, else that of another capture from
+the same host and port, else the host and port.
+
+## 5. When a version is saved
+
+A version is a picture of the element that differs from the version before it. A capture is one; so is each `iteration`.
+
+**R203. Three moments.**
+1. **Pointing at it again.** The new capture is a version. If it looks the same as the last one, its note joins that
+   version instead.
+2. **The agent marks it done.** `resolve_capture` runs in another process, so after it rewrites the sidecar it posts a
+   distributed notification, `com.malikzhang.deixis.resolved`, whose object is the capture's id and nothing more: any
+   process can read one. It is posted for immediate delivery and observed with `.deliverImmediately`, since AppKit holds
+   distributed notifications for an app that is not active. Locant waits `settle`, then looks for the element. The app
+   need not be in front. A native or Simulator app is usually still rebuilding then; the third moment catches it.
+3. **The app comes forward,** as today, for every capture less than 24 hours old in that app and not only the newest. One
+   walk of the app's windows per try answers for all of them, and each window is pictured once per try.
+
+The second and third happen only while "Save a version when your app changes" is on (R200). Drawn frames, clusters, read
+text, and Shift sets are not looked for. One walk shows at most one toast, however many versions it saved.
+
+**R204. Never a wrong picture.** An after is saved only when all of these hold; otherwise nothing is saved, and the log says
+which failed:
+- The app and the page are the capture's (R201's page, and the same host and port).
+- Exactly one element has the capture's identifier; without one, its DOM id; without either, its role and label. When
+  several do, the one with the capture's place in its row (R167). Nothing nearby stands in. The DOM id is read only for
+  elements of the capture's role, and only when the capture has one: the walk does not read it today.
+- Its frame is inside its window's visible area, and a hit test at its center, asked of the app, lands on it or inside it:
+  a menu, a sheet, or a dimmed page over it fails.
+- Two pictures half a second apart are the same. Up to six tries, then nothing: the page is still loading or moving.
+
+**R205. The window, not the screen.** The picture comes from the app's own window
+(`SCContentFilter(desktopIndependentWindow:)`), cropped as the capture was, so a window on top cannot get in. Tried Dec 17
+on this Mac with two test windows, one covering the other: the covered one came out alone, in 0.16 s, where today's way
+gave the one on top. A minimized window is skipped, and so is a window on another Space: nothing tells a stale picture of
+it from a fresh one, and a wrong picture is worse than none. R134's tightening runs on this picture. Point's own captures do
+not change. A window that ordinary windows in front of it cover entirely is skipped too. Tried Dec 20 on this Mac: a Chrome
+window covered entirely showed nothing of a change its page made while covered, in its picture or in its accessibility tree
+(whether Chrome stopped drawing or paused the page was not told apart); with a 40 pt strip of it showing, its picture had the
+change, though the button itself lay under the window in front. A Calculator window covered entirely came out as itself.
+
+**R206. Different.** `ImageDiff`'s thresholds stand, over the element's frame without the padding. Frames whose sizes differ by
+at most 2 px are compared over what they share, and two scales at the lower one. A text and the link around it have
+different frames, so pointing at one and then the other can save a version with no change; ⌫ removes it.
+
+A new picture is compared with the latest version that has a `match` (R208), else with the capture.
+
+Each new iteration records how it was found, `match`, one of `identifier`, `dom`, or `label`, and the rectangle its picture
+covers, `crop`, in global points, so the element's frame can be cut out of it later. Both are optional in the schema.
+
+## 6. What is kept
+
+**R207. Versions stay.** The sweep (R28) leaves every capture of an element with two or more versions. The rest is as today:
+pinned and resolved captures stay, others go to the Trash after the chosen time.
+
+**R208. Old afters.** An iteration without `match` came from the old rule, and most are wrong, so the Library does not show
+it. Its file and its sidecar entry stay as they are. Malik's three real ones are given a `match` by hand, with Malik's yes,
+as part of verification.
+
+**R209. Words.** The menu (R198), Settings (R200), and the toast (R198). Help's "Before & after" row becomes "Library": "Every
+version of what you point at.", with **Open** trailing. README's Use, Settings, and file sections; CHANGELOG under
+Unreleased; `docs/brand.md`'s rule (R195) and its tokens; PRD 6.0, 6.1, 6.3, and the two "no gallery" lines, each with a note
+pointing here. The MCP tools' texts do not change further (R219 changed them).
+
+## 7. Files
+
+- **New:** `Locant/Library/ElementIdentity.swift` (R201, R202), `LibraryIndex.swift` (elements and versions from sidecars),
+  `LibraryWindow.swift` (the window, R199), `LibraryView.swift` (R189–R191, R194), `ElementPage.swift` (R192),
+  `LibraryTokens.swift` (R196, R197), `LibraryExport.swift` (R193), and a test file for the first two and the last.
+- **Changed:** `ElementRefinder.swift`, `AutoVerify.swift`, `ImageDiff.swift`, `ScreenCapture.swift` (R203–R206),
+  `IterationStore.swift`, `Capture.swift`, `schema/capture.schema.json` (`match`, `devServerRoot`), `Lifecycle.swift` (R207),
+  `MCPServer.swift` (R203), `AppState.swift`, `LocantApp.swift`, `SettingsView.swift`, `HelpView.swift`, and R209's documents.
+- **Removed:** `BeforeAfterView.swift`; its comparison canvas moves into `ElementPage.swift`.
+
+No new dependency, permission, target, or network call.
+
+## 8. Order of work
+
+Each step is a green build and its own commit or two. A step that overruns takes its time from the next one's polish.
+
+1. **Right pictures:** R203–R206 and the schema keys. Useful even if nothing else ships. **This is 1.5.1.** R203's first
+   moment needs R201, so it comes with step 2; until then the Before & After window shows the new afters.
+2. **Elements:** R201, R202, R207, R208. Steps 2 to 4 are 1.6.0.
+3. **The window:** R188–R192, R194, R198–R200, with the look of R195–R197 from the start.
+4. **Export and words:** R193, R209.
+
+## 9. Tests and verification
+
+**Unit tests:**
+- `ElementIdentity`: each row of R201's table, each exclusion under it, worktree paths, pages, and the order of strength; two
+  elements with one label and different identifiers stay two.
+- `LibraryIndex`: numbering, a capture that looks the same adding its note, an old iteration left out, the day of a row,
+  names (R190), projects (R202), and what each kind of Move to Trash takes (R193).
+- `ElementRefinder`: no match, one, several, several with a row, a different page; and that nothing nearby is returned.
+- `ImageDiff`: the 2 px rule and two scales. `Lifecycle`: R207. The schema: old sidecars and the new keys decode.
+- `LibraryExport`: size, and that no note text is drawn.
+
+**On the Mac, by hand.** Tell Malik before a run that takes the mouse.
+1. **Malik's folder, read only:** 59 elements plus what is new since Dec 17, and the three joins of R201.
+2. **An agent's change:** point at an element of a local page, have the agent change it and call `resolve_capture` with the
+   browser behind another window. One correct version appears, with nothing of the window on top.
+3. **Nothing saved** for each failure of R204: the element deleted, another page open, a menu over it, an animation running,
+   the window minimized.
+4. **The Simulator:** the same as 2 on an iOS app, with R134's tight frame.
+5. **The window** beside the approved pictures, light and dark, at 1200×760 and 760×480, on macOS 26 and in the macOS 15
+   fallback, with a pink system accent (the blue stays), Reduce Motion, Increase Contrast, and VoiceOver.
+6. **Open and close:** the three ways in, the Dock icon coming and going, and Point over the open Library.
+7. **200 captures:** the list opens in under half a second and scrolls without a hitch.
+
+## 10. Before step 3: for Malik
+
+The Dec 19 review's points that step 1 does not need. Each has a proposal; none is built until Malik answers.
+
+1. **A round in the Library.** Each mark of an Annotate round is a capture, so by R201 a round of five marks is five
+   elements, and `specs/annotate.md` leaves the round's view to this spec. Proposed: in 1.6.0 a mark is an element like
+   any other, and there is no view of a round.
+2. **Pointing again at something that looks the same (R203.1).** `ImageDiff`'s thresholds were set so the watcher ignores a
+   caret; a small icon changed inside a card passes as the same. Proposed: a capture Malik makes joins the last version
+   only when the two pictures are identical over the element's frame.
+3. **Settings from the Library.** Asked for on Dec 17, missing here. Proposed: a Settings button in the top bar. With R199's
+   Dock icon, the app menu's Settings… and ⌘, also work while the window is open.
+4. **The blue.** `#0A84FF` is not used by the site (`#0071e3`), the overlay (the system accent), or the icon, so R196 adds a
+   blue. Proposed: the numbers and the corners use `#0060DF`, which Annotate's marks already use, and its dark value is
+   taken from the icon after checking it. R195's line between Point and the Library needs a word about Annotate either way.
+5. **The kill criterion.** Malik dropped the gate on Dec 20; section 0's criterion stays a proposal for Malik to set or drop.
+6. **R199's Dock icon.** Switching the activation policy back and forth has rough edges (the menu bar needs the app activated
+   again; Help or Settings open as the Library closes). Tried in a scratch build before step 3.
