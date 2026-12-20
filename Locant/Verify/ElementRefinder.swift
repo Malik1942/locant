@@ -83,6 +83,27 @@ enum ElementRefinder {
         return !area.isNull && area.contains(frame)
     }
 
+    /// Whether the windows in front of a window, `above`, cover it entirely, leaving no piece a point wide. Such a window is
+    /// not pictured (R205): on Dec 20, 2026 a Chrome window covered entirely showed nothing of a change its page made while
+    /// covered, in its picture or its accessibility tree; with a strip of it showing, its picture had the change.
+    static func isCovered(_ window: CGRect, by above: [CGRect]) -> Bool {
+        var showing = [window]
+        for cover in above {
+            showing = showing.flatMap { piece -> [CGRect] in
+                let hidden = piece.intersection(cover)
+                guard !hidden.isNull, !hidden.isEmpty else { return [piece] }
+                return [
+                    CGRect(x: piece.minX, y: piece.minY, width: piece.width, height: hidden.minY - piece.minY),
+                    CGRect(x: piece.minX, y: hidden.maxY, width: piece.width, height: piece.maxY - hidden.maxY),
+                    CGRect(x: piece.minX, y: hidden.minY, width: hidden.minX - piece.minX, height: hidden.height),
+                    CGRect(x: hidden.maxX, y: hidden.minY, width: piece.maxX - hidden.maxX, height: hidden.height),
+                ].filter { $0.width >= 1 && $0.height >= 1 }
+            }
+            if showing.isEmpty { return true }
+        }
+        return false
+    }
+
     /// Whether the app's answer to a hit test at the element's center, `chain` (the element hit, then its ancestors), is
     /// the element or something inside it: a menu, a sheet, or a dimmed page over it is neither.
     static func lands(on found: ResolvedElement, chain: [AttributeSet]) -> Bool {

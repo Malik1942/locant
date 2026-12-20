@@ -781,6 +781,13 @@ final class AppState {
                 log.notice("No after for \(id, privacy: .public): outside its window")
                 continue
             }
+            // R205: ordinary windows in front of it, in front-to-back order, must leave some of it showing.
+            let all = WindowList.onScreen()
+            let above = all.prefix { $0.windowID != window.windowID }.filter { $0.layer == 0 }.map(\.bounds)
+            guard !ElementRefinder.isCovered(window.bounds, by: above) else {
+                log.notice("No after for \(id, privacy: .public): its window is covered entirely")
+                continue
+            }
             guard ElementRefinder.lands(on: found.element, chain: await reader.hitChain(at: center, pid: pid)) else {
                 log.notice("No after for \(id, privacy: .public): something lies over it")
                 continue

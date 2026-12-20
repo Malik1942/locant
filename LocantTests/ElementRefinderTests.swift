@@ -134,4 +134,18 @@ final class ElementRefinderTests: XCTestCase {
         XCTAssertFalse(ElementRefinder.lands(on: found, chain: [sheet]), "a sheet over it")
         XCTAssertFalse(ElementRefinder.lands(on: found, chain: []))
     }
+
+    // Dec 20 2026, on this Mac: a Chrome window covered entirely showed nothing of a change its page made while covered.
+    // A window that ordinary windows in front of it cover entirely is not pictured (R205).
+    func testAWindowCoveredEntirelyIsNotPictured() {
+        let window = CGRect(x: 100, y: 100, width: 400, height: 300)
+        XCTAssertTrue(ElementRefinder.isCovered(window, by: [CGRect(x: 50, y: 50, width: 500, height: 400)]))
+        XCTAssertTrue(ElementRefinder.isCovered(window, by: [CGRect(x: 100, y: 100, width: 200, height: 300), CGRect(x: 290, y: 90, width: 300, height: 400)]),
+                      "two windows together")
+        XCTAssertFalse(ElementRefinder.isCovered(window, by: [CGRect(x: 100, y: 100, width: 360, height: 300)]), "a strip still shows")
+        XCTAssertFalse(ElementRefinder.isCovered(window, by: [CGRect(x: 100, y: 100, width: 200, height: 300), CGRect(x: 300, y: 100, width: 200, height: 250)]),
+                       "a corner still shows")
+        XCTAssertTrue(ElementRefinder.isCovered(window, by: [CGRect(x: 100.4, y: 100, width: 400, height: 300)]), "under a point of it is rounding")
+        XCTAssertFalse(ElementRefinder.isCovered(window, by: []))
+    }
 }
