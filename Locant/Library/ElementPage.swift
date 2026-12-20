@@ -1,0 +1,380 @@
+import AppKit
+import SwiftUI
+
+/// specs/library.md R192: one element, two of its versions compared on the stage, every version in the strip, and what is
+/// known about it in the info column. The comparison canvas came from the Before & After window (R35).
+struct ElementPage: View {
+    @Bindable var model: LibraryModel
+    @Namespace private var corners
+
+    var body: some View {
+        if let element = model.element, let pick = model.pick {
+            GeometryReader { geometry in
+                HStack(spacing: 0) {
+                    VStack(spacing: 0) {
+                        top(element)
+                        Stage(element: element, pick: pick, model: model)
+                        if element.versions.count > 1 {
+                            ModePicker(mode: $model.mode).padding(.bottom, 18)
+                        }
+                        strip(element, pick: pick)
+                    }
+                    .background(LibraryTokens.ground)
+                    // R192: the column hides when the window is narrower than 960 pt.
+                    if geometry.size.width >= LibraryTokens.infoColumnMinimumWindow {
+                        InfoColumn(element: element, pick: pick)
+                            .frame(width: LibraryTokens.infoColumn)
+                    }
+                }
+            }
+            .background { keys(element) }
+        }
+    }
+
+    private func top(_ element: LibraryIndex.Element) -> some View {
+        HStack(spacing: 10) {
+            Button("Library") { model.back() }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 16)
+                .frame(height: 32)
+                .libraryGlass()
+            HStack(spacing: 0) {
+                arrow("chevron.left", label: "Previous element", to: model.neighbor(-1))
+                arrow("chevron.right", label: "Next element", to: model.neighbor(1))
+            }
+            .libraryGlass()
+            Spacer()
+            exportMenu(element)
+            SettingsButton()
+        }
+        .padding(.leading, 94)
+        .padding(.trailing, 24)
+        .frame(height: LibraryTokens.titleBar)
+    }
+
+    /// R193: Export… saves this comparison or every version in a row.
+    private func exportMenu(_ element: LibraryIndex.Element) -> some View {
+        Menu {
+            if let pick = model.pick {
+                Button("This Comparison…") {
+                    let numbers = [pick.compared, pick.picked].compactMap { $0 }
+                    model.export(element, numbers.map { element.versions[$0 - 1] })
+                }
+            }
+            Button("All Versions…") { model.export(element, element.versions) }
+        } label: {
+            Text("Export…")
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .padding(.horizontal, 16)
+        .frame(height: 32)
+        .libraryGlass()
+    }
+
+    private func arrow(_ symbol: String, label: String, to element: LibraryIndex.Element?) -> some View {
+        Button { if let element { model.open(element) } } label: {
+            Image(systemName: symbol).frame(width: 34, height: 32).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(element == nil)
+        .opacity(element == nil ? 0.35 : 1)
+        .accessibilityLabel(label)
+    }
+
+    /// R192: the strip holds every version. A click picks the right one, ⌥-click the left one.
+    private func strip(_ element: LibraryIndex.Element, pick: LibraryIndex.Pick) -> some View {
+        let lastDay = Calendar.current.startOfDay(for: element.latest)
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(element.versions) { version in
+                    let mark: VersionTile.Mark? = version.number == pick.picked ? .picked : version.number == pick.compared ? .compared : nil
+                    VStack(alignment: .leading, spacing: 10) {
+                        VersionTile(element: element, version: version, size: LibraryTokens.stripPicture, marked: mark, corners: corners,
+                                    hovered: .constant(nil), cornersID: mark == .compared ? "compared" : "picked",
+                                    trash: { model.trash(element, version) }) {
+                            let number = version.number
+                            if NSEvent.modifierFlags.contains(.option) {
+                                model.updatePick { $0.compare(number) }
+                            } else {
+                                model.updatePick { $0.pick(number) }
+                            }
+                        }
+                        NumberLine(number: version.number, last: version.number == element.versions.count,
+                                   time: LibraryText.time(version.date, rowDay: lastDay),
+                                   blue: mark == .picked, gray: mark == .compared, width: LibraryTokens.stripPicture.width + 16)
+                    }
+                    .padding(.trailing, 16)
+                }
+            }
+            .padding(.horizontal, 44)
+            .padding(.vertical, LibraryTokens.cornerOutset + 2)
+            .animation(LibraryTokens.hover, value: pick)
+        }
+        .defaultScrollAnchor(.leading, for: .alignment)
+        .defaultScrollAnchor(.trailing, for: .initialOffset)
+        .padding(.bottom, 22)
+    }
+
+    /// R192: ← and → move the picked one; Esc goes back to the list.
+    private func keys(_ element: LibraryIndex.Element) -> some View {
+        Group {
+            Button("") { model.updatePick { $0.move(by: -1) } }.keyboardShortcut(.leftArrow, modifiers: [])
+            Button("") { model.updatePick { $0.move(by: 1) } }.keyboardShortcut(.rightArrow, modifiers: [])
+            Button("") { model.back() }.keyboardShortcut(.cancelAction)
+            // R193: ⌫ is Move to Trash for the picked version.
+            Button("") { if let pick = model.pick { model.trash(element, element.versions[pick.picked - 1]) } }
+                .keyboardShortcut(.delete, modifiers: [])
+            Button("") { model.zoom = min(model.zoom * 1.25, 4) }.keyboardShortcut("=")
+            Button("") { model.zoom = max(model.zoom / 1.25, 0.5) }.keyboardShortcut("-")
+            Button("") { model.zoom = 1 }.keyboardShortcut("0")
+        }
+        .hidden()
+    }
+}
+
+/// R192: the stage compares two versions, drawn at one scale with the elements' top left corners level.
+private struct Stage: View {
+    let element: LibraryIndex.Element
+    let pick: LibraryIndex.Pick
+    @Bindable var model: LibraryModel
+    @State private var pictures: [String: (image: NSImage, pixels: CGSize)] = [:]
+    @State private var split: CGFloat = 0.5
+    @State private var flipped = false
+    @State private var pinch: CGFloat = 1
+
+    private var right: LibraryIndex.Version { element.versions[pick.picked - 1] }
+    private var left: LibraryIndex.Version? { pick.compared.map { element.versions[$0 - 1] } }
+
+    var body: some View {
+        GeometryReader { geometry in
+            let shown = [left, right].compactMap { $0 }
+            let ready = shown.allSatisfy { pictures[$0.imagePath] != nil }
+            ZStack {
+                if ready {
+                    canvas(shown, in: geometry.size)
+                }
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .contentShape(Rectangle())
+            .gesture(MagnifyGesture().onChanged { pinch = $0.magnification }.onEnded { value in
+                model.zoom = min(max(model.zoom * value.magnification, 0.5), 4)
+                pinch = 1
+            })
+        }
+        .task(id: [left?.imagePath, right.imagePath].compactMap { $0 }) {
+            for version in [left, right].compactMap({ $0 }) where pictures[version.imagePath] == nil {
+                if let loaded = await LibraryPictures.shared.full(version.imagePath) {
+                    pictures[version.imagePath] = (NSImage(cgImage: loaded.picture.image, size: .zero), loaded.pixels)
+                }
+            }
+        }
+        .onChange(of: pick) { flipped = false }
+    }
+
+    @ViewBuilder
+    private func canvas(_ shown: [LibraryIndex.Version], in size: CGSize) -> some View {
+        let layout = LibraryIndex.stage(shown.map { ($0, pictures[$0.imagePath]!.pixels) })
+        let header: CGFloat = 52
+        let sideBySide = shown.count == 2 && model.mode == .sideBySide
+        let columns: CGFloat = sideBySide ? 2 : 1
+        let gap: CGFloat = 32
+        let available = CGSize(width: (size.width - 88 - gap * (columns - 1)) / columns, height: size.height - header - 24)
+        // One scale for both: fit the cell, never past twice its points, then the zoom.
+        let fit = min(available.width / max(layout.cell.width, 1), available.height / max(layout.cell.height, 1), 2)
+        let scale = max(fit, 0.05) * model.zoom * pinch
+        let cell = CGSize(width: layout.cell.width * scale, height: layout.cell.height * scale)
+        if shown.count == 1 {
+            column(shown[0], rect: layout.pictures[0], scale: scale, cell: cell, blue: true)
+        } else if sideBySide {
+            HStack(alignment: .center, spacing: gap) {
+                column(shown[0], rect: layout.pictures[0], scale: scale, cell: cell, blue: false)
+                column(shown[1], rect: layout.pictures[1], scale: scale, cell: cell, blue: true)
+            }
+        } else if model.mode == .slide {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    heading(shown[0], blue: false)
+                    Spacer()
+                    heading(shown[1], blue: true)
+                }
+                .frame(width: min(cell.width, available.width))
+                ScrollView([.horizontal, .vertical]) {
+                    ZStack(alignment: .topLeading) {
+                        placed(shown[0], rect: layout.pictures[0], scale: scale)
+                        placed(shown[1], rect: layout.pictures[1], scale: scale)
+                            .mask(alignment: .trailing) { Rectangle().frame(width: cell.width * (1 - split)) }
+                        Rectangle().fill(LibraryTokens.ink).frame(width: 1.5, height: cell.height).offset(x: cell.width * split - 0.75)
+                    }
+                    .frame(width: cell.width, height: cell.height, alignment: .topLeading)
+                    .contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance: 0).onChanged { value in
+                        split = min(max(value.location.x / max(cell.width, 1), 0), 1)
+                    })
+                }
+                .frame(maxWidth: min(cell.width, available.width), maxHeight: min(cell.height, available.height))
+            }
+        } else {
+            let showing = flipped ? shown[0] : shown[1]
+            let rect = flipped ? layout.pictures[0] : layout.pictures[1]
+            column(showing, rect: rect, scale: scale, cell: cell, blue: !flipped)
+                .onTapGesture { flipped.toggle() }
+                .help("Click to flip")
+        }
+    }
+
+    private func column(_ version: LibraryIndex.Version, rect: CGRect, scale: CGFloat, cell: CGSize, blue: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            heading(version, blue: blue)
+            ScrollView([.horizontal, .vertical]) {
+                placed(version, rect: rect, scale: scale)
+                    .frame(width: cell.width, height: cell.height, alignment: .topLeading)
+            }
+            .scrollDisabled(model.zoom * pinch <= 1)
+            .frame(maxWidth: cell.width, maxHeight: cell.height)
+        }
+    }
+
+    private func heading(_ version: LibraryIndex.Version, blue: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text("\(version.number)")
+                .font(LibraryTokens.display(34))
+                .tracking(LibraryTokens.tracking(34))
+                .foregroundStyle(blue ? LibraryTokens.blue : LibraryTokens.secondary)
+            Text(LibraryText.date(version.date)).font(.system(size: 14)).foregroundStyle(LibraryTokens.secondary)
+        }
+        .monospacedDigit()
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(LibraryText.spoken(name: element.name, number: version.number, of: element.versions.count, date: version.date))
+    }
+
+    /// The picture at its place in the cell, on the surface, with nothing behind it (R197).
+    private func placed(_ version: LibraryIndex.Version, rect: CGRect, scale: CGFloat) -> some View {
+        Group {
+            if let picture = pictures[version.imagePath] {
+                Image(nsImage: picture.image).resizable().interpolation(.high)
+            }
+        }
+        .frame(width: rect.width * scale, height: rect.height * scale)
+        .background(LibraryTokens.surface)
+        .clipShape(RoundedRectangle(cornerRadius: LibraryTokens.pictureRadius))
+        .offset(x: rect.minX * scale, y: rect.minY * scale)
+    }
+}
+
+/// R192: Side by side, Slide, and Flip, floating on the glass.
+private struct ModePicker: View {
+    @Binding var mode: LibraryModel.Mode
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(LibraryModel.Mode.allCases) { item in
+                Button { mode = item } label: {
+                    Text(item.rawValue)
+                        .fontWeight(mode == item ? .semibold : .regular)
+                        .padding(.horizontal, 14)
+                        .frame(height: 28)
+                        .background { if mode == item { Capsule().fill(LibraryTokens.surface) } }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(3)
+        .libraryGlass()
+    }
+}
+
+/// R192: the info column: the name, how many versions, first, latest, source, the picked version's code change, and the
+/// notes, newest first, each with the number of the version it was written on.
+private struct InfoColumn: View {
+    let element: LibraryIndex.Element
+    let pick: LibraryIndex.Pick
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            LibraryTokens.surface
+            ScrollView(.vertical) { content }
+        }
+        .overlay(alignment: .leading) { Rectangle().fill(contrast == .increased ? LibraryTokens.ink : LibraryTokens.hairline).frame(width: 1) }
+    }
+
+    private var content: some View {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(element.name)
+                    .font(LibraryTokens.display(22))
+                    .tracking(LibraryTokens.tracking(22))
+                    .lineLimit(2)
+                Text(LibraryText.versions(element.versions.count))
+                    .foregroundStyle(LibraryTokens.secondary)
+                    .padding(.top, 2)
+                Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 8) {
+                    row("First", LibraryText.date(element.first))
+                    row("Latest", LibraryText.date(element.latest))
+                    if let line = element.sourceLine {
+                        GridRow {
+                            Text("Source").foregroundStyle(LibraryTokens.secondary)
+                            source(line)
+                        }
+                    }
+                    if let change = element.versions[pick.picked - 1].diffStat.flatMap(GitFacts.summaryLine(of:)) {
+                        row("Change", change)
+                    }
+                }
+                .monospacedDigit()
+                .padding(.top, 22)
+                if !element.notes.isEmpty {
+                    hairline.padding(.vertical, 20)
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(element.notes.enumerated()), id: \.offset) { offset, note in
+                            if offset > 0 { hairline.padding(.vertical, 14) }
+                            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                Text("\(note.version)")
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(note.version == pick.picked ? LibraryTokens.blue : LibraryTokens.ink)
+                                    .frame(minWidth: 12, alignment: .leading)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(LibraryText.date(note.date)).foregroundStyle(LibraryTokens.secondary)
+                                    Text(note.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                            .monospacedDigit()
+                        }
+                    }
+                }
+            }
+            .font(.system(size: 13))
+            .padding(.horizontal, 22)
+            .padding(.top, LibraryTokens.titleBar)
+            .padding(.bottom, 24)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var hairline: some View {
+        Rectangle().fill(contrast == .increased ? LibraryTokens.ink : LibraryTokens.hairline).frame(height: 1)
+    }
+
+    private func row(_ title: String, _ value: String) -> some View {
+        GridRow {
+            Text(title).foregroundStyle(LibraryTokens.secondary)
+            Text(value)
+        }
+    }
+
+    /// R192: a click on Source opens the file where it is.
+    @ViewBuilder
+    private func source(_ line: String) -> some View {
+        // No check that the file is there: a project in Documents can make that wait on a permission; a missing file opens nothing.
+        if let file = element.sourceFile, file.hasPrefix("/") {
+            Button { NSWorkspace.shared.open(URL(filePath: file)) } label: {
+                Text(line).font(LibraryTokens.mono).underline()
+            }
+            .buttonStyle(.plain)
+            .help(file)
+        } else {
+            Text(line).font(LibraryTokens.mono)
+        }
+    }
+}

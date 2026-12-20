@@ -9,7 +9,7 @@ struct HelpView: View {
     @Environment(AppState.self) private var state
     @Environment(\.openSettings) private var openSettings
     var close: () -> Void = {}
-    /// R98: the page's own height, measured again with Before & after (specs/first-run.md R143); the Form
+    /// R98: the page's own height, measured again with Before & after (specs/first-run.md R143), now Library; the Form
     /// scrolls on a display shorter than that.
     static let contentHeight: CGFloat = 923
 
@@ -56,8 +56,13 @@ struct HelpView: View {
                     Row(symbol: "terminal", title: "Let your agent fetch captures", detail: "Connect Claude Code, Cursor, or Codex.") {
                         Button("Agents…") { goToSettings(.agents) }
                     }
-                    // specs/first-run.md R143: what Recapture does, before its first toast says so.
-                    Row(symbol: "arrow.triangle.2.circlepath.camera", title: "Before & after", detail: "Run your app after the agent's edit; Locant captures it again.", key: nil)
+                    // specs/library.md R209 (was first-run.md R143's Before & after): what versions are, before the first toast says so.
+                    Row(symbol: "square.stack", title: "Library", detail: "Every version of what you point at.") {
+                        Button("Open") {
+                            close()
+                            state.showLibrary()
+                        }
+                    }
                 }
             }
             .formStyle(.grouped)

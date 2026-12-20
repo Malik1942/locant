@@ -53,8 +53,8 @@ struct LocantApp: App {
     }
 }
 
-/// R10: Point (was Capture), Open capture folder, Settings…, Quit; v0.4 Show before & after (R44).
-/// Iterations are collected by themselves since v0.6 R52, so "See what changed" left the menu.
+/// R10: Point (was Capture), Open capture folder, Settings…, Quit; specs/library.md R198: Library, where v0.4's
+/// "Show before & after" (R44) was. Iterations are collected by themselves since v0.6 R52, so "See what changed" left the menu.
 /// R97: the help page is not here; it is rarely opened, and Settings › General has it.
 private struct StatusMenu: View {
     @Environment(AppState.self) private var state
@@ -70,7 +70,7 @@ private struct StatusMenu: View {
         .keyboardShortcut(point.keyEquivalent?.keyboardShortcut)
         Button("Annotate") { state.toggleAnnotate() }
             .keyboardShortcut(shortcut("annotate"))
-        Button("Show before & after") { state.showBeforeAfter() }
+        Button("Library") { state.showLibrary() }
         Divider()
         Button("Snap") { state.beginAction(.snap) }
             .keyboardShortcut(shortcut("snap"))
@@ -132,6 +132,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             requestPermissionsIfNeeded()
         }
         state.start()
+    }
+
+    /// specs/library.md R198.2: opening Locant while it runs, from Spotlight or Applications, opens the Library. Starting it
+    /// opens no window.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        state.showLibrary()
+        return false
     }
 
     static var isTestHost: Bool {

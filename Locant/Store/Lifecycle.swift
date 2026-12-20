@@ -27,8 +27,7 @@ enum Lifecycle {
 
     /// specs/library.md R207: the sidecars of every capture of an element with two or more versions, as `key`s.
     static func versioned(in folder: URL, paths: Paths = .disk) -> Set<String> {
-        let sources = CaptureIndex(folder: folder).entries().map { LibraryIndex.Source(capture: $0.capture, sidecar: $0.url) }
-        let elements = LibraryIndex.build(sources, paths: paths).elements.filter { $0.versions.count >= 2 }
+        let elements = LibraryIndex.load(folder, paths: paths).elements.filter { $0.versions.count >= 2 }
         return Set(elements.flatMap(\.sidecars).map(key))
     }
 

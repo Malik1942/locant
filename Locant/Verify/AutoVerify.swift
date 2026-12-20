@@ -55,18 +55,18 @@ enum AutoVerify {
         return Version(path: capture.image.path, crop: capture.image.crop, frame: capture.element?.frame)
     }
 
-    /// The toast over a kept iteration: "After #n · summary". specs/first-run.md R143: the `first` one
-    /// Locant ever keeps says instead what happened and where to see it, since nobody asked for it.
-    static func iterationToast(index: Int, summary: String, first: Bool) -> String {
-        first ? "Your app changed; Locant captured it again · Show before & after in the menu bar" : "After #\(index) · \(summary)"
+    /// specs/library.md R198.3: the toast over a saved version, numbered as the Library numbers it. The `first` one Locant
+    /// ever saves (first-run.md R143) says what happened and where to see it, since nobody asked for it.
+    static func versionToast(number: Int, name: String, first: Bool) -> String {
+        first ? "Saved version \(number) of \(name) · Library in the menu bar" : "Version \(number) · \(name)"
     }
 
-    /// specs/library.md R203: one walk shows at most one toast. One after says which and what changed; several say how
-    /// many; the first Locant ever keeps says what happened, as before (R143). Nil when nothing was saved.
-    static func walkToast(saved: [(index: Int, summary: String)], first: Bool) -> String? {
+    /// specs/library.md R203: one walk shows at most one toast. One version says which; several say how many; the first
+    /// Locant ever saves says where to see it. Nil when nothing was saved.
+    static func walkToast(saved: [(number: Int, name: String)], first: Bool) -> String? {
         guard let one = saved.first else { return nil }
-        if first || saved.count == 1 { return iterationToast(index: one.index, summary: one.summary, first: first) }
-        return "\(saved.count) afters saved"
+        if first || saved.count == 1 { return versionToast(number: one.number, name: one.name, first: first) }
+        return "\(saved.count) versions saved"
     }
 
     /// specs/library.md R203: the sidecars of every capture that may still be looked for, newest first. A capture under a

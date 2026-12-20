@@ -126,7 +126,9 @@ final class AppState {
     /// v0.8.1 R63: pastes under way; auto-verify ignores activations while any is. A count, since two
     /// quick Returns can overlap.
     @ObservationIgnored private var pastesInFlight = 0
-    @ObservationIgnored private let beforeAfter = BeforeAfterWindow()
+    /// specs/library.md R188: the Library, which replaces the Before & After window.
+    @ObservationIgnored private lazy var library = LibraryWindow(folder: { [unowned self] in preferences.captureFolderURL },
+                                                              point: { [unowned self] in beginCapture() })
     @ObservationIgnored private let help = HelpWindow()
     /// R25: the last ten picked colors, in memory only.
     @ObservationIgnored private(set) var recentColors: [ColorValue] = []
@@ -304,6 +306,7 @@ final class AppState {
         copied: { [unowned self] markdown, png, anchor in
             // As Return in Point: kept for ⌘V in an agent (specs/handoff.md R83), and pasted when that option is on (R63).
             lastCapture = (markdown, png, NSPasteboard.general.changeCount)
+            library.reload()
             Task {
                 if preferences.pastesIntoAgent {
                     await pasteIntoAgent(near: anchor, markdown: markdown, png: png)
@@ -798,7 +801,7 @@ final class AppState {
         }
 
         // R204, R205: each window pictured alone, once per try, until two pictures half a second apart agree.
-        var saved: [(index: Int, summary: String)] = []
+        var saved: [String] = []
         var lastFrame: CGRect?
         for windowID in Set(ready.compactMap { $0.window?.windowID }) {
             let group = ready.filter { $0.window?.windowID == windowID }
@@ -806,16 +809,25 @@ final class AppState {
             for item in group {
                 guard let taken = still[item.capture.id] else { continue }
                 if let version = await saveVersion(item, taken: taken) {
-                    saved.append((version.index, version.summary))
+                    saved.append("\(item.capture.id)-after-\(version.index)")
                     lastFrame = version.frame
                 }
             }
         }
+        guard !saved.isEmpty, let lastFrame else { return }
+        library.reload()
 
-        // R203: one toast for the walk. specs/first-run.md R143: the first one ever says what happened, and stays long
-        // enough to read.
+        // R203: one toast for the walk, numbered as the Library numbers it (R198.3). specs/first-run.md R143: the first
+        // one ever says what happened, and stays long enough to read.
+        let folder = preferences.captureFolderURL
+        let numbered = await Task.detached { () -> [(number: Int, name: String)] in
+            let index = LibraryIndex.load(folder)
+            return saved.compactMap { id in
+                index.elements.lazy.compactMap { element in element.versions.first { $0.id == id }.map { ($0.number, element.name) } }.first
+            }
+        }.value
         let first = preferences.hintCount("iteration") == 0
-        guard let text = AutoVerify.walkToast(saved: saved, first: first), let lastFrame else { return }
+        guard let text = AutoVerify.walkToast(saved: numbered, first: first) else { return }
         if first { preferences.markHintShown("iteration") }
         toast.show(HudText.plain(text), near: lastFrame, life: first ? DesignTokens.hintLife : DesignTokens.toastLife)
     }
@@ -855,7 +867,7 @@ final class AppState {
     /// R31–R34, specs/library.md R206: save `taken` as an after of `item` when its element looks different from the last
     /// version, with the git facts, how the element was found, and what the picture covers. The after number and its
     /// frame, or nil when nothing was saved.
-    private func saveVersion(_ item: Watched, taken: CroppedImage) async -> (index: Int, summary: String, frame: CGRect)? {
+    private func saveVersion(_ item: Watched, taken: CroppedImage) async -> (index: Int, frame: CGRect)? {
         guard let found = item.found, let window = item.window else { return nil }
         let capture = item.capture
         do {
@@ -883,7 +895,7 @@ final class AppState {
             }.value
             guard changed else { return nil }
             let index = (try IterationStore.load(item.sidecar)).iterations.count + 1
-            let afterURL = IterationStore.afterImageURL(for: item.sidecar, index: index)
+            let afterURL = try IterationStore.nextAfterImageURL(for: item.sidecar)
             try png.write(to: afterURL, options: .atomic)
             FileStore.setFinderTags(FileStore.tags(for: capture) + ["after"], on: afterURL)
             let root = capture.source.projectRoot
@@ -898,8 +910,7 @@ final class AppState {
                 frame: Frame(frame), match: found.match, crop: Frame(image.crop)
             )
             _ = try IterationStore.append(iteration, to: item.sidecar)
-            let summary = GitFacts.summaryLine(of: change.diffStat) ?? (root == nil ? "no project folder" : "no changes")
-            return (index, summary, frame)
+            return (index, frame)
         } catch {
             // Silent (R52): the element was found but the write failed; try on the next activation.
             // specs/first-run.md R144: the reason still goes to the log, and not to Diagnostics.
@@ -908,18 +919,9 @@ final class AppState {
         }
     }
 
-    /// R35: the newest capture that has iterations.
-    func showBeforeAfter() {
-        let candidates = Lifecycle.entries(in: preferences.captureFolderURL)
-            .filter { $0.urls.contains { $0.pathExtension == "json" } }
-            .sorted { $0.modified > $1.modified }
-        for entry in candidates {
-            guard let sidecar = entry.urls.first(where: { $0.pathExtension == "json" }),
-                  let capture = try? IterationStore.load(sidecar), !capture.iterations.isEmpty else { continue }
-            beforeAfter.show(capture)
-            return
-        }
-        toast.show(HudText.plain("No iterations yet · point in your app, then run it again"), near: Self.mainScreenCenterCG())
+    /// specs/library.md R198: the menu's Library item, and opening Locant while it runs.
+    func showLibrary() {
+        library.show()
     }
 
     /// R25: the magnifier session. Click copies the pixel in the chosen format; Esc cancels.
@@ -1739,6 +1741,7 @@ final class AppState {
                 PasteboardWriter.write(markdown: markdown, png: made.png)
                 lastCapture = (markdown, made.png, NSPasteboard.general.changeCount)
                 reset()
+                library.reload()
                 if let count = targets?.count {
                     toast.show(HudText.plain("Copied · \(count) elements"), near: anchor)
                 } else {

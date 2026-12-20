@@ -37,4 +37,46 @@ final class IterationStoreTests: XCTestCase {
         XCTAssertEqual(try sidecar.resourceValues(forKeys: [.tagNamesKey]).tagNames, ["Locant", "Simulator", "fix"])
         XCTAssertTrue(Lifecycle.isPinned(sidecar))
     }
+
+    private func sidecar(in dir: URL, iterations: [Iteration]) throws -> URL {
+        let sidecar = dir.appending(path: "locant-oryne-20261211-021100-aaaa.json")
+        var capture = Capture(
+            id: "20261211-021100-aaaa", createdAt: "2026-12-11T02:11:00-08:00", mode: .fix,
+            image: ImageInfo(path: dir.appending(path: "locant-oryne-20261211-021100-aaaa.png").path(percentEncoded: false), widthPt: 10, heightPt: 10, scale: 2, crop: nil),
+            source: SourceInfo(app: AppInfo(bundleId: "com.malikzhang.oryne", name: "Oryne"), window: nil, url: nil, simulator: nil, projectRoot: nil),
+            element: nil, note: "round it"
+        )
+        capture.iterations = iterations
+        try JSONEncoder().encode(capture).write(to: sidecar)
+        return sidecar
+    }
+
+    private func after(_ n: Int) -> Iteration {
+        Iteration(capturedAt: "2026-12-11T0\(n):00:00-08:00", imagePath: "/c/after-\(n).png", gitBefore: nil, gitAfter: nil, diffStat: nil, files: [])
+    }
+
+    // specs/library.md R193: an after taken by the Trash leaves a gap; the next after never takes a name still in use.
+    func testTheNextAfterTakesTheFirstFreeName() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "LocantVerify-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let sidecar = try sidecar(in: dir, iterations: [after(1), after(3)])
+        for n in [1, 3] { try Data().write(to: IterationStore.afterImageURL(for: sidecar, index: n)) }
+        XCTAssertEqual(try IterationStore.nextAfterImageURL(for: sidecar).lastPathComponent, "locant-oryne-20261211-021100-aaaa-after-4.png")
+        try FileManager.default.removeItem(at: IterationStore.afterImageURL(for: sidecar, index: 3))
+        XCTAssertEqual(try IterationStore.nextAfterImageURL(for: sidecar).lastPathComponent, "locant-oryne-20261211-021100-aaaa-after-3.png")
+    }
+
+    // R193: Move to Trash takes an after's entry out of the sidecar, and undo puts it back where it was.
+    func testAnEntryLeavesAndComesBack() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "LocantVerify-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let sidecar = try sidecar(in: dir, iterations: [after(1), after(2), after(3)])
+        let removed = try IterationStore.remove(iterationAt: 1, from: sidecar)
+        XCTAssertEqual(removed, after(2))
+        XCTAssertEqual(try IterationStore.load(sidecar).iterations, [after(1), after(3)])
+        try IterationStore.insert(removed, at: 1, into: sidecar)
+        XCTAssertEqual(try IterationStore.load(sidecar).iterations, [after(1), after(2), after(3)])
+    }
 }

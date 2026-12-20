@@ -1,0 +1,271 @@
+import AppKit
+import ImageIO
+import SwiftUI
+
+/// specs/library.md R188, R191, R192: what the Library shows, read from the sidecars each time it opens and whenever Locant
+/// writes one while it is open.
+@MainActor @Observable
+final class LibraryModel {
+    enum Page: Equatable {
+        case list
+        case element(id: String, pick: LibraryIndex.Pick)
+    }
+
+    /// R192: today's three ways to compare; Side by side first, as approved.
+    enum Mode: String, CaseIterable, Identifiable {
+        case sideBySide = "Side by side", slide = "Slide", flip = "Flip"
+        var id: String { rawValue }
+    }
+
+    private(set) var index = LibraryIndex(elements: [])
+    private(set) var loaded = false
+    var project: String?
+    var query = ""
+    var page: Page = .list
+    var mode: Mode = .sideBySide
+    var zoom: Double = 1
+    @ObservationIgnored let folder: () -> URL
+    /// R193, set by the window: Move to Trash, and Export… of the given versions.
+    @ObservationIgnored var trash: (LibraryIndex.Element, LibraryIndex.Version) -> Void = { _, _ in }
+    @ObservationIgnored var export: (LibraryIndex.Element, [LibraryIndex.Version]) -> Void = { _, _ in }
+    @ObservationIgnored var undo: () -> Void = {}
+    @ObservationIgnored private let paths: Paths
+    @ObservationIgnored private var loading: Task<Void, Never>?
+
+    init(folder: @escaping () -> URL, paths: Paths = .disk) {
+        self.folder = folder
+        self.paths = paths
+    }
+
+    var days: [LibraryIndex.Day] { index.days(project: project, query: query) }
+
+    var element: LibraryIndex.Element? {
+        guard case .element(let id, _) = page else { return nil }
+        return index.elements.first { $0.id == id }
+    }
+
+    var pick: LibraryIndex.Pick? {
+        guard case .element(_, let pick) = page else { return nil }
+        return pick
+    }
+
+    func reload() {
+        loading?.cancel()
+        let (folder, paths) = (folder(), paths)
+        loading = Task { [weak self] in
+            let index = await Task.detached { LibraryIndex.load(folder, paths: paths) }.value
+            guard !Task.isCancelled, let self else { return }
+            let before = element
+            self.index = index
+            loaded = true
+            // A project or element that left takes its filter or page with it; a pick keeps its number where it can. An
+            // element whose first capture went to the Trash (R193) is found again by the captures it still has.
+            if let project, !index.projects.contains(project) { self.project = nil }
+            if case .element(_, let pick) = page {
+                if let before, let element = index.elements.first(where: { $0.id == before.id || !Set($0.sidecars).isDisjoint(with: before.sidecars) }) {
+                    page = .element(id: element.id, pick: LibraryIndex.Pick(picked: pick.picked, count: element.versions.count))
+                } else {
+                    page = .list
+                }
+            }
+        }
+    }
+
+    /// R189: a click on a version opens its element with it picked; a click on the name picks the latest.
+    func open(_ element: LibraryIndex.Element, version: Int? = nil) {
+        page = .element(id: element.id, pick: LibraryIndex.Pick(picked: version ?? element.versions.count, count: element.versions.count))
+    }
+
+    func back() { page = .list }
+
+    /// R192: ‹ and › go to the element before or after this one in the list's order.
+    func neighbor(_ step: Int) -> LibraryIndex.Element? {
+        guard let element else { return nil }
+        let near = index.neighbors(of: element.id, project: project, query: query)
+        guard let id = step < 0 ? near.previous : near.next else { return nil }
+        return index.elements.first { $0.id == id }
+    }
+
+    func updatePick(_ change: (inout LibraryIndex.Pick) -> Void) {
+        guard case .element(let id, var pick) = page else { return }
+        change(&pick)
+        page = .element(id: id, pick: pick)
+    }
+}
+
+/// Decoded pictures, made smaller for the list and the strip. Shared, since a version shows in both.
+actor LibraryPictures {
+    static let shared = LibraryPictures()
+
+    struct Picture: @unchecked Sendable {
+        let image: CGImage
+    }
+
+    private var small: [String: Picture] = [:]
+
+    /// The picture at `path`, at most 720 pixels on its longer side, and its full size in pixels.
+    func thumbnail(_ path: String) -> (picture: Picture, pixels: CGSize)? {
+        guard let source = CGImageSourceCreateWithURL(URL(filePath: path) as CFURL, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int, let height = properties[kCGImagePropertyPixelHeight] as? Int
+        else { return nil }
+        let pixels = CGSize(width: width, height: height)
+        if let cached = small[path] { return (cached, pixels) }
+        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 720,
+                                        kCGImageSourceCreateThumbnailWithTransform: true]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        small[path] = Picture(image: image)
+        return (Picture(image: image), pixels)
+    }
+
+    /// The picture at `path` whole, for the stage.
+    func full(_ path: String) -> (picture: Picture, pixels: CGSize)? {
+        guard let image = Pictures.image(at: path) else { return nil }
+        return (Picture(image: image), CGSize(width: image.width, height: image.height))
+    }
+}
+
+/// specs/library.md R188, R199: one standard window, two pages. While it is open Locant has a Dock icon and a place in
+/// ⌘Tab; when it closes, both go. Owned by `AppState`.
+@MainActor
+final class LibraryWindow: NSObject, NSWindowDelegate {
+    private var window: NSWindow?
+    let model: LibraryModel
+    /// R194: the empty page's Point button.
+    private let point: () -> Void
+
+    /// R193: ⌘Z puts back what Move to Trash took.
+    private let undoManager = UndoManager()
+
+    init(folder: @escaping () -> URL, point: @escaping () -> Void) {
+        model = LibraryModel(folder: folder)
+        self.point = point
+        super.init()
+        model.trash = { [weak self] element, version in self?.trash(version, of: element) }
+        model.export = { [weak self] element, versions in self?.export(versions, of: element) }
+        model.undo = { [weak self] in self?.undoManager.undo() }
+    }
+
+    var isOpen: Bool { window?.isVisible ?? false }
+
+    func show() {
+        model.reload()
+        let opening = window == nil
+        if opening {
+            let created = Self.makeWindow(LibraryRoot(model: model, point: point))
+            created.delegate = self
+            created.center()
+            // R188: it remembers its frame.
+            created.setFrameAutosaveName("LocantLibrary")
+            window = created
+        }
+        // R199: a Dock icon and a place in ⌘Tab while it is open.
+        if NSApp.activationPolicy() == .regular {
+            NSApp.activate()
+            window?.makeKeyAndOrderFront(nil)
+        } else {
+            NSApp.setActivationPolicy(.regular)
+            window?.makeKeyAndOrderFront(nil)
+            // After the change macOS keeps the menu bar of the app that was in front, though Locant is active, until Locant
+            // is activated again: activating the Dock first, then Locant, gives Locant's menus (R199, tried Dec 20).
+            NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.activate()
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(100))
+                NSApp.activate()
+                self?.window?.makeKeyAndOrderFront(nil)
+            }
+        }
+        // The window opens with nothing focused, as approved; ⌘F goes to the search field (R191).
+        if opening { Task { @MainActor [weak self] in self?.window?.makeFirstResponder(nil) } }
+    }
+
+    /// The window, without its delegate or place. The title bar is the unified one, 52 pt, so the traffic lights sit in
+    /// line with the element page's top bar (R192, as approved); SwiftUI draws the bar and leaves the toolbar empty.
+    static func makeWindow(_ root: LibraryRoot) -> NSWindow {
+        let created = NSWindow(contentRect: NSRect(origin: .zero, size: LibraryTokens.windowSize),
+                               styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                               backing: .buffered, defer: false)
+        created.title = "Library"
+        created.titleVisibility = .hidden
+        created.titlebarAppearsTransparent = true
+        created.titlebarSeparatorStyle = .none
+        created.toolbar = NSToolbar(identifier: "LocantLibrary")
+        created.toolbarStyle = .unified
+        created.isReleasedWhenClosed = false
+        created.contentMinSize = LibraryTokens.windowMinimum
+        let hosting = NSHostingView(rootView: root)
+        hosting.sceneBridgingOptions = []
+        created.contentView = hosting
+        return created
+    }
+
+    /// Locant wrote a sidecar: an open Library shows it.
+    func reload() {
+        if isOpen { model.reload() }
+    }
+
+    func close() { window?.close() }
+
+    func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? { undoManager }
+
+    // MARK: Taking it out (R193)
+
+    /// Move to Trash. A capture with afters asks first, saying how many go with it.
+    private func trash(_ version: LibraryIndex.Version, of element: LibraryIndex.Element) {
+        guard let capture = try? IterationStore.load(version.sidecar) else { return }
+        let folder = version.sidecar.deletingLastPathComponent()
+        let listing = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        let plan = LibraryIndex.trash(version, capture: capture, folderListing: listing)
+        guard plan.afters > 0, let window else { return perform(plan, sidecar: version.sidecar) }
+        let alert = NSAlert()
+        alert.messageText = plan.afters == 1
+            ? "Move version \(version.number) and the version saved from it to the Trash?"
+            : "Move version \(version.number) and the \(plan.afters) versions saved from it to the Trash?"
+        alert.informativeText = "They were saved from this capture and go with it. You can undo this."
+        alert.addButton(withTitle: "Move to Trash")
+        alert.addButton(withTitle: "Cancel")
+        alert.beginSheetModal(for: window) { [weak self] response in
+            if response == .alertFirstButtonReturn { self?.perform(plan, sidecar: version.sidecar) }
+        }
+    }
+
+    private func perform(_ plan: LibraryIndex.TrashPlan, sidecar: URL) {
+        let fileManager = FileManager.default
+        var removed: Iteration?
+        if let index = plan.removesIteration { removed = try? IterationStore.remove(iterationAt: index, from: sidecar) }
+        var moved: [(from: URL, to: URL)] = []
+        for file in plan.files where fileManager.fileExists(atPath: file.path(percentEncoded: false)) {
+            var trashed: NSURL?
+            if (try? fileManager.trashItem(at: file, resultingItemURL: &trashed)) != nil, let trashed = trashed as URL? {
+                moved.append((file, trashed))
+            }
+        }
+        undoManager.registerUndo(withTarget: self) { target in
+            for item in moved { try? FileManager.default.moveItem(at: item.to, to: item.from) }
+            if let removed, let index = plan.removesIteration { try? IterationStore.insert(removed, at: index, into: sidecar) }
+            target.model.reload()
+        }
+        undoManager.setActionName("Move to Trash")
+        model.reload()
+    }
+
+    /// Export…: the PNG of `versions`, saved where the person says.
+    private func export(_ versions: [LibraryIndex.Version], of element: LibraryIndex.Element) {
+        let dark = window?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        Task { [weak self] in
+            var pictures: [(version: LibraryIndex.Version, image: CGImage)] = []
+            for version in versions {
+                guard let loaded = await LibraryPictures.shared.full(version.imagePath) else { return }
+                pictures.append((version, loaded.picture.image))
+            }
+            let numbers = versions.map { "\($0.number)" }.joined(separator: "-")
+            LibraryExport.save(pictures, name: "\(element.name) \(numbers)", dark: dark, in: self?.window)
+        }
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        // R199: the Dock icon and the ⌘Tab place go with the window.
+        NSApp.setActivationPolicy(.accessory)
+        model.back()
+    }
+}

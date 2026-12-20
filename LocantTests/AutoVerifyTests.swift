@@ -185,23 +185,18 @@ final class AutoVerifyTests: XCTestCase {
         XCTAssertNil(taken.cut(to: CGRect(x: 0, y: 0, width: 10, height: 10)), "outside it")
     }
 
-    // specs/first-run.md R143: the first iteration Locant ever keeps says what happened; the rest are counted.
-    func testTheFirstIterationEverSaysWhatHappened() {
-        let summary = "1 file changed, 2 insertions(+)"
-        XCTAssertEqual(AutoVerify.iterationToast(index: 1, summary: summary, first: true),
-                       "Your app changed; Locant captured it again · Show before & after in the menu bar")
-        XCTAssertEqual(AutoVerify.iterationToast(index: 1, summary: summary, first: false), "After #1 · 1 file changed, 2 insertions(+)",
-                       "another capture's first iteration, once the hint has been shown")
-        XCTAssertEqual(AutoVerify.iterationToast(index: 2, summary: summary, first: false), "After #2 · 1 file changed, 2 insertions(+)")
+    // specs/library.md R198.3 (was first-run.md R143): the first version Locant ever saves says what happened and where to
+    // see it; later ones say which version of what.
+    func testTheFirstVersionEverSaysWhereToSeeIt() {
+        XCTAssertEqual(AutoVerify.versionToast(number: 2, name: "Malik Zhang", first: true), "Saved version 2 of Malik Zhang · Library in the menu bar")
+        XCTAssertEqual(AutoVerify.versionToast(number: 3, name: "Malik Zhang", first: false), "Version 3 · Malik Zhang")
     }
 
-    // specs/library.md R203: one walk shows at most one toast, however many afters it saved.
+    // specs/library.md R203: one walk shows at most one toast, however many versions it saved.
     func testOneToastPerWalk() {
-        let summary = "1 file changed, 2 insertions(+)"
         XCTAssertNil(AutoVerify.walkToast(saved: [], first: false))
-        XCTAssertEqual(AutoVerify.walkToast(saved: [(2, summary)], first: false), "After #2 · 1 file changed, 2 insertions(+)")
-        XCTAssertEqual(AutoVerify.walkToast(saved: [(1, summary), (3, "no changes")], first: false), "2 afters saved")
-        XCTAssertEqual(AutoVerify.walkToast(saved: [(1, summary), (1, summary)], first: true),
-                       "Your app changed; Locant captured it again · Show before & after in the menu bar")
+        XCTAssertEqual(AutoVerify.walkToast(saved: [(2, "Save")], first: false), "Version 2 · Save")
+        XCTAssertEqual(AutoVerify.walkToast(saved: [(2, "Save"), (4, "Projects")], first: false), "2 versions saved")
+        XCTAssertEqual(AutoVerify.walkToast(saved: [(2, "Save"), (4, "Projects")], first: true), "Saved version 2 of Save · Library in the menu bar")
     }
 }

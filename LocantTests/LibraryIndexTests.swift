@@ -164,4 +164,157 @@ final class LibraryIndexTests: XCTestCase {
         XCTAssertFalse(element.matches("noodles"))
         XCTAssertTrue(element.matches("  "), "an empty search keeps everything")
     }
+
+    // MARK: The list (R189, R191)
+
+    private var pacific: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        return calendar
+    }
+
+    private func date(_ text: String) -> Date { iso.date(from: text)! }
+
+    /// Three elements: two versions on Dec 11, one version on Dec 11 (both Oryne), two versions ending Dec 9 (a page).
+    private var threeElements: LibraryIndex {
+        build([
+            source("20261123-042900-aaaa", at: "2026-11-23T04:29:00-08:00", element: element(label: "Malik Zhang", identifier: "name"),
+                   iterations: [after("2026-12-11T02:11:00-08:00", 1)]),
+            source("20261211-030000-bbbb", at: "2026-12-11T03:00:00-08:00", element: element(label: "Projects", identifier: "projects")),
+            source("20261209-090000-cccc", at: "2026-12-09T09:00:00-08:00", element: element(label: "Resurfacing", identifier: "resurfacing"),
+                   url: "http://localhost:5180/", app: "com.google.Chrome", iterations: [after("2026-12-09T09:30:00-08:00", 2)]),
+        ])
+    }
+
+    func testADayHoldsTheElementsWhoseLatestVersionIsOnIt() {
+        let days = threeElements.days(project: nil, query: "", calendar: pacific)
+        XCTAssertEqual(days.map(\.date), [date("2026-12-11T00:00:00-08:00"), date("2026-12-09T00:00:00-08:00")])
+        XCTAssertEqual(days[0].rows.map(\.name), ["Malik Zhang"], "a row is an element with versions")
+        XCTAssertEqual(days[0].singles.map(\.name), ["Projects"], "one version shares the line after the rows")
+        XCTAssertEqual(days[1].rows.map(\.name), ["Resurfacing"])
+        XCTAssertEqual(days[0].count, 2)
+    }
+
+    func testWhatDoesNotMatchLeavesAndTakesAnEmptyDayWithIt() {
+        let index = threeElements
+        XCTAssertEqual(index.days(project: nil, query: "resurf", calendar: pacific).map(\.count), [1])
+        XCTAssertEqual(index.days(project: "Oryne", query: "", calendar: pacific).map(\.count), [2])
+        XCTAssertEqual(index.days(project: "Oryne", query: "resurf", calendar: pacific).count, 0)
+    }
+
+    func testTheListOrderIsDayByDayRowsThenSingles() {
+        let index = threeElements
+        let order = index.ordered(project: nil, query: "", calendar: pacific).map(\.name)
+        XCTAssertEqual(order, ["Malik Zhang", "Projects", "Resurfacing"])
+        let first = index.elements.first { $0.name == "Malik Zhang" }!.id
+        let last = index.elements.first { $0.name == "Resurfacing" }!.id
+        XCTAssertEqual(index.neighbors(of: first, project: nil, query: "", calendar: pacific).previous, nil)
+        XCTAssertEqual(index.neighbors(of: first, project: nil, query: "", calendar: pacific).next.flatMap { id in index.elements.first { $0.id == id }?.name }, "Projects")
+        XCTAssertEqual(index.neighbors(of: last, project: nil, query: "", calendar: pacific).next, nil)
+    }
+
+    func testProjectsPastTheFourthGoInAMenu() {
+        let names = ["a", "b", "c", "d", "e", "f"]
+        let index = build(names.enumerated().map { i, name in
+            source("2026121\(i)-090000-aaaa", at: "2026-12-1\(i)T09:00:00-08:00", element: element(label: name, identifier: name),
+                   url: "http://localhost:300\(i)/", app: "com.google.Chrome")
+        })
+        let filters = index.projectFilters
+        XCTAssertEqual(filters.shown, ["localhost:3005", "localhost:3004", "localhost:3003", "localhost:3002"], "by latest version")
+        XCTAssertEqual(filters.more, ["localhost:3001", "localhost:3000"])
+    }
+
+    func testDayTitles() {
+        let now = date("2026-12-20T15:00:00-08:00")
+        XCTAssertEqual(LibraryText.day(date("2026-12-20T00:00:00-08:00"), now: now, calendar: pacific), "Today")
+        XCTAssertEqual(LibraryText.day(date("2026-12-19T00:00:00-08:00"), now: now, calendar: pacific), "Yesterday")
+        XCTAssertEqual(LibraryText.day(date("2026-12-11T00:00:00-08:00"), now: now, calendar: pacific), "Dec 11")
+        XCTAssertEqual(LibraryText.day(date("2025-12-11T00:00:00-08:00"), now: now, calendar: pacific), "Dec 11, 2025")
+        XCTAssertEqual(LibraryText.elements(1), "1 element")
+        XCTAssertEqual(LibraryText.elements(9), "9 elements")
+        XCTAssertEqual(LibraryText.singles(8), "8 with one version")
+    }
+
+    func testAVersionFromAnotherDayCarriesItsDate() {
+        let rowDay = date("2026-12-11T00:00:00-08:00")
+        XCTAssertEqual(LibraryText.time(date("2026-11-23T04:29:00-08:00"), rowDay: rowDay, calendar: pacific), "Nov 23, 04:29")
+        XCTAssertEqual(LibraryText.time(date("2026-12-11T01:22:00-08:00"), rowDay: rowDay, calendar: pacific), "01:22")
+        XCTAssertEqual(LibraryText.date(date("2026-12-11T02:11:00-08:00"), calendar: pacific), "Dec 11, 02:11")
+    }
+
+    func testVoiceOverReadsAVersion() {
+        XCTAssertEqual(LibraryText.spoken(name: "Malik Zhang", number: 5, of: 6, date: date("2026-12-11T02:11:00-08:00"), calendar: pacific),
+                       "Malik Zhang, version 5 of 6, December 11, 02:11")
+    }
+
+    // MARK: The element page (R192)
+
+    func testTheOneBeforeIsComparedUntilAnotherIsChosen() {
+        var pick = LibraryIndex.Pick(picked: 5, count: 6)
+        XCTAssertEqual(pick.compared, 4)
+        pick.move(by: 1)
+        XCTAssertEqual(pick.picked, 6)
+        XCTAssertEqual(pick.compared, 5, "it follows the picked one")
+        pick.compare(2)
+        pick.move(by: -1)
+        XCTAssertEqual(pick.picked, 5)
+        XCTAssertEqual(pick.compared, 2, "a chosen one stays")
+        pick.move(by: 9)
+        XCTAssertEqual(pick.picked, 6, "the strip ends")
+        XCTAssertNil(LibraryIndex.Pick(picked: 1, count: 6).compared, "the first has none before it")
+        XCTAssertNil(LibraryIndex.Pick(picked: 1, count: 1).compared)
+    }
+
+    func testPickingTheComparedOneSwapsNothingAway() {
+        var pick = LibraryIndex.Pick(picked: 5, count: 6)
+        pick.pick(4)
+        XCTAssertEqual(pick.picked, 4)
+        XCTAssertEqual(pick.compared, 3)
+        pick.compare(4)
+        XCTAssertEqual(pick.compared, 3, "a version is never compared with itself")
+    }
+
+    func testTheStageLevelsTheElementsTopLeftCorners() {
+        func version(crop: Frame?, frame: Frame?, scale: Double = 2) -> LibraryIndex.Version {
+            LibraryIndex.Version(id: "v", number: 1, date: .now, imagePath: "/v.png", crop: crop, frame: frame, scale: scale, captureID: "c",
+                                 sidecar: URL(filePath: "/c.json"), kind: .capture, diffStat: nil, files: [])
+        }
+        // A: the element sits 20, 10 into a 200×100 picture. B: 5, 30 into a 160×120 picture, the element wider.
+        let a = version(crop: Frame(x: 100, y: 100, w: 200, h: 100), frame: Frame(x: 120, y: 110, w: 80, h: 30))
+        let b = version(crop: Frame(x: 300, y: 300, w: 160, h: 120), frame: Frame(x: 305, y: 330, w: 120, h: 30))
+        let stage = LibraryIndex.stage([(a, CGSize(width: 400, height: 200)), (b, CGSize(width: 320, height: 240))])
+        XCTAssertEqual(stage.pictures, [CGRect(x: 0, y: 20, width: 200, height: 100), CGRect(x: 15, y: 0, width: 160, height: 120)])
+        XCTAssertEqual(stage.cell, CGSize(width: 200, height: 120))
+        // Without a recorded crop, the picture's points come from its pixels and the capture's scale, and the corners meet.
+        let old = version(crop: nil, frame: nil, scale: 2)
+        XCTAssertEqual(LibraryIndex.stage([(old, CGSize(width: 300, height: 100))]).pictures, [CGRect(x: 0, y: 0, width: 150, height: 50)])
+    }
+
+    // MARK: Move to Trash (R193)
+
+    func testAnAfterGoesAloneAndLeavesTheSidecar() throws {
+        let source = source("20261211-021100-aaaa", at: "2026-12-11T02:11:00-08:00", iterations: [
+            after("2026-12-11T02:30:00-08:00", 1), after("2026-12-11T03:00:00-08:00", 2),
+        ])
+        let element = try XCTUnwrap(build([source]).elements.first)
+        let plan = LibraryIndex.trash(element.versions[2], capture: source.capture, folderListing: [])
+        XCTAssertEqual(plan.files.map(\.path), ["/c/after-2.png"])
+        XCTAssertEqual(plan.removesIteration, 1)
+        XCTAssertEqual(plan.afters, 0)
+    }
+
+    func testACaptureGoesWithItsSidecarItsSetAndItsAfters() throws {
+        let source = source("20261211-021100-aaaa", at: "2026-12-11T02:11:00-08:00", iterations: [
+            after("2026-12-11T02:30:00-08:00", 1), after("2026-12-11T03:00:00-08:00", 2, match: nil),
+        ])
+        let element = try XCTUnwrap(build([source]).elements.first)
+        let listing = ["/c/locant-oryne-20261211-021100-aaaa.png", "/c/locant-oryne-20261211-021100-aaaa.json", "/c/locant-oryne-20261211-021100-aaaa-2.png",
+                       "/c/locant-oryne-20261211-021100-aaaa-after-1.png", "/c/locant-oryne-20261211-021100-bbbb.png", "/c/locant-oryne-20261211-021100-aaaa-20.txt"]
+            .map { URL(filePath: $0) }
+        let plan = LibraryIndex.trash(element.versions[0], capture: source.capture, folderListing: listing)
+        XCTAssertEqual(Set(plan.files.map(\.path)), ["/c/locant-oryne-20261211-021100-aaaa.png", "/c/locant-oryne-20261211-021100-aaaa.json",
+                                                    "/c/locant-oryne-20261211-021100-aaaa-2.png", "/c/after-1.png", "/c/after-2.png"])
+        XCTAssertNil(plan.removesIteration)
+        XCTAssertEqual(plan.afters, 2, "an old after goes too, though the Library never showed it")
+    }
 }

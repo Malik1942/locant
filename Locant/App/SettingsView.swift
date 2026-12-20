@@ -347,7 +347,7 @@ struct HotkeySettings: View {
     }
 }
 
-/// R51, R94: where captures go and how long they stay, the selection handles and recapturing, and
+/// R51, R94: where captures go and how long they stay, versions (specs/library.md R200), the selection handles, and
 /// the Color format.
 struct CaptureSettings: View {
     @Environment(AppState.self) private var state
@@ -355,7 +355,8 @@ struct CaptureSettings: View {
     var body: some View {
         @Bindable var preferences = state.preferences
         Form {
-            Section {
+            // specs/library.md R200: the first group is the Library's, under a header as Web pages has one.
+            Section("Library") {
                 LabeledContent("Save to") {
                     HStack(spacing: 8) {
                         Text((preferences.captureFolder as NSString).abbreviatingWithTildeInPath)
@@ -370,17 +371,18 @@ struct CaptureSettings: View {
                         Text(option.title).tag(option)
                     }
                 }
-                Picker("Keep captures", selection: $preferences.retentionDays) {
+                Toggle("Save a version when your app changes", isOn: $preferences.collectsIterations)
+                    // specs/first-run.md R143: the one switch that acts by itself says how on hover; no line under it (R91).
+                    .help("Locant saves the element again when your agent marks it done or your app comes forward, if it looks different.")
+                Picker("Keep single captures", selection: $preferences.retentionDays) {
                     ForEach(Preferences.retentionChoices, id: \.self) { days in
                         Text(days == 0 ? "Forever" : "\(days) days").tag(days)
                     }
                 }
+                .help("Elements with two or more versions are always kept.")
             }
             Section {
                 Toggle("Adjust selection before capturing", isOn: $preferences.adjustSelection)
-                Toggle("Recapture when your app changes", isOn: $preferences.collectsIterations)
-                    // specs/first-run.md R143: the one switch that acts by itself says how on hover; no line under it (R91).
-                    .help("After you point at an app you build, Locant captures that element again whenever the app comes forward in the next day, and keeps the image if it changed.")
             }
             // specs/web-source.md R155: the browsers that can say which component and source line drew a web element.
             WebPagesSection()

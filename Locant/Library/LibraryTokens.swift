@@ -1,0 +1,110 @@
+import AppKit
+import SwiftUI
+
+/// specs/library.md R195–R197: the Library is Locant's own room and carries the brand, so its values are ours. They sit
+/// apart from `DesignTokens`, whose rule ("Nothing here is a value of our own") stands for Point.
+enum LibraryTokens {
+    // MARK: Color (R197: the site's values in docs/brand.md; R196: Locant Blue)
+
+    static let ground = dynamic(light: 0xF5F5F7, dark: 0x000000)
+    static let surface = dynamic(light: 0xFFFFFF, dark: 0x1C1C1E)
+    static let ink = dynamic(light: 0x1D1D1F, dark: 0xF5F5F7)
+    static let secondary = dynamic(light: 0x6E6E73, dark: 0xA1A1A6)
+    static let hairline = dynamic(light: 0xD2D2D7, dark: 0x3A3A3C)
+    /// The one you point at: the corners and the picked number. The ends of the icon's light and dark gradients, fixed,
+    /// never the system accent (Malik, Dec 20). Nothing else in the window is blue.
+    static let blue = dynamic(light: 0x0060DF, dark: 0x1F86F0)
+
+    // MARK: The corners (R196.1): the icon's two selection corners
+
+    static let cornerArm: CGFloat = 20
+    static let cornerStroke: CGFloat = 2.5
+    /// How far outside the picture the corners stand.
+    static let cornerOutset: CGFloat = 6
+    /// The bend: 4.5 pt outside and 2 pt inside (Malik, Dec 17), so the stroke's middle bends at 3.25 pt.
+    static let cornerBend: CGFloat = 3.25
+
+    // MARK: Type (R197)
+
+    /// The site's display weight and tracking, for the page title and the stage numbers.
+    static func display(_ size: CGFloat) -> Font { .system(size: size, weight: .semibold) }
+    static func tracking(_ size: CGFloat) -> CGFloat { -0.022 * size }
+    /// Source lines only.
+    static let mono = Font.system(size: 11, design: .monospaced)
+
+    // MARK: Layout
+
+    static let windowSize = NSSize(width: 1200, height: 760)
+    static let windowMinimum = NSSize(width: 760, height: 480)
+    /// The unified title bar's height: the element page's top bar fills it, beside the traffic lights.
+    static let titleBar: CGFloat = 52
+    static let infoColumn: CGFloat = 288
+    /// The info column hides below this window width.
+    static let infoColumnMinimumWindow: CGFloat = 960
+    static let railWidth: CGFloat = 120
+    static let pictureRadius: CGFloat = 8
+    /// A version in a row of the list (the approved pictures' size).
+    static let rowPicture = CGSize(width: 156, height: 88)
+    /// A version in the element page's strip.
+    static let stripPicture = CGSize(width: 118, height: 54)
+    /// A picture in the line of elements with one version.
+    static let singlePicture = CGSize(width: 66, height: 42)
+
+    // MARK: Motion (R196.1: the corners move as the overlay's outline does)
+
+    static let hover = Animation.spring(response: 0.32, dampingFraction: 1.0)
+
+    private static func dynamic(light: UInt32, dark: UInt32) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let hex = appearance.bestMatch(from: [.darkAqua, .vibrantDark, .accessibilityHighContrastDarkAqua]) != nil ? dark : light
+            return NSColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+                           blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+        })
+    }
+}
+
+/// R196.1: the icon's two selection corners, top left and bottom right, around a picture of `size`, standing
+/// `LibraryTokens.cornerOutset` outside it.
+struct SelectionCorners: Shape {
+    func path(in rect: CGRect) -> Path {
+        let r = rect.insetBy(dx: -LibraryTokens.cornerOutset, dy: -LibraryTokens.cornerOutset)
+        let arm = LibraryTokens.cornerArm, bend = LibraryTokens.cornerBend
+        var path = Path()
+        path.move(to: CGPoint(x: r.minX, y: r.minY + arm))
+        path.addLine(to: CGPoint(x: r.minX, y: r.minY + bend))
+        path.addQuadCurve(to: CGPoint(x: r.minX + bend, y: r.minY), control: CGPoint(x: r.minX, y: r.minY))
+        path.addLine(to: CGPoint(x: r.minX + arm, y: r.minY))
+        path.move(to: CGPoint(x: r.maxX, y: r.maxY - arm))
+        path.addLine(to: CGPoint(x: r.maxX, y: r.maxY - bend))
+        path.addQuadCurve(to: CGPoint(x: r.maxX - bend, y: r.maxY), control: CGPoint(x: r.maxX, y: r.maxY))
+        path.addLine(to: CGPoint(x: r.maxX - arm, y: r.maxY))
+        return path
+    }
+}
+
+/// R196.4: controls float on the ball's material, glass on macOS 26 and the HUD material on macOS 15.
+struct LibraryGlass: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 26.0, *) {
+            content.glassEffect(.regular, in: Capsule())
+        } else {
+            content.background(HUDMaterial().clipShape(Capsule()))
+        }
+    }
+}
+
+private struct HUDMaterial: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .hudWindow
+        view.blendingMode = .withinWindow
+        view.state = .active
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+}
+
+extension View {
+    func libraryGlass() -> some View { modifier(LibraryGlass()) }
+}

@@ -1,0 +1,88 @@
+import AppKit
+import SwiftUI
+
+/// specs/library.md R193: Export… saves a PNG of this comparison or of every version in a row, with numbers and dates, on
+/// the window's ground, at twice the size. It carries no Locant name or mark, and no notes: it goes into someone's own work.
+enum LibraryExport {
+    static let margin: CGFloat = 32
+    static let gap: CGFloat = 24
+    /// The number and date above each picture.
+    static let heading: CGFloat = 48
+
+    /// The picture's size in points, the one cell every version is drawn in (the stage's, R192), and each version's place.
+    static func layout(_ versions: [(version: LibraryIndex.Version, pixels: CGSize)]) -> (size: CGSize, cell: CGSize, pictures: [CGRect]) {
+        let stage = LibraryIndex.stage(versions)
+        let count = CGFloat(versions.count)
+        let size = CGSize(width: margin * 2 + stage.cell.width * count + gap * max(count - 1, 0), height: margin * 2 + heading + stage.cell.height)
+        return (size, stage.cell, stage.pictures)
+    }
+
+    /// The only words drawn: each version's number and date.
+    static func labels(_ versions: [LibraryIndex.Version], calendar: Calendar = .current) -> [(number: String, date: String)] {
+        versions.map { ("\($0.number)", LibraryText.date($0.date, calendar: calendar)) }
+    }
+
+    /// The PNG, or nil when it could not be drawn.
+    @MainActor
+    static func png(_ versions: [(version: LibraryIndex.Version, image: CGImage)], dark: Bool) -> Data? {
+        let placed = layout(versions.map { ($0.version, CGSize(width: $0.image.width, height: $0.image.height)) })
+        let view = ExportView(versions: versions, labels: labels(versions.map(\.version)), placed: placed)
+            .environment(\.colorScheme, dark ? .dark : .light)
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 2
+        guard let image = renderer.cgImage else { return nil }
+        return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+    }
+
+    /// Asks where to save, then writes the PNG there.
+    @MainActor
+    static func save(_ versions: [(version: LibraryIndex.Version, image: CGImage)], name: String, dark: Bool, in window: NSWindow?) {
+        guard let data = png(versions, dark: dark) else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.png]
+        panel.nameFieldStringValue = "\(name).png"
+        let write: (NSApplication.ModalResponse) -> Void = { response in
+            guard response == .OK, let url = panel.url else { return }
+            try? data.write(to: url, options: .atomic)
+        }
+        if let window { panel.beginSheetModal(for: window, completionHandler: write) } else { write(panel.runModal()) }
+    }
+}
+
+private struct ExportView: View {
+    let versions: [(version: LibraryIndex.Version, image: CGImage)]
+    let labels: [(number: String, date: String)]
+    let placed: (size: CGSize, cell: CGSize, pictures: [CGRect])
+
+    var body: some View {
+        HStack(alignment: .top, spacing: LibraryExport.gap) {
+            ForEach(versions.indices, id: \.self) { index in
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(labels[index].number)
+                            .font(LibraryTokens.display(28))
+                            .tracking(LibraryTokens.tracking(28))
+                            .foregroundStyle(index == versions.count - 1 ? LibraryTokens.blue : LibraryTokens.secondary)
+                        Text(labels[index].date).font(.system(size: 13)).foregroundStyle(LibraryTokens.secondary)
+                    }
+                    .monospacedDigit()
+                    .frame(height: LibraryExport.heading, alignment: .topLeading)
+                    ZStack(alignment: .topLeading) {
+                        let rect = placed.pictures[index]
+                        Image(decorative: versions[index].image, scale: 1)
+                            .resizable()
+                            .interpolation(.high)
+                            .frame(width: rect.width, height: rect.height)
+                            .background(LibraryTokens.surface)
+                            .clipShape(RoundedRectangle(cornerRadius: LibraryTokens.pictureRadius))
+                            .offset(x: rect.minX, y: rect.minY)
+                    }
+                    .frame(width: placed.cell.width, height: placed.cell.height, alignment: .topLeading)
+                }
+            }
+        }
+        .padding(LibraryExport.margin)
+        .frame(width: placed.size.width, height: placed.size.height, alignment: .topLeading)
+        .background(LibraryTokens.ground)
+    }
+}

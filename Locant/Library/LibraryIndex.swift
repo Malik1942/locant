@@ -26,6 +26,8 @@ struct LibraryIndex: Sendable, Equatable {
         /// The rectangle the picture covers and the element's frame in it, global points, when they were recorded.
         var crop: Frame?
         var frame: Frame?
+        /// The capture's pixels per point, for a picture with no recorded crop.
+        var scale: Double
         var captureID: String
         var sidecar: URL
         var kind: Kind
@@ -95,6 +97,11 @@ struct LibraryIndex: Sendable, Equatable {
         return LibraryIndex(elements: elements.sorted { $0.latest != $1.latest ? $0.latest > $1.latest : $0.id > $1.id })
     }
 
+    /// The elements of every capture under `folder`, as `build` reads them.
+    static func load(_ folder: URL, paths: Paths = .disk) -> LibraryIndex {
+        build(CaptureIndex(folder: folder).entries().map { Source(capture: $0.capture, sidecar: $0.url) }, paths: paths)
+    }
+
     /// The projects for R191's filter, by latest version.
     var projects: [String] {
         var seen: [String] = []
@@ -125,7 +132,7 @@ struct LibraryIndex: Sendable, Equatable {
             case .capture(let m):
                 let capture = members[m].source.capture
                 let candidate = Version(id: capture.id, number: versions.count + 1, date: date, imagePath: capture.image.path,
-                                        crop: capture.image.crop, frame: capture.element?.frame, captureID: capture.id,
+                                        crop: capture.image.crop, frame: capture.element?.frame, scale: capture.image.scale, captureID: capture.id,
                                         sidecar: members[m].source.sidecar, kind: .capture, diffStat: nil, files: [])
                 let joins = versions.last.map { identical($0, candidate) } ?? false
                 if !joins { versions.append(candidate) }
@@ -135,7 +142,8 @@ struct LibraryIndex: Sendable, Equatable {
                 let capture = members[m].source.capture
                 let iteration = capture.iterations[i]
                 versions.append(Version(id: "\(capture.id)-after-\(i + 1)", number: versions.count + 1, date: date,
-                                        imagePath: iteration.imagePath, crop: iteration.crop, frame: iteration.frame, captureID: capture.id,
+                                        imagePath: iteration.imagePath, crop: iteration.crop, frame: iteration.frame, scale: capture.image.scale,
+                                        captureID: capture.id,
                                         sidecar: members[m].source.sidecar, kind: .after(i), diffStat: iteration.diffStat, files: iteration.files))
             }
         }
@@ -209,6 +217,173 @@ struct LibraryIndex: Sendable, Equatable {
             found[index] = byHost[host] ?? host
         }
         return found
+    }
+}
+
+// MARK: - The list (R189, R191)
+
+extension LibraryIndex {
+    /// R189: a day of the rail. Its rows are the elements with versions, its singles those with one, latest first.
+    struct Day: Equatable, Identifiable {
+        /// The day's first moment.
+        var date: Date
+        var rows: [Element]
+        var singles: [Element]
+
+        var id: Date { date }
+        var count: Int { rows.count + singles.count }
+    }
+
+    /// R191: the projects shown in the filter, by latest version, and those past the fourth, which go in a menu.
+    var projectFilters: (shown: [String], more: [String]) {
+        let all = projects
+        return (Array(all.prefix(4)), Array(all.dropFirst(4)))
+    }
+
+    /// R189, R191: the elements of `project` (all when nil) that match `query`, on the day of their latest version, newest
+    /// day first. A day with nothing left is not there.
+    func days(project: String?, query: String, calendar: Calendar = .current) -> [Day] {
+        var days: [Day] = []
+        for element in elements where (project == nil || element.project == project) && element.matches(query) {
+            let date = calendar.startOfDay(for: element.latest)
+            if days.last?.date != date { days.append(Day(date: date, rows: [], singles: [])) }
+            if element.versions.count > 1 { days[days.count - 1].rows.append(element) } else { days[days.count - 1].singles.append(element) }
+        }
+        return days
+    }
+
+    /// The list's order, which ‹ and › follow (R192): day by day, its rows, then its singles.
+    func ordered(project: String?, query: String, calendar: Calendar = .current) -> [Element] {
+        days(project: project, query: query, calendar: calendar).flatMap { $0.rows + $0.singles }
+    }
+
+    /// The elements before and after `id` in the list's order.
+    func neighbors(of id: String, project: String?, query: String, calendar: Calendar = .current) -> (previous: String?, next: String?) {
+        let order = ordered(project: project, query: query, calendar: calendar).map(\.id)
+        guard let at = order.firstIndex(of: id) else { return (nil, nil) }
+        return (at > 0 ? order[at - 1] : nil, at + 1 < order.count ? order[at + 1] : nil)
+    }
+}
+
+// MARK: - The element page (R192)
+
+extension LibraryIndex {
+    /// R192: which two versions the stage compares, by number. The picked one is on the right; the one before it is on the
+    /// left until another is chosen.
+    struct Pick: Equatable {
+        private(set) var picked: Int
+        private var chosen: Int?
+        let count: Int
+
+        init(picked: Int, count: Int) {
+            self.count = max(count, 1)
+            self.picked = min(max(picked, 1), self.count)
+        }
+
+        /// The left one: the chosen one, else the one before the picked one; none for the first.
+        var compared: Int? {
+            if let chosen, chosen != picked { return chosen }
+            return picked > 1 ? picked - 1 : nil
+        }
+
+        /// A click in the strip.
+        mutating func pick(_ number: Int) {
+            picked = min(max(number, 1), count)
+            chosen = nil
+        }
+
+        /// An ⌥-click in the strip. A version is never compared with itself.
+        mutating func compare(_ number: Int) {
+            guard (1...count).contains(number), number != picked else { return }
+            chosen = number
+        }
+
+        /// ← and →: the picked one moves; a chosen left one stays.
+        mutating func move(by step: Int) {
+            picked = min(max(picked + step, 1), count)
+        }
+    }
+
+    /// R192: where each picture sits in a cell so that all are drawn at one scale, in points, with the elements' top left
+    /// corners level. `pixels` is each picture's size in pixels.
+    static func stage(_ pictures: [(version: Version, pixels: CGSize)]) -> (cell: CGSize, pictures: [CGRect]) {
+        let placed = pictures.map { version, pixels -> (size: CGSize, offset: CGPoint) in
+            let size = version.crop.map { CGSize(width: $0.w, height: $0.h) }
+                ?? CGSize(width: pixels.width / max(version.scale, 1), height: pixels.height / max(version.scale, 1))
+            guard let crop = version.crop, let frame = version.frame else { return (size, .zero) }
+            return (size, CGPoint(x: frame.x - crop.x, y: frame.y - crop.y))
+        }
+        let left = placed.map(\.offset.x).max() ?? 0, top = placed.map(\.offset.y).max() ?? 0
+        let rects = placed.map { CGRect(x: left - $0.offset.x, y: top - $0.offset.y, width: $0.size.width, height: $0.size.height) }
+        return (CGSize(width: rects.map(\.maxX).max() ?? 0, height: rects.map(\.maxY).max() ?? 0), rects)
+    }
+}
+
+// MARK: - Move to Trash (R193)
+
+extension LibraryIndex {
+    /// What Move to Trash takes for a version.
+    struct TrashPlan: Equatable {
+        /// The files that go to the Trash.
+        var files: [URL]
+        /// The entry an after leaves in its capture's sidecar.
+        var removesIteration: Int?
+        /// How many afters go with a capture, which an alert says first.
+        var afters: Int
+    }
+
+    /// R193: an after goes alone, and its entry leaves the sidecar. A capture goes with its sidecar, its note, the further
+    /// crops of its set (v0.8 R58), and every after saved from it, those the Library does not show included.
+    /// `folderListing` is the capture's folder.
+    static func trash(_ version: Version, capture: Capture, folderListing: [URL]) -> TrashPlan {
+        if case .after(let index) = version.kind {
+            return TrashPlan(files: [URL(filePath: version.imagePath)], removesIteration: index, afters: 0)
+        }
+        let image = URL(filePath: capture.image.path)
+        let base = image.deletingPathExtension().lastPathComponent
+        let set = folderListing.filter { url in
+            let name = url.deletingPathExtension().lastPathComponent
+            guard url.pathExtension == "png", name.hasPrefix(base + "-") else { return false }
+            return Int(name.dropFirst(base.count + 1)) != nil
+        }
+        let afters = capture.iterations.map { URL(filePath: $0.imagePath) }
+        return TrashPlan(files: [image, version.sidecar] + set + afters, removesIteration: nil, afters: capture.iterations.count)
+    }
+}
+
+/// R189, R197: the Library's words for days, counts, and times. English, as the app is; 24-hour times, as the pictures were
+/// approved with.
+enum LibraryText {
+    static func day(_ day: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+        if calendar.isDate(day, inSameDayAs: now) { return "Today" }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(day, inSameDayAs: yesterday) { return "Yesterday" }
+        let sameYear = calendar.component(.year, from: day) == calendar.component(.year, from: now)
+        return format(day, sameYear ? "MMM d" : "MMM d, yyyy", calendar)
+    }
+
+    static func elements(_ count: Int) -> String { count == 1 ? "1 element" : "\(count) elements" }
+    static func versions(_ count: Int) -> String { count == 1 ? "1 version" : "\(count) versions" }
+    static func singles(_ count: Int) -> String { "\(count) with one version" }
+
+    /// A version's time, with its date when it is from another day than its row's.
+    static func time(_ date: Date, rowDay: Date, calendar: Calendar = .current) -> String {
+        calendar.isDate(date, inSameDayAs: rowDay) ? format(date, "HH:mm", calendar) : self.date(date, calendar: calendar)
+    }
+
+    static func date(_ date: Date, calendar: Calendar = .current) -> String { format(date, "MMM d, HH:mm", calendar) }
+
+    /// R197: what VoiceOver reads for a version.
+    static func spoken(name: String, number: Int, of count: Int, date: Date, calendar: Calendar = .current) -> String {
+        "\(name), version \(number) of \(count), \(format(date, "MMMM d, HH:mm", calendar))"
+    }
+
+    private static func format(_ date: Date, _ pattern: String, _ calendar: Calendar) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = pattern
+        return formatter.string(from: date)
     }
 }
 
