@@ -1,0 +1,67 @@
+import XCTest
+@testable import Locant
+
+/// specs/annotate.md R216: the bar. Its words alone took clicks (Copy was 34 × 15 pt in a 31 pt bar), ⌘↩ stood on its own
+/// between Copy and Clear, and the chevron sat on the baseline (Dec 19).
+@MainActor
+final class AnnotateBarTests: XCTestCase {
+    private func bar(_ state: AnnotateRound.Bar) -> (AnnotateBarView, CGSize) {
+        let view = AnnotateBarView(frame: .zero)
+        let size = view.set(state, listOpen: false)
+        view.frame = CGRect(origin: .zero, size: size)
+        view.layoutSubtreeIfNeeded()
+        return (view, size)
+    }
+
+    func testEveryActionTakesAClickAsTallAsTheBarAllows() {
+        for state in [AnnotateRound.Bar.marking(3), .away(3), .empty, .cleared(3)] {
+            let (view, size) = bar(state)
+            let actions = [view.list, view.undo, view.resume, view.copy, view.clear, view.close].filter { !$0.isHidden }
+            XCTAssertFalse(actions.isEmpty, "\(state)")
+            for pill in actions {
+                let frame = pill.convert(pill.bounds, to: view)
+                XCTAssertEqual(frame.minY, AnnotateBarView.inset, accuracy: 0.5, "\(state) \(pill.title.stringValue)")
+                XCTAssertEqual(frame.maxY, size.height - AnnotateBarView.inset, accuracy: 0.5, "\(state) \(pill.title.stringValue)")
+                // A click on the pill's edge, away from its words, is the pill's.
+                let edge = CGPoint(x: frame.minX + 3, y: frame.minY + 2)
+                XCTAssertTrue(pill.hitTest(pill.superview!.convert(edge, from: view)) === pill, "\(state) \(pill.title.stringValue)")
+            }
+            // Pills stand an even gap apart.
+            let frames = actions.map { $0.convert($0.bounds, to: view) }.sorted { $0.minX < $1.minX }
+            for (left, right) in zip(frames, frames.dropFirst()) {
+                XCTAssertEqual(right.minX - left.maxX, AnnotateBarView.gap, accuracy: 0.5, "\(state)")
+            }
+            XCTAssertEqual(size.width - frames.last!.maxX, AnnotateBarView.inset, accuracy: 0.5, "\(state): the last pill's end follows the bar's")
+        }
+    }
+
+    func testTheShortcutIsInsideCopyAndOnlyWhileMarking() {
+        XCTAssertEqual(bar(.marking(3)).0.copy.symbols.map(\.0.name), ["command", "return"])
+        XCTAssertEqual(bar(.away(3)).0.copy.symbols.map(\.0.name), [], "R216: ⌘↩ does not work while away")
+    }
+
+    func testSymbolsStandOnTheTitlesCapHeightMidline() {
+        let (view, _) = bar(.marking(3))
+        for pill in [view.list, view.copy] {
+            let font = pill.title.font!
+            let baseline = pill.title.frame.maxY - pill.title.firstBaselineOffsetFromTop
+            let midline = baseline + font.capHeight / 2
+            XCTAssertEqual(midline, BarPill.height / 2, accuracy: 0.5, "\(pill.title.stringValue): the words sit in the middle")
+            for (symbol, image) in pill.symbols {
+                XCTAssertEqual(image.frame.midY, midline, accuracy: 0.5, "\(pill.title.stringValue) \(symbol.name)")
+            }
+        }
+        // ✕ alone is in the middle of its pill.
+        let close = bar(.empty).0.close
+        XCTAssertEqual(close.symbols.first!.1.frame.midY, BarPill.height / 2, accuracy: 0.5)
+        XCTAssertEqual(close.symbols.first!.1.frame.midX, close.bounds.midX, accuracy: 0.5)
+    }
+
+    func testTheDotSitsAtTheCenterOfTheBarsRoundedEnd() {
+        let (view, size) = bar(.marking(3))
+        let dot = view.subviews.first!.subviews.first { !($0 is BarPill) && !$0.isHidden }!
+        let frame = dot.convert(dot.bounds, to: view)
+        XCTAssertEqual(frame.midX, size.height / 2, accuracy: 0.5)
+        XCTAssertEqual(frame.midY, size.height / 2, accuracy: 0.5)
+    }
+}

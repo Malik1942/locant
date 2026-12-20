@@ -62,8 +62,131 @@ final class BarButton: NSButton {
     override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
 }
 
-/// R216: four states. Empty: what to do. Marking: the count, Copy, and Clear. Away: Continue as well. Cleared: Undo for
-/// 6 s. ✕ shows only when there are no marks, so a round with marks ends by Copy or by Clear.
+/// R216: one part of the bar. An action is a capsule as tall as the bar allows, so a click anywhere on it counts (the words
+/// alone were 15 pt of a 31 pt bar, and a click beside them dragged the bar), with a wash under the pointer. Its symbols
+/// stand on the title's cap-height midline, as SF Symbols are drawn to sit beside text, not on the baseline.
+@MainActor
+final class BarPill: NSView {
+    enum Look {
+        /// Words only: no click, no wash, and the bar can be dragged by them.
+        case label
+        case plain
+        /// The bar's main action: a fill at rest.
+        case filled
+    }
+
+    struct Symbol: Equatable {
+        let name: String
+        var size: CGFloat = 8
+        var weight: NSFont.Weight = .bold
+        var secondary = true
+        /// Room before it: after the title, or after the symbol before it.
+        var gap: CGFloat = 4
+    }
+
+    static let height: CGFloat = 23
+    static let padding: CGFloat = 10
+
+    var action: (() -> Void)?
+    private let look: Look
+    let title = NSTextField(labelWithString: "")
+    private(set) var symbols: [(Symbol, NSImageView)] = []
+    private var size = CGSize.zero
+    private var hovering = false { didSet { needsDisplay = true } }
+    private var pressing = false { didSet { needsDisplay = true } }
+
+    init(_ text: String, symbols: [Symbol] = [], look: Look = .plain, tip: String? = nil) {
+        self.look = look
+        super.init(frame: .zero)
+        title.font = .systemFont(ofSize: 12, weight: look == .label ? .regular : .medium)
+        title.textColor = .labelColor
+        addSubview(title)
+        toolTip = tip
+        if look != .label {
+            setAccessibilityElement(true)
+            setAccessibilityRole(.button)
+            addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+        }
+        set(text, symbols: symbols)
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    /// New words and symbols, and the size they need.
+    func set(_ text: String, symbols new: [Symbol]) {
+        title.stringValue = text
+        title.isHidden = text.isEmpty
+        setAccessibilityLabel(text.isEmpty ? toolTip : text)
+        if new != symbols.map(\.0) {
+            symbols.forEach { $0.1.removeFromSuperview() }
+            symbols = new.map { symbol in
+                let view = NSImageView()
+                view.image = NSImage(systemSymbolName: symbol.name, accessibilityDescription: nil)?
+                    .withSymbolConfiguration(.init(pointSize: symbol.size, weight: symbol.weight))
+                view.image?.isTemplate = true
+                view.contentTintColor = symbol.secondary ? .secondaryLabelColor : .labelColor
+                addSubview(view)
+                return (symbol, view)
+            }
+        }
+        layOut()
+    }
+
+    /// A label pads its text by 2 pt on each side; the pill's padding is measured to the ink.
+    private func layOut() {
+        let middle = Self.height / 2
+        let font = title.font ?? .systemFont(ofSize: 12)
+        let padding = title.isHidden ? Self.padding - 2 : Self.padding
+        var x = padding
+        if !title.isHidden {
+            title.sizeToFit()
+            let baseline = middle - font.capHeight / 2
+            title.frame.origin = CGPoint(x: x - 2, y: baseline - (title.frame.height - title.firstBaselineOffsetFromTop))
+            x += title.frame.width - 4
+        }
+        for (index, (symbol, view)) in symbols.enumerated() {
+            let size = view.image?.size ?? .zero
+            if index > 0 || !title.isHidden { x += symbol.gap }
+            view.frame = CGRect(x: x, y: middle - size.height / 2, width: size.width, height: size.height)
+            x += size.width
+        }
+        size = CGSize(width: x + padding, height: Self.height)
+        frame.size = size
+        invalidateIntrinsicContentSize()
+        needsDisplay = true
+    }
+
+    override var intrinsicContentSize: NSSize { size }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let alpha: CGFloat = switch look {
+        case .label: 0
+        case .plain: pressing ? 0.16 : hovering ? 0.10 : 0
+        case .filled: pressing ? 0.26 : hovering ? 0.20 : 0.14
+        }
+        guard alpha > 0 else { return }
+        NSColor.labelColor.withAlphaComponent(alpha).setFill()
+        NSBezierPath(roundedRect: bounds, xRadius: bounds.height / 2, yRadius: bounds.height / 2).fill()
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        look == .label ? nil : frame.contains(point) ? self : nil
+    }
+    override var mouseDownCanMoveWindow: Bool { look == .label }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseEntered(with event: NSEvent) { hovering = true }
+    override func mouseExited(with event: NSEvent) { hovering = false; pressing = false }
+    override func mouseDown(with event: NSEvent) { pressing = true }
+    override func mouseUp(with event: NSEvent) {
+        pressing = false
+        if bounds.contains(convert(event.locationInWindow, from: nil)) { action?() }
+    }
+    override func accessibilityPerformPress() -> Bool { action?(); return true }
+    override func resetCursorRects() { if look != .label { addCursorRect(bounds, cursor: .pointingHand) } }
+}
+
+/// R216: four states. Empty: what to do. Marking: the count, Copy with its shortcut, and Clear. Away: Continue as well.
+/// Cleared: Undo for 6 s. ✕ shows only when there are no marks, so a round with marks ends by Copy or by Clear.
 @MainActor
 final class AnnotateBarView: NSVisualEffectView {
     var onCopy: (() -> Void)?
@@ -73,16 +196,24 @@ final class AnnotateBarView: NSVisualEffectView {
     var onUndo: (() -> Void)?
     var onList: (() -> Void)?
 
+    /// Every pill stands this far inside the bar, top, bottom, and at an end without the dot, so its ends follow the bar's.
+    static let inset: CGFloat = 4
+    static let gap: CGFloat = 2
+
+    /// ⌘↩ inside Copy: on its own, between Copy and Clear, it read as a third action, and ↩ as Undo beside Clear.
+    static let shortcut = [BarPill.Symbol(name: "command", size: 10, weight: .regular, gap: 7),
+                           BarPill.Symbol(name: "return", size: 10, weight: .regular, gap: 2)]
+
     private let stack = NSStackView()
     private let dot = NSView()
-    private let text = NSTextField(labelWithString: "")
-    private let hint = NSTextField(labelWithString: "⌘↩")
-    private(set) lazy var list = button("", #selector(tapList), tip: "Show every mark")
-    private(set) lazy var copy = button("Copy", #selector(tapCopy), tip: "Copy every mark (⌘Return)")
-    private(set) lazy var resume = button("Continue", #selector(tapContinue), tip: "Mark again")
-    private(set) lazy var clear = button("Clear", #selector(tapClear), tip: "Remove every mark")
-    private(set) lazy var undo = button("Undo", #selector(tapUndo), tip: "Bring the marks back")
-    private(set) lazy var close = button("✕", #selector(tapClose), tip: "Close")
+    let text = BarPill("", look: .label)
+    private(set) lazy var list = pill("", tip: "Show every mark") { [weak self] in self?.onList?() }
+    private(set) lazy var copy = pill("Copy", look: .filled, tip: "Copy every mark (⌘Return)") { [weak self] in self?.onCopy?() }
+    private(set) lazy var resume = pill("Continue", tip: "Mark again") { [weak self] in self?.onContinue?() }
+    private(set) lazy var clear = pill("Clear", tip: "Remove every mark") { [weak self] in self?.onClear?() }
+    private(set) lazy var undo = pill("Undo", tip: "Bring the marks back") { [weak self] in self?.onUndo?() }
+    private(set) lazy var close = pill("", symbols: [BarPill.Symbol(name: "xmark", size: 9, weight: .semibold, secondary: false)],
+                                       tip: "Close") { [weak self] in self?.onClose?() }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -90,20 +221,15 @@ final class AnnotateBarView: NSVisualEffectView {
         blendingMode = .behindWindow
         state = .active
         wantsLayer = true
-        layer?.cornerRadius = 17
         layer?.masksToBounds = true
         dot.wantsLayer = true
         dot.layer?.cornerRadius = 3.5
         dot.widthAnchor.constraint(equalToConstant: 7).isActive = true
         dot.heightAnchor.constraint(equalToConstant: 7).isActive = true
-        text.font = DesignTokens.sans
-        hint.font = DesignTokens.sans
-        hint.textColor = .secondaryLabelColor
-        list.imagePosition = .imageTrailing
-        stack.setViews([dot, text, list, undo, resume, copy, hint, clear, close], in: .leading)
-        stack.spacing = DesignTokens.spaceM
-        for view in [text, list, undo, resume, hint] { stack.setCustomSpacing(14, after: view) }
-        stack.edgeInsets = NSEdgeInsets(top: DesignTokens.spaceM, left: 14, bottom: DesignTokens.spaceM, right: 14)
+        stack.setViews([dot, text, list, undo, resume, copy, clear, close], in: .leading)
+        stack.alignment = .centerY
+        stack.spacing = Self.gap
+        stack.setCustomSpacing(Self.inset, after: dot)
         addSubview(stack)
         setAccessibilityElement(true)
         setAccessibilityRole(.toolbar)
@@ -112,21 +238,12 @@ final class AnnotateBarView: NSVisualEffectView {
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
-    private func button(_ title: String, _ selector: Selector, tip: String) -> BarButton {
-        let button = BarButton(title: title, target: self, action: selector)
-        button.isBordered = false
-        button.font = .systemFont(ofSize: 12, weight: title == "✕" ? .regular : .medium)
-        button.refusesFirstResponder = true
-        button.toolTip = tip
-        return button
+    private func pill(_ title: String, symbols: [BarPill.Symbol] = [], look: BarPill.Look = .plain, tip: String,
+                      action: @escaping () -> Void) -> BarPill {
+        let pill = BarPill(title, symbols: symbols, look: look, tip: tip)
+        pill.action = action
+        return pill
     }
-
-    @objc private func tapCopy() { onCopy?() }
-    @objc private func tapClose() { onClose?() }
-    @objc private func tapContinue() { onContinue?() }
-    @objc private func tapClear() { onClear?() }
-    @objc private func tapUndo() { onUndo?() }
-    @objc private func tapList() { onList?() }
 
     override var mouseDownCanMoveWindow: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -147,19 +264,22 @@ final class AnnotateBarView: NSVisualEffectView {
         dot.isHidden = !marking
         dot.layer?.backgroundColor = NSColor.controlAccentColor.cgColor
         text.isHidden = marks > 0
-        text.stringValue = cleared > 0 ? "Cleared \(Self.many(cleared))" : "Click to mark, double-click to open"
+        text.set(cleared > 0 ? "Cleared \(Self.many(cleared))" : "Click to mark, double-click to open", symbols: [])
         list.isHidden = marks == 0
-        list.title = Self.many(marks)
-        list.image = NSImage(systemSymbolName: listOpen ? "chevron.down" : "chevron.up", accessibilityDescription: nil)?
-            .withSymbolConfiguration(.init(pointSize: 8, weight: .bold).applying(.init(hierarchicalColor: .secondaryLabelColor)))
+        list.set(Self.many(marks), symbols: [BarPill.Symbol(name: listOpen ? "chevron.down" : "chevron.up")])
         undo.isHidden = cleared == 0
         resume.isHidden = marking || marks == 0
         copy.isHidden = marks == 0
-        hint.isHidden = !marking || marks == 0
+        // R216: the shortcut hides while away, where it would not work.
+        copy.set("Copy", symbols: marking ? Self.shortcut : [])
         clear.isHidden = marks == 0
         close.isHidden = marks > 0
+        // The dot sits at the center of the bar's rounded end.
+        let dotInset = (BarPill.height / 2 + Self.inset) - 3.5
+        stack.edgeInsets = NSEdgeInsets(top: Self.inset, left: marking ? dotInset : Self.inset, bottom: Self.inset, right: Self.inset)
         let size = stack.fittingSize
         stack.frame = CGRect(origin: .zero, size: size)
+        layer?.cornerRadius = size.height / 2
         return size
     }
 }
