@@ -106,6 +106,13 @@ instead of marking it. **Esc** steps away and keeps the marks; **⌃⌥1** or **
 **⌘Return** copies every note and one image with the numbers on it. Each mark is also saved as its own
 capture.
 
+**Every version: the Library.** Choose **Library** in the menu bar, or open Locant from Spotlight while it
+runs. Each element you point at in an app you build is one row, with every version of it in order: a version
+is saved when you point at it again, and when your agent marks the capture done or your app comes forward,
+if the element looks different. Click a version to compare two side by side, with a slider, or by flipping;
+**⌥-click** another to compare with it. **Export…** saves the comparison or every version as one PNG. While
+the Library is open, Locant has a Dock icon.
+
 Paste into your agent. Each capture also lands in `~/Pictures/Locant/` as a PNG and a JSON sidecar that
 validates against [`schema/capture.schema.json`](schema/capture.schema.json).
 
@@ -222,12 +229,14 @@ the hotkey.
 
 **And**
 
-- **Before & After.** After the agent's edit, run your app again. Locant finds the same element,
-  captures it when it looks different, and keeps every iteration with the git diff beneath. On by
-  default, only for apps you build; Settings › Captures › Recapture when your app changes turns it off.
+- **The Library.** Every element you point at in an app you build, with every version Locant saved:
+  when you point at it again, and after the agent's edit, found again only by its identifier, DOM id, or
+  label, and pictured from its own window. On by default; Settings › Captures › Save a version when your
+  app changes turns the second kind off.
 - **The floating ball**, a glass disc at the edge of the screen that stays out of the way until you
   reach for it. Turn it off in Settings; the hotkey works either way.
-- **Retention.** Images older than 30 days go to the Trash. Change the period, or keep everything.
+- **Retention.** Single captures older than 30 days go to the Trash; elements with two or more versions
+  stay. Change the period, or keep everything.
 - **Hotkeys you record**, a key with modifiers or a double-tap of one modifier, for Point and each action.
 - **A daily update check**, and nothing else on the network beyond your own Mac: for the source line of
   a local web page, Locant reads that page's source maps from the dev server it came from.
@@ -250,14 +259,14 @@ the hotkey.
 | **Desktop and menu bar** | Targets too. Desktop icons resolve through Finder, widgets through Notification Center, menu titles through the app that owns the menu bar, status items through Control Center or the app that placed them (`menuExtra · id=com.apple.menuextra.wifi`), Dock items through the Dock. A normal window in front of any of these wins. |
 | **Mode inference** | Fix mode for your own code, reference mode for everything else. Signals: the iOS Simulator, a build found through DerivedData, a folder with an Xcode project or `Package.swift`, a bundle signed with your Team ID. When a project folder is found the payload carries `Project:`. My Apps overrides. |
 | **Payload** | One pasteboard item carrying both the PNG and the Markdown. The Markdown is derived from the JSON sidecar, never the other way around; the schema is the only contract with the outside. A failed capture never touches the clipboard. |
-| **Iterations** | After a Point capture in an app you build, each launch or activation of that app within a day is a chance to capture the element again. Locant refinds it by identifier, then by role and label, then by the nearest same-role frame. When the pixels differ beyond a tolerance, it records the git facts (commit at capture time versus HEAD, or the working tree when nothing was committed) and appends an iteration to the sidecar. **Show before & after** in the menu bar opens the newest: slide, side by side, or flip, with every iteration in a strip. Switch: Settings › Captures › Recapture when your app changes. |
-| **Lifecycle** | Images older than the retention period (7, 30, 90 days, or forever) move to the Trash on launch and daily, with their sidecars. Captures an agent marked `resolved` in the sidecar stay, and so do pinned ones (extended attribute `app.locant.pinned`). Actions that make text or a value keep nothing. |
+| **Library** | Captures of one element in an app you build join as its versions, computed from the sidecars each time: by identifier, then source line, then DOM id, then label, on the same page, never across a conflict. Pointing at it again is a version (an identical picture joins the last one instead). After `resolve_capture`, and each time the app comes forward within a day, Locant finds the element again by its identifier, DOM id, or label only, pictures it from its own window (a window covered entirely, minimized, or on another Space is skipped), and saves a version when it looks different, with the git facts (commit at capture time versus HEAD, or the working tree). **Library** in the menu bar lists elements by day; an element's page compares two versions side by side, with a slider, or by flipping. **Export…** writes a PNG of the comparison or of every version, with numbers and dates and no notes. Drag a version out for its PNG; ⌫ moves it to the Trash, with undo. Switch: Settings › Captures › Save a version when your app changes. |
+| **Lifecycle** | Images older than the retention period (7, 30, 90 days, or forever) move to the Trash on launch and daily, with their sidecars. Every capture of an element with two or more versions stays, captures an agent marked `resolved` in the sidecar stay, and so do pinned ones (extended attribute `app.locant.pinned`). Actions that make text or a value keep nothing. |
 | **The ball** | A 48 pt glass disc. Rests translucent, tucks into the nearest edge after two seconds without use (left, right, or the bottom beside the Dock; on a first launch, not until you have found it), wakes where it rests as the cursor approaches, starts Point on click. Hold half a second for the ring: Snap ↑, Text →, Color ↓, Annotate ←; release at center cancels. Drag it anywhere, or flick it at an edge and it tucks where it was heading. |
 | **Hotkeys** | Point is ⌃⌃ (double-tap Control). Annotate, Snap, Text, and Color are ⌃⌥1 through ⌃⌥4, their place in the menu. Re-record or clear any of them in Settings › Hotkeys, which refuses a clash inside Locant and warns when a chord is also a macOS shortcut. A matched chord is swallowed before the frontmost app sees it. |
 | **Feedback** | A light trackpad tap when the outline moves to a new element, when the ring opens and between its segments, and when a capture lands; a short, quiet note when a capture reaches the clipboard and a lower one when nothing did, fired with a tap of its own. The sounds follow the system's switch for interface sounds. Settings › General has a switch for each. |
 | **Updates** | Once a day, 10 s after launch, Locant asks the GitHub releases API for the newest version and offers Install and Relaunch, Later, or Skip This Version. The request carries the version number and nothing else. Settings › General has the switch and Check Now. Install and Relaunch downloads the versioned dmg, checks that it is signed by the same Developer ID and notarized, moves the old copy to the Trash, puts the new one in its place, and reopens. Copies up to 1.3.1 update through the browser one last time. Where Locant can't replace itself (a disk image, Downloads, or a folder you can't write to), the alert says why and offers Download. |
 | **Diagnostics** | Settings › General › Diagnostics puts one block on the clipboard for an issue: version, macOS, chip, displays, the two grants, hotkeys, settings, and the last failure's reason. Your user name is replaced by `~`; nothing from any capture; nothing is sent. |
-| **Nothing to notice** | No Dock icon. Idle memory under 30 MB. Locant never appears in its own captures. |
+| **Nothing to notice** | No Dock icon, except while the Library is open. Idle memory under 30 MB. Locant never appears in its own captures. |
 
 </details>
 
@@ -358,7 +367,7 @@ its text, and only while the clipboard holds a capture.
 and the captures you make.
 
 <details>
-<summary><b>How it works</b>: the hit test, the ladder, iterations</summary>
+<summary><b>How it works</b>: the hit test, the ladder, versions</summary>
 
 ```
 Locant/
@@ -379,12 +388,18 @@ Locant/
     PasteboardWriter.swift     one item with PNG and text, written only after the files exist
   Verify/
     AutoVerify.swift           when a relaunch of your app is a chance to capture the element again
-    ElementRefinder.swift      identifier, then role and label, then the nearest same-role frame
+    ElementRefinder.swift      the element again: its identifier, DOM id, or label on its page, nothing nearby
     ImageDiff.swift            does the element look different? channel tolerance, changed fraction
     GitFacts.swift             commit at capture vs HEAD or working tree, through /usr/bin/git, read-only
+  Library/
+    LibraryIndex.swift         elements and their versions, computed from the sidecars, which stay the only record
+    LibraryWindow.swift        the window, its Dock icon while open, Move to Trash and undo
+    LibraryView.swift          the list: days, elements, versions
+    ElementPage.swift          one element: two versions compared, the strip, the info column
+    LibraryExport.swift        the PNG of a comparison or of every version
   Store/
     FileStore.swift            PNG and sidecar, nothing written until both exist
-    Lifecycle.swift            the retention sweep; pinned and resolved captures stay
+    Lifecycle.swift            the retention sweep; versions, pinned and resolved captures stay
     Preferences.swift          UserDefaults; a fresh install works with every default
   Annotate/                    rounds of marks: the session, the bar, the tracker, the numbered image
   Launcher/                    the ball, its spring, and the ring
@@ -408,11 +423,13 @@ to grep, or an honest `null`.
 neutral (`role`, `label`, `identifier`, `frame`, `path`), never AX-prefixed, so another platform could
 write the same shape.
 
-**Iterations.** A Point capture in fix mode arms a watch for that app. When it launches or comes forward
-within a day, Locant refinds the element, captures it, and compares pixels with a tolerance that
-ignores a blinking caret or an antialiasing wobble. Only a real change records git facts and appends an
-iteration to the sidecar. Locant never commits, never installs hooks, and never writes to your
-repository.
+**Versions.** A Point capture in fix mode arms a watch for that app. When the agent marks it done, or the
+app launches or comes forward within a day, Locant finds the element again by its identifier, DOM id, or
+label, pictures it from its own window, and compares pixels with a tolerance that ignores a blinking caret
+or an antialiasing wobble. Only a real change records git facts and appends an iteration to the sidecar;
+an after is the element itself or nothing. The Library reads the sidecars each time it opens and joins
+captures of one element by identifier, source line, DOM id, or label. Locant never commits, never
+installs hooks, and never writes to your repository.
 
 ```bash
 xcodebuild -project Locant.xcodeproj -scheme Locant test    # the tests over the pure functions; CI runs the same line

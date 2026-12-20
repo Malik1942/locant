@@ -2,6 +2,13 @@
 
 Every release is a signed, notarized `Locant.dmg` on [GitHub Releases](https://github.com/Malik1942/locant/releases). From 1.4.0 on, Locant installs it for you from the update alert; your permissions carry over.
 
+## Unreleased
+
+- **The Library: every version of what you point at.** Choose Library in the menu bar, where Show before & after was, or open Locant from Spotlight while it runs. Each element you point at in an app you build is one row, by day, with its versions in order and their times. Click one to open the element: two versions side by side, with a slider, or flipped, every version in a strip below, and the dates, the source line, and your notes beside them. ⌥-click another version to compare with it. Export… saves the comparison or every version as one PNG, with numbers and dates and none of your notes. Drag a version out for its PNG; ⌫ moves it to the Trash, with undo. While the Library is open, Locant has a Dock icon and a place in ⌘Tab.
+- **Pointing at an element again saves a version of it.** Captures of one element join by its identifier, then its source line, its DOM id, or its label, on the same page. An identical picture joins your note to the last version instead.
+- **A version is the element itself or nothing.** After your agent marks a capture done, or when your app comes forward, Locant finds the element only by its identifier, DOM id, or label on its page, never by something nearby, and pictures it from its own window, so a window on top can't get in. A minimized window, one on another Space, or one covered entirely is skipped, since nothing tells a stale picture from a fresh one. Afters saved by the old rule, most of them wrong, stay on disk but are not shown.
+- **Versions stay.** The retention sweep keeps every capture of an element with two or more versions. In Settings › Captures, the first group is now Library: Keep captures is Keep single captures, and Recapture when your app changes is Save a version when your app changes. Help's Before & after row is Library, with Open.
+
 ## 1.5.0 (2026-12-20)
 
 - **Locant has a new license.** It leaves MIT for the PolyForm Noncommercial License. It stays free for individuals, also when you build a product you sell, and for schools, charities, public research, and government. For work at a company or for a client, try it free for 31 days; after that it needs a commercial license. Versions up to 1.4.1 stay MIT. The README's License section has the terms.

@@ -160,6 +160,14 @@ Library never appears in a capture (the existing filter). Switching the activati
 need the app activated again; Help or Settings may come forward as the Library closes), so it is tried in a scratch build
 before step 3, and what is found is written here.
 
+Found Dec 20, 2026, on macOS 26 with a Release build and a small test app, both started as accessory apps and opened by a
+reopen event, with no mouse or keyboard: the Dock icon appears and goes as specified, and the window opens 0.33 s after
+the request with 75 elements. The menu bar is the rough edge: after the change Locant is active and its window key, but
+the menu bar keeps the menus of the app that was in front. Activating Locant right away, or 0.1 s later, does not change
+that; activating the Dock first and Locant 0.1 s later does, so the window does that, only when the policy changes. On
+close, the policy goes back to accessory and the app that was in front gets its menus back; nothing else came forward.
+Closing with Help or Settings open was not tried.
+
 **R200. Settings › Captures.** No new tab. The first group gets the header "Library", as "Web pages" has one:
 1. **Save to**, **Organize**: as today.
 2. **Save a version when your app changes** (was "Recapture when your app changes", in the second group). Same preference,

@@ -2,9 +2,30 @@
 
 **Status:** decisions as of Sep 13, 2026. Owner: Malik Zhang.
 
-The rule inside the app is "Borrow, don't brand" (PRD 6.1): system accent, SF Pro, system materials, an SF Symbol in
-the menu bar. Outside the app, three things carry the identity: the name and its story, the app icon, and the site.
-Everything else stays borrowed on purpose.
+The rule inside the app is "Point borrows, the Library is ours" (specs/library.md R195, Dec 20, 2026; it replaced
+"Borrow, don't brand"):
+
+> What Locant draws over other people's apps (the overlay, its label, the note field, toasts, the menu, Settings) borrows
+> from macOS, because it sits on someone else's work. The Library is Locant's own room, and it carries the brand.
+
+Outside the app, three things carry the identity: the name and its story, the app icon, and the site. Inside, the Library
+carries it with four things Locant already has (below). Everything Point draws stays borrowed on purpose.
+
+## Library
+
+`Locant/Library/LibraryTokens.swift`, apart from `DesignTokens`, whose rule ("Nothing here is a value of our own") stands.
+
+- **The corners.** The icon's two selection corners, top left and bottom right, mark the version under the pointer, the
+  picked version, and the empty page. Nothing else gets an outline. 20 pt arms, 2.5 pt stroke, 6 pt outside the picture,
+  the bend 4.5 pt outside and 2 pt inside. They move between versions with `motion.hover`.
+- **The numbers.** Versions are numbered from 1, a hairline joining each number to the next. Numbers replace "before"
+  and "after".
+- **Locant Blue means the one you point at.** `#0060DF` light, `#1F86F0` dark, for the corners and the numbers only; the
+  compared version is the secondary color. Fixed, not the system accent. `#0A84FF` is the site's and is not used in the app.
+- **The ball's glass** under the controls: `NSGlassEffectView` on macOS 26, `.hudWindow` on macOS 15.
+- **The rest is the site's**: ground, surface, ink, secondary, and hairline below, light and dark; the system face at 600
+  and `-0.022em` for the title and the stage numbers; SF Mono 11 for source lines; tabular figures. No logo, gradient,
+  illustration, or tint behind a picture. With Increase Contrast, hairlines use the ink color.
 
 ## Name
 
