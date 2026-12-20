@@ -9,13 +9,14 @@ blue instead of the system accent; the Dock icon while the window is open (R199)
 and the kill criterion in section 0.
 **Decided Dec 20, 2026:** Malik keeps this approach and wants the whole Library built, as a way to trace history. Step 1
 of section 8 ships first as 1.5.1; steps 2 to 4 are 1.6.0. No gate between them. The Dec 19 review's corrections that
-step 1 needs are in R203, R205, and R206 below; its other points are listed in section 10 for Malik before step 3.
+step 1 needs are in R203, R205, and R206 below. Its other points, in section 10, Malik decided the same day as proposed;
+they are written into R188, R192, R195, R196, R199, R201, and R203.
 **Scope of this spec:** the Library window, which replaces Before & After (R188–R194); its look and the new brand rule
 (R195–R197); where it opens from and its place in Settings (R198–R200); which captures are one element (R201, R202); when
 a version is saved and what is never saved (R203–R206); what is kept (R207, R208); the words that change (R209).
 **Out of scope:** a grid view, a zoom between days and months, themes or a canvas, AI summaries, merging or splitting
 elements by hand, versions of drawn frames, clusters, read text, and Shift sets (each stays its own element with one
-version), reference captures, Snap, Text, and Color images in the Library, sync, sharing links, any change to the
+version), a view of an Annotate round (each mark is an element like any other), reference captures, Snap, Text, and Color images in the Library, sync, sharing links, any change to the
 Markdown payload, and any change to the overlay, the ball, the app icon, or the site.
 **Read first:** `specs/v0.4.md` (R31–R35), `specs/v0.6.md` (R52), `specs/first-run.md` (R143, R144),
 `specs/settings-cleanup.md` (R91–R98), `specs/capture-shapes.md` (R134), `specs/source-hints.md` (R157–R172),
@@ -50,7 +51,7 @@ Read on Dec 16, 2026 from Malik's own capture folder, 65 captures of apps Malik 
 **What to expect, plainly.** By R201 those 65 captures are 59 elements, and 3 of them have more than one capture. On the
 first day the Library is mostly elements with one version. R203 is what fills it, and whether it does is not yet known.
 
-**Proposed kill criterion (Malik's to set):** on Jan 31, 2027, if Malik's own Library has fewer than 10 elements with three or
+**Proposed kill criterion (Malik's to set; no gate depends on it since Dec 20):** on Jan 31, 2027, if Malik's own Library has fewer than 10 elements with three or
 more correct versions, or nothing from it has been used in a portfolio piece, the Library stays a window and does not
 become what Locant is about.
 
@@ -59,7 +60,8 @@ become what Locant is about.
 **R188. One window, two pages.** "Library" replaces `BeforeAfterWindow`: standard, resizable, 1200×760 pt at first,
 at least 760×480, remembering its frame. It opens on the list; an element opens in the same window. It reads the
 sidecars each time it opens and whenever Locant writes one while it is open. There is no second database: an element
-and its versions are computed from the sidecars, which stay the only record.
+and its versions are computed from the sidecars, which stay the only record. The top bar of both pages ends with a
+Settings button (`gearshape`), which opens Settings (asked for Dec 17).
 
 **R189. The list.**
 - **The rail:** a hairline with a dot per day, newest first; left of it, the date and "9 elements". Today and Yesterday
@@ -80,7 +82,7 @@ menu. A project is the folder's name (R202). Search (⌘F) matches names, notes,
 match leaves, and a day with nothing left leaves with it.
 
 **R192. The element page.**
-- **Top:** Library (back), ‹ and › to the next element in the list's order, and Export….
+- **Top:** Library (back), ‹ and › to the next element in the list's order, Export…, and Settings (R188).
 - **The stage** compares two versions. The picked one is on the right. The one before it is on the left until another
   is chosen. Each has its number and its date above it. Both are drawn at one scale with the elements' top left corners
   level, so a change in size shows as one. Side by side, Slide, and Flip are today's three modes, and zoom stays. With
@@ -110,7 +112,9 @@ matches".
 > What Locant draws over other people's apps (the overlay, its label, the note field, toasts, the menu, Settings) borrows
 > from macOS, because it sits on someone else's work. The Library is Locant's own room, and it carries the brand.
 
-PRD 6.0's "never 'I opened an app'" is then about Point. 6.1's second and third rules stand for Point.
+PRD 6.0's "never 'I opened an app'" is then about Point. 6.1's second and third rules stand for Point. Annotate's marks on
+screen are Point's and borrow; its sheet (`specs/annotate.md` R217) is a picture Locant makes, like the Library, and already
+numbers its marks in Locant Blue.
 
 **R196. The brand is four things Locant already has.**
 1. **The corners.** The app icon's two selection corners, top left and bottom right, mark the version under the pointer,
@@ -121,10 +125,11 @@ PRD 6.0's "never 'I opened an app'" is then about Point. 6.1's second and third 
 2. **The numbers.** A locant is the number that says which position. Versions are numbered from 1, and a hairline joins
    each number to the next. Numbers replace "before" and "after", and A and B. They are large on the stage and stand
    beside each note, so "go back to 4" means one thing.
-3. **Locant Blue means the one you point at.** `#0A84FF` for the corners; for numbers, the two ends of the icon's gradient,
-   `#0060DF` in light and `#2A96FF` in dark, which read at 5.2:1 and 6.9:1 on the ground (`#0A84FF` reads at 3.4:1 in light,
-   enough for a mark, not for text). It is fixed, not the system accent. The compared version is the secondary color.
-   Nothing else in the window is blue.
+3. **Locant Blue means the one you point at.** One blue for the corners and the numbers: `#0060DF` in light, the end of the
+   icon's light gradient that Annotate's sheet already uses, and `#1F86F0` in dark, the light end of the icon's dark gradient
+   (Malik, Dec 20). They read at 5.16:1 on the light ground and 5.62:1 on the surface, and at 5.73:1 on the dark ground and
+   4.64:1 on the dark surface. `#0A84FF`, used nowhere in the app, is not added. It is fixed, not the system accent. The
+   compared version is the secondary color. Nothing else in the window is blue.
 4. **The ball's glass.** Controls float on the ball's material: `NSGlassEffectView` on macOS 26, `.hudWindow` on macOS 15.
 
 **R197. The rest stays quiet, because the pictures are the content.**
@@ -150,7 +155,10 @@ New tokens sit in `LibraryTokens`, apart from `DesignTokens`, whose rule ("Nothi
 No hotkey (Malik's call of Oct 1: too many already), and no fifth action on the ring.
 
 **R199. A window you can switch to.** While the Library is open, Locant has a Dock icon and a place in ⌘Tab; when it
-closes, both go. Help and Settings do not change this. The Library never appears in a capture (the existing filter).
+closes, both go. Help and Settings do not change this. While it is open the app menu's Settings… and ⌘, open Settings. The
+Library never appears in a capture (the existing filter). Switching the activation policy has rough edges (the menu bar may
+need the app activated again; Help or Settings may come forward as the Library closes), so it is tried in a scratch build
+before step 3, and what is found is written here.
 
 **R200. Settings › Captures.** No new tab. The first group gets the header "Library", as "Web pages" has one:
 1. **Save to**, **Organize**: as today.
@@ -173,6 +181,8 @@ one. Strongest first:
 | Source line | same file and line, from `component.source`, or from a hint of kind `only` with one place and one line; and one label contains the other, or one has none |
 | DOM id | same project and page, same id; a text takes its parent's |
 | Label | same app or project, same page, same role, same label or text |
+
+Each mark of an Annotate round is a capture and is read like any other.
 
 - A style, markup, or string file (`.css`, `.scss`, `.sass`, `.less`, `.html`, `.json`, `.strings`, `.xcstrings`, `.md`) is not a source line: on
   Malik's captures `global.css:130` joined three different elements.
@@ -197,8 +207,9 @@ the same host and port, else the host and port.
 A version is a picture of the element that differs from the version before it. A capture is one; so is each `iteration`.
 
 **R203. Three moments.**
-1. **Pointing at it again.** The new capture is a version. If it looks the same as the last one, its note joins that
-   version instead.
+1. **Pointing at it again.** The new capture is a version. If its picture is identical to the last version's over the
+   element's frame, its note joins that version instead. `ImageDiff`'s thresholds are not used here: they let a caret
+   pass, and also a small icon changed inside a card.
 2. **The agent marks it done.** `resolve_capture` runs in another process, so after it rewrites the sidecar it posts a
    distributed notification, `com.malikzhang.deixis.resolved`, whose object is the capture's id and nothing more: any
    process can read one. It is posted for immediate delivery and observed with `.deliverImmediately`, since AppKit holds
@@ -298,21 +309,13 @@ Each step is a green build and its own commit or two. A step that overruns takes
 6. **Open and close:** the three ways in, the Dock icon coming and going, and Point over the open Library.
 7. **200 captures:** the list opens in under half a second and scrolls without a hitch.
 
-## 10. Before step 3: for Malik
+## 10. Decided Dec 20, 2026
 
-The Dec 19 review's points that step 1 does not need. Each has a proposal; none is built until Malik answers.
+The Dec 19 review's points that step 1 did not need. Malik took each proposal as written:
 
-1. **A round in the Library.** Each mark of an Annotate round is a capture, so by R201 a round of five marks is five
-   elements, and `specs/annotate.md` leaves the round's view to this spec. Proposed: in 1.6.0 a mark is an element like
-   any other, and there is no view of a round.
-2. **Pointing again at something that looks the same (R203.1).** `ImageDiff`'s thresholds were set so the watcher ignores a
-   caret; a small icon changed inside a card passes as the same. Proposed: a capture Malik makes joins the last version
-   only when the two pictures are identical over the element's frame.
-3. **Settings from the Library.** Asked for on Dec 17, missing here. Proposed: a Settings button in the top bar. With R199's
-   Dock icon, the app menu's Settings… and ⌘, also work while the window is open.
-4. **The blue.** `#0A84FF` is not used by the site (`#0071e3`), the overlay (the system accent), or the icon, so R196 adds a
-   blue. Proposed: the numbers and the corners use `#0060DF`, which Annotate's marks already use, and its dark value is
-   taken from the icon after checking it. R195's line between Point and the Library needs a word about Annotate either way.
-5. **The kill criterion.** Malik dropped the gate on Dec 20; section 0's criterion stays a proposal for Malik to set or drop.
-6. **R199's Dock icon.** Switching the activation policy back and forth has rough edges (the menu bar needs the app activated
-   again; Help or Settings open as the Library closes). Tried in a scratch build before step 3.
+1. **A round in the Library:** a mark is an element like any other, and there is no view of a round (out of scope, R201).
+2. **Pointing again at something that looks the same:** it joins the last version only when identical (R203.1).
+3. **Settings from the Library:** a Settings button in the top bar, and the app menu's Settings… and ⌘, (R188, R192, R199).
+4. **The blue:** `#0060DF` and, from the icon, `#1F86F0` in dark (R196). R195 says where Annotate stands.
+5. **The kill criterion:** section 0's stays a proposal for Malik to set or drop.
+6. **R199's Dock icon:** tried in a scratch build before step 3.
