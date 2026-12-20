@@ -4,6 +4,8 @@ import Foundation
 /// transport. `handle` is pure over dictionaries and gets the tests; `serve` is the loop.
 struct MCPServer {
     var index: CaptureIndex
+    /// specs/library.md R203: told the id of each capture resolved, so the app looks at its element again.
+    var onResolved: @Sendable (String) -> Void = ResolvedSignal.post(id:)
     var version: String
 
     static let protocolVersions = ["2025-06-18", "2025-03-26", "2024-11-05"]
@@ -219,6 +221,7 @@ struct MCPServer {
             guard let id = arguments["id"] as? String, !id.isEmpty else { return Self.text("Missing id.", isError: true) }
             do {
                 let entry = try index.resolve(id: id)
+                onResolved(entry.capture.id)
                 return Self.text("Resolved \(entry.capture.id). Locant keeps it.")
             } catch CaptureIndex.Failure.notFound {
                 return Self.text("No capture with id \(id) in \(folderPath).", isError: true)

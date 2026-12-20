@@ -113,6 +113,8 @@ final class AppState {
     @ObservationIgnored private var installTask: Task<Void, Never>?
     /// R52: NSWorkspace launch and activation observers, and whether an iteration is being collected.
     @ObservationIgnored private var appObservers: [any NSObjectProtocol] = []
+    /// specs/library.md R203: the observer of `resolve_capture`'s notification, kept for as long as the app runs.
+    @ObservationIgnored private var resolvedObserver: AnyObject?
     @ObservationIgnored private var collecting = false
     /// v0.8.1 R63: the agent app that came forward last, by pid; `lastAgent` checks it is still that app.
     @ObservationIgnored private var lastAgentPID: pid_t?
@@ -351,6 +353,7 @@ final class AppState {
 
     /// The captured app launching or coming forward is the moment to look at the element again.
     private func watchAppsForIterations() {
+        resolvedObserver = ResolvedSignal.observe { [weak self] id in self?.captureResolved(id: id) }
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didActivateApplicationNotification] {
             appObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
@@ -679,80 +682,201 @@ final class AppState {
         }
     }
 
-    // MARK: Verify (v0.4)
+    // MARK: Verify (v0.4, specs/library.md R203–R206)
 
-    /// The newest Point capture: an image with a sidecar.
-    private func newestSidecar() -> URL? {
-        AutoVerify.newestSidecar(among: Lifecycle.entries(in: preferences.captureFolderURL))
+    /// One capture being looked at again: where it is written, what it is, and, once found, how and in which window.
+    private struct Watched {
+        var sidecar: URL
+        var capture: Capture
+        var found: ElementRefinder.Found? = nil
+        /// specs/capture-shapes.md R134: Device Hub's simulated screen in the tree the element was found in, if any.
+        var screen: CGRect? = nil
+        var window: Geometry.WindowRecord? = nil
+        var crop: CGRect = .zero
+        var display: CGRect = .zero
     }
 
-    /// R52: the app of the newest capture launched or came forward. If the capture is worth it
-    /// (`AutoVerify.wants`), wait for the window to draw, find the element again, and keep an
-    /// iteration when it looks different. Never a toast on failure: the next activation tries again.
+    /// specs/library.md R203: the captures of the last day that may still be looked for in the app with `bundleId`.
+    private func watchedCaptures(in bundleId: String) -> [Watched] {
+        AutoVerify.recentSidecars(among: Lifecycle.entries(in: preferences.captureFolderURL)).compactMap { sidecar in
+            guard let capture = try? IterationStore.load(sidecar), AutoVerify.wants(capture, activated: bundleId) else { return nil }
+            return Watched(sidecar: sidecar, capture: capture)
+        }
+    }
+
+    /// R52, specs/library.md R203: an app launched or came forward. Every capture of the last day in it is looked for once
+    /// its window has had time to draw. Never a toast on failure: the next activation tries again.
     private func appCameForward(bundleId: String, pid: pid_t) {
         guard preferences.collectsIterations, phase == .idle, !collecting, pastesInFlight == 0 else { return }
-        guard let sidecar = newestSidecar(), let capture = try? IterationStore.load(sidecar),
-              AutoVerify.wants(capture, activated: bundleId), let element = capture.element else { return }
+        let watched = watchedCaptures(in: bundleId)
+        guard !watched.isEmpty else { return }
+        lookAgain(at: watched, pid: pid)
+    }
+
+    /// specs/library.md R203: an agent marked a capture done (`ResolvedSignal`). Its element is looked for in its app, which
+    /// need not be in front.
+    private func captureResolved(id: String) {
+        guard preferences.collectsIterations, phase == .idle, !collecting, pastesInFlight == 0,
+              let entry = CaptureIndex(folder: preferences.captureFolderURL).entry(id: id) else { return }
+        let bundleId = entry.capture.source.app.bundleId
+        guard AutoVerify.wants(entry.capture, activated: bundleId),
+              let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleId).first else { return }
+        lookAgain(at: [Watched(sidecar: entry.url, capture: entry.capture)], pid: app.processIdentifier)
+    }
+
+    private func lookAgain(at watched: [Watched], pid: pid_t) {
         collecting = true
         Task { @MainActor in
             defer { collecting = false }
             try? await Task.sleep(for: AutoVerify.settle)
             guard preferences.collectsIterations, phase == .idle, ScreenCapture.hasPermission() else { return }
-            await collectIteration(sidecar: sidecar, capture: capture, element: element, pid: pid)
+            await collectVersions(of: watched, pid: pid)
         }
     }
 
-    /// R31–R34: find the element again in the running app (by identifier, then role and label, then
-    /// the nearest frame), capture it, and when the pixels changed record the git facts and append
-    /// the iteration. The Before & After window is not opened; "Show before & after" is in the menu.
-    private func collectIteration(sidecar: URL, capture: Capture, element: ResolvedElement, pid: pid_t) async {
-        // A set that shares one image is only comparable once every element is found again, and
-        // only this app's are reachable here: a set spanning apps simply never collects.
-        let companions = AutoVerify.companions(of: capture)
-        var found: ResolvedElement?
-        var foundScreen: CGRect?
-        var others: [ResolvedElement] = []
-        var windowBounds: CGRect?
+    /// specs/library.md R204–R206: find each element again, picture its window, and save an after for each that looks
+    /// different from its last version. Whatever fails saves nothing, and the log says what failed. One toast at most.
+    private func collectVersions(of watched: [Watched], pid: pid_t) async {
+        var watched = watched
+        // R203, R204: one walk of the app's windows per try answers for every capture, until each is found or the tries end.
+        let pages = watched.contains { $0.capture.source.url != nil }
+        let domRoles = Set(watched.compactMap { item in
+            item.capture.element.flatMap { $0.identifier == nil && ElementResolver.nonEmpty($0.dom?.id) != nil ? $0.rawRole : nil }
+        })
+        var windows: [Geometry.WindowRecord] = []
         for attempt in 0..<ElementRefinder.retries {
-            let windows = WindowList.onScreen().filter { $0.ownerPID == pid && $0.layer == 0 }
-            let largest = windows.max { $0.bounds.width * $0.bounds.height < $1.bounds.width * $1.bounds.height }
-            windowBounds = largest?.bounds
-            let region = largest?.bounds ?? SelectionOverlay.displayFrameCG(containing: element.frame.cgRect.origin)
-            let snapshots = await reader.elements(in: region, pid: pid)
-            found = ElementRefinder.match(element, among: snapshots)
-            // specs/capture-shapes.md R134: Device Hub's simulated screen in the tree it was found in, if any.
-            foundScreen = found.flatMap { match in snapshots.first { ElementResolver.resolve($0) == match } }.flatMap(HitRefiner.simulatedScreen(in:))
-            others = companions.compactMap { ElementRefinder.match($0, among: snapshots) }
-            if found != nil, others.count == companions.count { break }
+            windows = WindowList.onScreen().filter { $0.ownerPID == pid && $0.layer == 0 }
+            guard let region = windows.dropFirst().reduce(windows.first?.bounds, { $0?.union($1.bounds) }) else {
+                log.notice("No after: the app has no window on screen")
+                return
+            }
+            let snapshots = await reader.elements(in: region, pid: pid, pages: pages, domRoles: domRoles)
+            for index in watched.indices where watched[index].found == nil {
+                guard let element = watched[index].capture.element,
+                      let found = ElementRefinder.match(element, page: watched[index].capture.source.url, among: snapshots) else { continue }
+                watched[index].found = found
+                watched[index].screen = snapshots.first { ElementResolver.resolve($0) == found.element }.flatMap(HitRefiner.simulatedScreen(in:))
+            }
+            if watched.allSatisfy({ $0.found != nil }) { break }
             if attempt < ElementRefinder.retries - 1 { try? await Task.sleep(for: ElementRefinder.retryInterval) }
         }
-        guard let found, others.count == companions.count, phase == .idle else { return }
+        guard phase == .idle else { return }
+
+        // R204: on screen, inside its window, and what the app answers at its center is the element or inside it.
+        var ready: [Watched] = []
+        for var item in watched {
+            let id = item.capture.id
+            guard let found = item.found else {
+                log.notice("No after for \(id, privacy: .public): no single element with its handle on its page")
+                continue
+            }
+            let frame = found.element.frame.cgRect
+            let center = CGPoint(x: frame.midX, y: frame.midY)
+            item.display = SelectionOverlay.displayFrameCG(containing: center)
+            guard let window = windows.first(where: { $0.bounds.contains(center) }) else {
+                log.notice("No after for \(id, privacy: .public): its window is not on screen")
+                continue
+            }
+            guard ElementRefinder.isVisible(frame, in: window.bounds, display: item.display) else {
+                log.notice("No after for \(id, privacy: .public): outside its window")
+                continue
+            }
+            guard ElementRefinder.lands(on: found.element, chain: await reader.hitChain(at: center, pid: pid)) else {
+                log.notice("No after for \(id, privacy: .public): something lies over it")
+                continue
+            }
+            item.window = window
+            item.crop = Geometry.cropRect(element: frame, clickPoint: center, window: window.bounds, display: item.display)
+            ready.append(item)
+        }
+
+        // R204, R205: each window pictured alone, once per try, until two pictures half a second apart agree.
+        var saved: [(index: Int, summary: String)] = []
+        var lastFrame: CGRect?
+        for windowID in Set(ready.compactMap { $0.window?.windowID }) {
+            let group = ready.filter { $0.window?.windowID == windowID }
+            let still = await stillPictures(of: group, in: windowID)
+            for item in group {
+                guard let taken = still[item.capture.id] else { continue }
+                if let version = await saveVersion(item, taken: taken) {
+                    saved.append((version.index, version.summary))
+                    lastFrame = version.frame
+                }
+            }
+        }
+
+        // R203: one toast for the walk. specs/first-run.md R143: the first one ever says what happened, and stays long
+        // enough to read.
+        let first = preferences.hintCount("iteration") == 0
+        guard let text = AutoVerify.walkToast(saved: saved, first: first), let lastFrame else { return }
+        if first { preferences.markHintShown("iteration") }
+        toast.show(HudText.plain(text), near: lastFrame, life: first ? DesignTokens.hintLife : DesignTokens.toastLife)
+    }
+
+    /// R204, R205: the crop of each of `group`, cut from pictures of the window alone, once two half a second apart agree
+    /// over its element. Up to `AutoVerify.stillTries` more pictures; a page still loading or moving gets nothing.
+    private func stillPictures(of group: [Watched], in windowID: CGWindowID) async -> [String: CroppedImage] {
+        var still: [String: CroppedImage] = [:]
+        var last: [String: CroppedImage] = [:]
+        for attempt in 0...AutoVerify.stillTries {
+            if attempt > 0 { try? await Task.sleep(for: AutoVerify.stillInterval) }
+            let shot: (image: CGImage, frame: CGRect, scale: CGFloat)
+            do { shot = try await ScreenCapture.windowImage(windowID) } catch {
+                log.notice("No after: its window could not be pictured: \(CaptureError.capturing(error).reason, privacy: .public)")
+                return still
+            }
+            for item in group where still[item.capture.id] == nil {
+                guard let element = item.found?.element.frame.cgRect,
+                      let now = try? ScreenCapture.crop(item.crop, from: shot.image, display: shot.frame, scale: shot.scale) else { continue }
+                if let before = last[item.capture.id] {
+                    let moved = await Task.detached { () -> Bool in
+                        guard let a = ImageDiff.image(fromPNG: before.png), let b = ImageDiff.image(fromPNG: now.png) else { return true }
+                        return ImageDiff.elementDiffers(.init(image: a, crop: before.crop, element: element), .init(image: b, crop: now.crop, element: element))
+                    }.value
+                    if !moved { still[item.capture.id] = now }
+                }
+                last[item.capture.id] = now
+            }
+            if still.count == group.count { break }
+        }
+        for item in group where still[item.capture.id] == nil {
+            log.notice("No after for \(item.capture.id, privacy: .public): it kept changing")
+        }
+        return still
+    }
+
+    /// R31–R34, specs/library.md R206: save `taken` as an after of `item` when its element looks different from the last
+    /// version, with the git facts, how the element was found, and what the picture covers. The after number and its
+    /// frame, or nil when nothing was saved.
+    private func saveVersion(_ item: Watched, taken: CroppedImage) async -> (index: Int, summary: String, frame: CGRect)? {
+        guard let found = item.found, let window = item.window else { return nil }
+        let capture = item.capture
         do {
-            let center = CGPoint(x: found.frame.x + found.frame.w / 2, y: found.frame.y + found.frame.h / 2)
-            let display = SelectionOverlay.displayFrameCG(containing: center)
-            // The same crop the capture took, so the two images are comparable: the set's union
-            // when they shared one, the element's own otherwise.
-            let crop = companions.isEmpty
-                ? Geometry.cropRect(element: found.frame.cgRect, clickPoint: center, window: windowBounds, display: display)
-                : Geometry.cropRects(for: ([found] + others).map(\.frame.cgRect), display: display, displayFor: SelectionOverlay.displayFrameCG(containing:))[0]
-            let taken = try await ScreenCapture.crop(crop)
-            // R134: on Device Hub's screen the capture committed the element as drawn, inside the padded frame found
-            // here. That frame is tightened the same way, from this crop, and the after-image is cut around it from
-            // the same pixels, so the two images show one outline (`AutoVerify.afterFrame`).
-            let (screen, window) = (foundScreen, windowBounds)
+            // R134: on Device Hub's screen the capture committed the element as drawn, inside the padded frame found here.
+            // That frame is tightened the same way, from this crop, and the after-image is cut around it from the same
+            // pixels, so the two images show one outline (`AutoVerify.afterFrame`).
+            let (screen, bounds, display) = (item.screen, window.bounds, item.display)
             let (frame, image) = await Task.detached { () -> (CGRect, CroppedImage) in
-                let refound = found.frame.cgRect
+                let refound = found.element.frame.cgRect
                 let tight = AutoVerify.afterFrame(of: capture, found: refound, screen: screen) { taken.grid()?.edgeBounds(inside: $0) }
-                let around = Geometry.cropRect(element: tight, clickPoint: CGPoint(x: tight.midX, y: tight.midY), window: window, display: display)
+                let around = Geometry.cropRect(element: tight, clickPoint: CGPoint(x: tight.midX, y: tight.midY), window: bounds, display: display)
                 guard tight != refound, let cut = taken.cut(to: around) else { return (refound, taken) }
                 return (tight, cut)
             }.value
-            let previous = try? Data(contentsOf: URL(filePath: AutoVerify.previousImagePath(of: capture)))
+            // R206: compared over the element's frame with the latest version found by a handle, else the capture. A
+            // capture written before crops were recorded is compared whole.
+            let previous = AutoVerify.previousVersion(of: capture)
             let png = image.png
-            let changed = await Task.detached { previous.map { ImageDiff.differs(png: $0, png: png) } ?? true }.value
-            guard changed else { return }
-            let index = capture.iterations.count + 1
-            let afterURL = IterationStore.afterImageURL(for: sidecar, index: index)
+            let changed = await Task.detached { () -> Bool in
+                guard let data = try? Data(contentsOf: URL(filePath: previous.path)),
+                      let old = ImageDiff.image(fromPNG: data), let new = ImageDiff.image(fromPNG: png) else { return true }
+                guard let crop = previous.crop, let element = previous.frame else { return ImageDiff.differs(old, new) }
+                return ImageDiff.elementDiffers(.init(image: old, crop: crop.cgRect, element: element.cgRect),
+                                                .init(image: new, crop: image.crop, element: frame))
+            }.value
+            guard changed else { return nil }
+            let index = (try IterationStore.load(item.sidecar)).iterations.count + 1
+            let afterURL = IterationStore.afterImageURL(for: item.sidecar, index: index)
             try png.write(to: afterURL, options: .atomic)
             FileStore.setFinderTags(FileStore.tags(for: capture) + ["after"], on: afterURL)
             let root = capture.source.projectRoot
@@ -764,19 +888,16 @@ final class AppState {
                 capturedAt: FileStore.isoTimestamp(date: Date()),
                 imagePath: afterURL.path(percentEncoded: false),
                 gitBefore: change.before, gitAfter: change.after, diffStat: change.diffStat, files: change.files,
-                frame: Frame(frame)
+                frame: Frame(frame), match: found.match, crop: Frame(image.crop)
             )
-            _ = try IterationStore.append(iteration, to: sidecar)
+            _ = try IterationStore.append(iteration, to: item.sidecar)
             let summary = GitFacts.summaryLine(of: change.diffStat) ?? (root == nil ? "no project folder" : "no changes")
-            // specs/first-run.md R143: the first one ever says what happened, and stays long enough to read.
-            let first = preferences.hintCount("iteration") == 0
-            if first { preferences.markHintShown("iteration") }
-            toast.show(HudText.plain(AutoVerify.iterationToast(index: index, summary: summary, first: first)), near: frame,
-                       life: first ? DesignTokens.hintLife : DesignTokens.toastLife)
+            return (index, summary, frame)
         } catch {
-            // Silent (R52): the element was found but the capture or the write failed; try on the next activation.
+            // Silent (R52): the element was found but the write failed; try on the next activation.
             // specs/first-run.md R144: the reason still goes to the log, and not to Diagnostics.
             log.notice("Recapture failed: \(CaptureError.capturing(error).reason, privacy: .public)")
+            return nil
         }
     }
 

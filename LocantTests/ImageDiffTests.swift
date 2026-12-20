@@ -62,4 +62,49 @@ final class ImageDiffTests: XCTestCase {
     func testUnreadableDataIsAChange() {
         XCTAssertTrue(ImageDiff.differs(png: Data([1, 2, 3]), png: png(image())))
     }
+
+    // MARK: Over the element's frame (specs/library.md R206)
+
+    private func picture(_ image: CGImage, crop: CGRect = CGRect(x: 0, y: 0, width: 100, height: 100),
+                         element: CGRect = CGRect(x: 30, y: 30, width: 40, height: 40)) -> ImageDiff.Picture {
+        ImageDiff.Picture(image: image, crop: crop, element: element)
+    }
+
+    // 7: a change in the padding around the element is not a version of it.
+    func testOnlyTheElementsFrameIsCompared() {
+        let before = picture(image(width: 100, height: 100))
+        XCTAssertFalse(ImageDiff.elementDiffers(before, picture(image(width: 100, height: 100, block: (0, 0, 25, 100, 20, 20, 20)))), "a neighbor changed")
+        XCTAssertTrue(ImageDiff.elementDiffers(before, picture(image(width: 100, height: 100, block: (35, 35, 20, 20, 20, 20, 20)))))
+    }
+
+    // 8: each picture is cut by its own crop, so a crop clamped to another window edge still lines up.
+    func testEachPictureIsCutByItsOwnCrop() {
+        let element = CGRect(x: 230, y: 330, width: 40, height: 40)
+        let a = picture(image(width: 100, height: 100, block: (40, 40, 10, 10, 20, 20, 20)), crop: CGRect(x: 200, y: 300, width: 100, height: 100), element: element)
+        let b = picture(image(width: 80, height: 100, block: (20, 40, 10, 10, 20, 20, 20)), crop: CGRect(x: 220, y: 300, width: 80, height: 100), element: element)
+        XCTAssertFalse(ImageDiff.elementDiffers(a, b))
+    }
+
+    // 9: frames up to 2 px apart in size are compared over what they share; more is a change.
+    func testFramesTwoPixelsApartAreComparedOverWhatTheyShare() {
+        let a = picture(image(width: 100, height: 100))
+        XCTAssertFalse(ImageDiff.elementDiffers(a, picture(image(width: 100, height: 100), element: CGRect(x: 30, y: 30, width: 42, height: 41))))
+        XCTAssertTrue(ImageDiff.elementDiffers(a, picture(image(width: 100, height: 100), element: CGRect(x: 30, y: 30, width: 43, height: 40))),
+                      "3 px wider is a change in size")
+    }
+
+    // 10: a picture at 2x and one at 1x are compared at 1x.
+    func testTwoScalesAreComparedAtTheLowerOne() {
+        let retina = picture(image(width: 200, height: 200, block: (80, 80, 20, 20, 20, 20, 20)))
+        let plain = picture(image(width: 100, height: 100, block: (40, 40, 10, 10, 20, 20, 20)))
+        XCTAssertFalse(ImageDiff.elementDiffers(retina, plain))
+        XCTAssertFalse(ImageDiff.elementDiffers(plain, retina))
+        XCTAssertTrue(ImageDiff.elementDiffers(retina, picture(image(width: 100, height: 100, block: (55, 55, 10, 10, 20, 20, 20)))))
+    }
+
+    // 11: an element outside its picture cannot be compared, which counts as a change.
+    func testAnElementOutsideItsPictureIsAChange() {
+        let a = picture(image(width: 100, height: 100))
+        XCTAssertTrue(ImageDiff.elementDiffers(a, picture(image(width: 100, height: 100), element: CGRect(x: 300, y: 30, width: 40, height: 40))))
+    }
 }

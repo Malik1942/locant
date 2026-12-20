@@ -1,31 +1,95 @@
 import CoreGraphics
 import Foundation
 
-/// R31: the same element again, in the rebuilt app. Identifier first, then role and label, then the
-/// nearest same-role frame. Pure over snapshots; the driver in `AppState` supplies retries.
+/// specs/library.md R204: the same element again, in the rebuilt app, or nothing. Exactly one element on the capture's page
+/// has its identifier; without one, its DOM id; without either, its role and label. When several do, the capture's place in
+/// its row (R167) picks one. Nothing nearby stands in. Pure over snapshots; the driver in `AppState` supplies retries.
 enum ElementRefinder {
-    static let nearestLimit: Double = 200
     static let retryInterval: Duration = .milliseconds(500)
     static let retries = 10
 
-    static func match(_ target: ResolvedElement, among snapshots: [ElementSnapshot]) -> ResolvedElement? {
-        let candidates = snapshots.compactMap(ElementResolver.resolve)
-        let center = CGPoint(x: target.frame.x + target.frame.w / 2, y: target.frame.y + target.frame.h / 2)
-        func distance(_ e: ResolvedElement) -> Double {
-            hypot(e.frame.x + e.frame.w / 2 - center.x, e.frame.y + e.frame.h / 2 - center.y)
-        }
+    /// How the element was found, strongest first. Recorded on the iteration as `match` (R206).
+    enum Handle: String, Codable, Sendable { case identifier, dom, label }
+
+    struct Found: Sendable, Equatable {
+        var element: ResolvedElement
+        var match: Handle
+    }
+
+    /// `target` among `snapshots`, on `page` (the capture's URL; nil for an app that is not a web page).
+    static func match(_ target: ResolvedElement, page: String?, among snapshots: [ElementSnapshot]) -> Found? {
+        guard target.role != ElementResolver.clusterRole else { return nil }
+        let candidates = snapshots
+            .filter { page == nil || samePage($0.url, page) }
+            .compactMap(ElementResolver.resolve)
         if let identifier = target.identifier {
             let byIdentifier = candidates.filter { $0.identifier == identifier }
-            if let hit = byIdentifier.first(where: { $0.role == target.role }) ?? byIdentifier.first { return hit }
+            let sameRole = byIdentifier.filter { $0.role == target.role }
+            return one(of: sameRole.isEmpty ? byIdentifier : sameRole, for: target).map { Found(element: $0, match: .identifier) }
         }
-        if let label = target.label {
-            let byLabel = candidates.filter { $0.role == target.role && $0.label == label }
-            if let hit = byLabel.min(by: { distance($0) < distance($1) }) { return hit }
+        if let id = ElementResolver.nonEmpty(target.dom?.id) {
+            return one(of: candidates.filter { $0.role == target.role && $0.dom?.id == id }, for: target).map { Found(element: $0, match: .dom) }
         }
-        let sameRole = candidates.filter { $0.role == target.role }
-        if let nearest = sameRole.min(by: { distance($0) < distance($1) }), distance(nearest) <= nearestLimit {
-            return nearest
+        if let name = name(of: target) {
+            return one(of: candidates.filter { $0.role == target.role && self.name(of: $0) == name }, for: target).map { Found(element: $0, match: .label) }
         }
         return nil
+    }
+
+    /// The element's label, else the words a text keeps in its value (specs/source-hints.md R158).
+    static func name(of element: ResolvedElement) -> String? {
+        if let label = ElementResolver.nonEmpty(element.label) { return label }
+        if case .string(let words)? = element.value { return ElementResolver.nonEmpty(words) }
+        return nil
+    }
+
+    /// The only candidate, or the one at the target's place in its row when the row still has the length it had.
+    private static func one(of candidates: [ResolvedElement], for target: ResolvedElement) -> ResolvedElement? {
+        if candidates.count == 1 { return candidates[0] }
+        guard let row = target.row, row.count == candidates.count, (1...row.count).contains(row.index) else { return nil }
+        let ordered = candidates.sorted { a, b in
+            switch row.axis {
+            case .column: (a.frame.y, a.frame.x) < (b.frame.y, b.frame.x)
+            case .row: (a.frame.x, a.frame.y) < (b.frame.x, b.frame.y)
+            }
+        }
+        return ordered[row.index - 1]
+    }
+
+    // MARK: The page (R201, R204)
+
+    /// One page: the same host and port, and the same path, a trailing slash aside. The query and a plain fragment are
+    /// ignored; a fragment that begins `#/` or `#!` is a route and counts. Two addresses that are both nil are one app.
+    static func samePage(_ a: String?, _ b: String?) -> Bool {
+        guard let a, let b else { return a == nil && b == nil }
+        return pageKey(a) == pageKey(b)
+    }
+
+    private static func pageKey(_ address: String) -> [String] {
+        guard let parts = URLComponents(string: address) else { return [address] }
+        var path = parts.path
+        while path.count > 1, path.hasSuffix("/") { path.removeLast() }
+        if path.isEmpty { path = "/" }
+        let fragment = parts.fragment ?? ""
+        let route = fragment.hasPrefix("/") || fragment.hasPrefix("!") ? fragment : ""
+        return [parts.host ?? "", parts.port.map(String.init) ?? "", path, route]
+    }
+
+    // MARK: On screen and on top (R204)
+
+    /// Whether `frame` lies inside its window's part of the display, give or take half a point of rounding.
+    static func isVisible(_ frame: CGRect, in window: CGRect, display: CGRect) -> Bool {
+        let area = window.intersection(display).insetBy(dx: -0.5, dy: -0.5)
+        return !area.isNull && area.contains(frame)
+    }
+
+    /// Whether the app's answer to a hit test at the element's center, `chain` (the element hit, then its ancestors), is
+    /// the element or something inside it: a menu, a sheet, or a dimmed page over it is neither.
+    static func lands(on found: ResolvedElement, chain: [AttributeSet]) -> Bool {
+        chain.contains { node in
+            guard let frame = node.frame, ElementResolver.mapRole(node.role ?? "", subrole: node.subrole) == found.role else { return false }
+            return abs(frame.x - found.frame.x) <= 1 && abs(frame.y - found.frame.y) <= 1
+                && abs(frame.w - found.frame.w) <= 1 && abs(frame.h - found.frame.h) <= 1
+        }
     }
 }

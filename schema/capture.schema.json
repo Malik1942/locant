@@ -729,6 +729,19 @@
         "frame": {
           "$ref": "#/$defs/frame",
           "description": "Where the element was found for this iteration, global screen points."
+        },
+        "match": {
+          "type": "string",
+          "enum": [
+            "identifier",
+            "dom",
+            "label"
+          ],
+          "description": "How the element was found again (specs/library.md R206): by its accessibility identifier, its DOM id, or its role and label. Absent on iterations of the old rule, which let the nearest element stand in."
+        },
+        "crop": {
+          "$ref": "#/$defs/frame",
+          "description": "The rectangle the after-image covers, global screen points."
         }
       }
     },

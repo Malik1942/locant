@@ -403,29 +403,49 @@ actor AccessibilityReader {
     /// only through nodes that intersect the region. Frameless roots (the application) are descended.
     /// specs/region-windows.md R136: of the app's windows, only those `Geometry.regionWindows` keeps
     /// for `window`, the bounds of the window the frame was drawn on.
-    func elements(in region: CGRect, pid: pid_t, window: CGRect? = nil) -> [ElementSnapshot] {
+    /// specs/library.md R204: with `pages`, each element under a web area carries the area's address; the DOM id is read
+    /// only for elements whose role is in `domRoles`, since the light read leaves it out.
+    func elements(in region: CGRect, pid: pid_t, window: CGRect? = nil, pages: Bool = false, domRoles: Set<String> = []) -> [ElementSnapshot] {
         guard !isHung(pid) else { return [] }
         let app = AXUIElementCreateApplication(pid)
         enableAccessibilityIfNeeded(app: app, pid: pid)
         var found: [ElementSnapshot] = []
         var visited = 0
-        func walk(_ node: AXUIElement, ancestors: [AttributeSet], depth: Int) {
+        func walk(_ node: AXUIElement, ancestors: [AttributeSet], depth: Int, url: String?) {
             guard visited < 800, depth < 14 else { return }
             visited += 1
             let frame = frame(copy(node, Self.frameAttribute))
             if let frame, frame.w > 0, frame.h > 0, !frame.cgRect.intersects(region) { return }
-            let attributes = lightAttributes(of: node)
+            var attributes = lightAttributes(of: node)
+            if let role = attributes.role, domRoles.contains(role) { readDOM(of: node, into: &attributes) }
+            let url = pages && attributes.role == "AXWebArea" ? webURL(copy(node, "AXURL")) : url
             if frame != nil, !ElementResolver.isContainer(attributes) {
-                found.append(ElementSnapshot(element: attributes, ancestors: Array(ancestors.prefix(ElementResolver.maxAncestors))))
+                var snapshot = ElementSnapshot(element: attributes, ancestors: Array(ancestors.prefix(ElementResolver.maxAncestors)))
+                snapshot.url = url
+                found.append(snapshot)
             }
             let nextAncestors = [attributes] + ancestors
             let kids = children(of: node)
             for child in depth == 0 ? regionWindows(among: kids, owner: window) : kids {
-                walk(child, ancestors: nextAncestors, depth: depth + 1)
+                walk(child, ancestors: nextAncestors, depth: depth + 1, url: url)
             }
         }
-        walk(app, ancestors: [], depth: 0)
+        walk(app, ancestors: [], depth: 0, url: nil)
         return found
+    }
+
+    /// specs/library.md R204: what the app answers to a hit test at `point`, asked of the app itself: the element hit, then
+    /// its ancestors, nearest first, as far as `limit`. Empty when the app answers nothing.
+    func hitChain(at point: CGPoint, pid: pid_t, limit: Int = 12) -> [AttributeSet] {
+        guard !isHung(pid) else { return [] }
+        let app = AXUIElementCreateApplication(pid)
+        var chain: [AttributeSet] = []
+        var node = hit(app, at: point)
+        while let current = node, chain.count < limit {
+            chain.append(lightAttributes(of: current))
+            node = element(copy(current, kAXParentAttribute))
+        }
+        return chain
     }
 
     /// R136: the application's children with the windows a drawn frame does not read left out. The

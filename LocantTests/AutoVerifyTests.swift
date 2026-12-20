@@ -50,61 +50,57 @@ final class AutoVerifyTests: XCTestCase {
         XCTAssertFalse(AutoVerify.wants(capture(createdAt: "not a date"), activated: "com.inspireocean.app", now: now))
     }
 
-    // 5
-    func testComparesWithTheNewestImage() {
-        XCTAssertEqual(AutoVerify.previousImagePath(of: capture()), "/tmp/locant-oryne-20260914-180000-ab12.png")
-        let iteration = Iteration(capturedAt: "2026-09-14T18:05:00+08:00", imagePath: "/tmp/after-1.png", gitBefore: "abc123", gitAfter: nil, diffStat: nil, files: [])
-        XCTAssertEqual(AutoVerify.previousImagePath(of: capture(iterations: [iteration])), "/tmp/after-1.png")
+    // 5: specs/library.md R206, R208: a new picture is compared with the latest version that was found by a handle, else
+    // with the capture. An iteration without `match` came from the old rule, which let the nearest element stand in.
+    func testComparesWithTheLatestVersionFoundByAHandle() {
+        var c = capture()
+        c.image.crop = Frame(x: -39, y: -38, w: 83, h: 84)
+        XCTAssertEqual(AutoVerify.previousVersion(of: c), .init(path: "/tmp/locant-oryne-20260914-180000-ab12.png", crop: Frame(x: -39, y: -38, w: 83, h: 84), frame: Frame(x: 1, y: 2, w: 3, h: 4)))
+        let old = Iteration(capturedAt: "2026-09-14T18:05:00+08:00", imagePath: "/tmp/after-1.png", gitBefore: "abc123", gitAfter: nil, diffStat: nil, files: [])
+        XCTAssertEqual(AutoVerify.previousVersion(of: capture(iterations: [old])).path, "/tmp/locant-oryne-20260914-180000-ab12.png", "an old after is not a version")
+        var found = old
+        found.imagePath = "/tmp/after-2.png"
+        found.match = .identifier
+        found.frame = Frame(x: 5, y: 6, w: 7, h: 8)
+        found.crop = Frame(x: -35, y: -34, w: 87, h: 88)
+        XCTAssertEqual(AutoVerify.previousVersion(of: capture(iterations: [found, old])), .init(path: "/tmp/after-2.png", crop: Frame(x: -35, y: -34, w: 87, h: 88), frame: Frame(x: 5, y: 6, w: 7, h: 8)))
     }
 
-    // MARK: The newest Point capture (v0.8 R58)
+    // MARK: The captures to look for (specs/library.md R203)
 
     private func entry(_ names: [String], minutesOld: Double) -> LifecycleEntry {
         LifecycleEntry(urls: names.map { URL(filePath: "/tmp/\($0)") }, modified: now.addingTimeInterval(-minutesOld * 60), pinned: false, resolved: false)
     }
 
-    // 6: a set's extra crops ride in its entry, so counting files hid it from before & after.
-    func testTheNewestSetIsPickedDespiteItsExtraCrops() {
+    // 6: every capture of the last day is looked for, not only the newest. A set's extra crops ride in its entry.
+    func testEverySidecarOfTheLastDayIsRead() {
         let single = entry(["locant-oryne-20260914-180000-ab12.png", "locant-oryne-20260914-180000-ab12.json"], minutesOld: 30)
-        let set = entry([
-            "locant-oryne-20260914-183000-cd34.png",
-            "locant-oryne-20260914-183000-cd34.json",
-            "locant-oryne-20260914-183000-cd34-2.png",
-            "locant-oryne-20260914-183000-cd34-3.png",
-        ], minutesOld: 10)
-        XCTAssertEqual(AutoVerify.newestSidecar(among: [single, set])?.lastPathComponent, "locant-oryne-20260914-183000-cd34.json")
-        XCTAssertEqual(AutoVerify.newestSidecar(among: [set, single])?.lastPathComponent, "locant-oryne-20260914-183000-cd34.json")
+        let set = entry(["locant-oryne-20260914-183000-cd34.png", "locant-oryne-20260914-183000-cd34.json", "locant-oryne-20260914-183000-cd34-2.png"], minutesOld: 10)
+        let old = entry(["locant-oryne-20260912-180000-ef56.png", "locant-oryne-20260912-180000-ef56.json"], minutesOld: 25 * 60)
+        XCTAssertEqual(AutoVerify.recentSidecars(among: [single, old, set], now: now).map(\.lastPathComponent),
+                       ["locant-oryne-20260914-183000-cd34.json", "locant-oryne-20260914-180000-ab12.json"], "newest first; a day old is out")
     }
 
-    // 7: an image with no sidecar is a Snap, a Cut, or an after-image — never a Point capture.
+    // 7: an image with no sidecar is a Snap or an after-image, never a Point capture.
     func testImagesWithoutASidecarAreNotCaptures() {
         let snap = entry(["locant-snap-figma-20260914-190000-ef56.png"], minutesOld: 1)
         let after = entry(["locant-oryne-20260914-180000-ab12-after-1.png"], minutesOld: 2)
-        let point = entry(["locant-oryne-20260914-180000-ab12.png", "locant-oryne-20260914-180000-ab12.json"], minutesOld: 30)
-        XCTAssertEqual(AutoVerify.newestSidecar(among: [snap, after, point])?.lastPathComponent, "locant-oryne-20260914-180000-ab12.json")
-        XCTAssertNil(AutoVerify.newestSidecar(among: [snap, after]))
-        XCTAssertNil(AutoVerify.newestSidecar(among: []))
+        XCTAssertEqual(AutoVerify.recentSidecars(among: [snap, after], now: now), [])
     }
 
-    // 8: what `capture.image` holds decides how many elements have to be refound.
-    func testASharedImageNeedsEveryElementRefound() {
+    // 8: specs/library.md R203: a Shift set was one picture of several elements, so it is not looked for.
+    func testASetIsNotLookedFor() {
         func target(_ id: String, imagePath: String? = nil) -> CaptureTarget {
             CaptureTarget(
                 element: ResolvedElement(role: "button", rawRole: "AXButton", label: nil, identifier: id, identifierSource: .declared, value: nil, frame: Frame(x: 0, y: 0, w: 10, h: 10), path: []),
                 app: AppInfo(bundleId: "com.inspireocean.app", name: "Oryne"), window: nil, url: nil, imagePath: imagePath
             )
         }
-        var alone = capture()
-        XCTAssertFalse(AutoVerify.sharesOneImage(alone), "a single element owns its image")
-        XCTAssertEqual(AutoVerify.companions(of: alone), [])
-
-        alone.targets = [target("a"), target("b")]
-        XCTAssertTrue(AutoVerify.sharesOneImage(alone), "no extra crops means one image covers the union")
-        XCTAssertEqual(AutoVerify.companions(of: alone).map(\.identifier), ["b"])
-
-        alone.targets = [target("a"), target("b", imagePath: "/tmp/x-2.png")]
-        XCTAssertFalse(AutoVerify.sharesOneImage(alone), "extra crops mean the image is element 1's own")
-        XCTAssertEqual(AutoVerify.companions(of: alone), [])
+        var set = capture()
+        set.targets = [target("save"), target("b")]
+        XCTAssertFalse(AutoVerify.wants(set, activated: "com.inspireocean.app", now: now))
+        set.targets = [target("save"), target("b", imagePath: "/tmp/x-2.png")]
+        XCTAssertFalse(AutoVerify.wants(set, activated: "com.inspireocean.app", now: now), "with crops of their own too")
     }
 
     // 9: specs/capture-shapes.md R134: in Device Hub a capture commits the card as drawn, inside the padded frame
@@ -141,11 +137,6 @@ final class AutoVerifyTests: XCTestCase {
         XCTAssertEqual(AutoVerify.afterFrame(of: capture(element: card(tight)), found: padded, screen: screen, ink: ink), padded, "not a simulator")
         let small = CGRect(x: 606.5, y: 220.0, width: 39.4, height: 39.3)
         XCTAssertEqual(AutoVerify.afterFrame(of: inHub(card(small.insetBy(dx: 10, dy: 10))), found: small, screen: screen, ink: ink), small, "under 44 pt")
-        var set = inHub(card(tight))
-        let other = CaptureTarget(element: card(padded.offsetBy(dx: 0, dy: 80)), app: AppInfo(bundleId: "com.inspireocean.app", name: "Oryne"),
-                                  window: nil, url: nil, imagePath: nil)
-        set.targets = [CaptureTarget(element: card(tight), app: other.app, window: nil, url: nil, imagePath: nil), other]
-        XCTAssertEqual(AutoVerify.afterFrame(of: set, found: padded, screen: screen, ink: ink), padded, "a set's shared image")
         XCTAssertEqual(asked, [], "none of these reads a pixel")
     }
 
@@ -194,30 +185,6 @@ final class AutoVerifyTests: XCTestCase {
         XCTAssertNil(taken.cut(to: CGRect(x: 0, y: 0, width: 10, height: 10)), "outside it")
     }
 
-    // 11: specs/capture-shapes.md R135: a line read from the screen has no accessibility element, so a set that has to
-    // refind one with its first element would find another element in its place.
-    func testASetWithALineToRefindIsIgnored() {
-        func target(_ element: ResolvedElement, imagePath: String? = nil) -> CaptureTarget {
-            CaptureTarget(element: element, app: AppInfo(bundleId: "com.inspireocean.app", name: "Oryne"), window: nil, url: nil, imagePath: imagePath)
-        }
-        let first = ResolvedElement(role: "button", rawRole: "AXButton", label: "Save", identifier: "save", identifierSource: .declared, value: nil,
-                                    frame: Frame(x: 1, y: 2, w: 3, h: 4), path: [])
-        let line = ResolvedElement(role: "staticText", rawRole: ElementResolver.textRawRole, label: "Weeknight noodles", identifier: nil,
-                                   identifierSource: .unknown, value: nil, frame: Frame(x: 375, y: 558, w: 124, h: 16), path: [])
-        var set = capture(element: first)
-        set.targets = [target(first), target(line)]
-        XCTAssertFalse(AutoVerify.wants(set, activated: "com.inspireocean.app", now: now), "the line shares the image: it would be refound")
-
-        var text = line
-        text.rawRole = "AXStaticText"
-        set.targets = [target(first), target(text)]
-        XCTAssertTrue(AutoVerify.wants(set, activated: "com.inspireocean.app", now: now), "an accessibility staticText is refound")
-
-        set.targets = [target(first), target(line, imagePath: "/tmp/x-2.png")]
-        XCTAssertTrue(AutoVerify.wants(set, activated: "com.inspireocean.app", now: now),
-                      "with an image of its own, only the first element is refound")
-    }
-
     // specs/first-run.md R143: the first iteration Locant ever keeps says what happened; the rest are counted.
     func testTheFirstIterationEverSaysWhatHappened() {
         let summary = "1 file changed, 2 insertions(+)"
@@ -226,5 +193,15 @@ final class AutoVerifyTests: XCTestCase {
         XCTAssertEqual(AutoVerify.iterationToast(index: 1, summary: summary, first: false), "After #1 · 1 file changed, 2 insertions(+)",
                        "another capture's first iteration, once the hint has been shown")
         XCTAssertEqual(AutoVerify.iterationToast(index: 2, summary: summary, first: false), "After #2 · 1 file changed, 2 insertions(+)")
+    }
+
+    // specs/library.md R203: one walk shows at most one toast, however many afters it saved.
+    func testOneToastPerWalk() {
+        let summary = "1 file changed, 2 insertions(+)"
+        XCTAssertNil(AutoVerify.walkToast(saved: [], first: false))
+        XCTAssertEqual(AutoVerify.walkToast(saved: [(2, summary)], first: false), "After #2 · 1 file changed, 2 insertions(+)")
+        XCTAssertEqual(AutoVerify.walkToast(saved: [(1, summary), (3, "no changes")], first: false), "2 afters saved")
+        XCTAssertEqual(AutoVerify.walkToast(saved: [(1, summary), (1, summary)], first: true),
+                       "Your app changed; Locant captured it again · Show before & after in the menu bar")
     }
 }

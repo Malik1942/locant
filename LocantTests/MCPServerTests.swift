@@ -8,6 +8,7 @@ final class MCPServerTests: XCTestCase {
     override func setUpWithError() throws {
         dir = FileManager.default.temporaryDirectory.appending(path: "LocantMCP-\(UUID().uuidString)")
         server = MCPServer(index: CaptureIndex(folder: dir), version: "0.7.1")
+        server.onResolved = { _ in } // no distributed notification from a test
     }
 
     override func tearDownWithError() throws {
@@ -229,6 +230,18 @@ final class MCPServerTests: XCTestCase {
         XCTAssertTrue(text(call("list_captures")).contains("· resolved"))
     }
 
+    // 6b: specs/library.md R203: resolving tells the app which capture, so it looks at the element again. A capture
+    // that is not there tells it nothing.
+    func testResolvingTellsTheAppWhichCapture() throws {
+        let told = Told()
+        server.onResolved = { told.add($0) }
+        let capture = try write(id: "20260914-100000-aaaa", createdAt: "2026-09-14T10:00:00-07:00")
+        _ = call("resolve_capture", ["id": capture.id])
+        _ = call("resolve_capture", ["id": "20260101-000000-zzzz"])
+        XCTAssertEqual(told.ids, [capture.id])
+        XCTAssertEqual(ResolvedSignal.name.rawValue, "com.malikzhang.deixis.resolved")
+    }
+
     // 7
     func testUnknownIdIsAToolError() throws {
         _ = try write(id: "20260914-100000-aaaa", createdAt: "2026-09-14T10:00:00-07:00")
@@ -316,7 +329,8 @@ final class MCPServerTests: XCTestCase {
 
     // 12: the richer sidecars the app writes (a Shift set with an iteration, a drawn frame) decode and round-trip.
     func testSidecarFixturesRoundTrip() throws {
-        for name in ["sidecar-shift-set", "sidecar-drawn-frame", "sidecar-source-hint", "sidecar-web-text", "sidecar-web-classes", "sidecar-round-mark"] {
+        for name in ["sidecar-shift-set", "sidecar-drawn-frame", "sidecar-source-hint", "sidecar-web-text", "sidecar-web-classes", "sidecar-round-mark",
+                     "sidecar-iteration-match"] {
             let data = try fixture(name)
             let capture = try JSONDecoder().decode(Capture.self, from: data)
             let written = try JSONEncoder().encode(capture)
@@ -337,5 +351,19 @@ final class MCPServerTests: XCTestCase {
         XCTAssertEqual(frame.element?.members?.count, 2)
         XCTAssertEqual(frame.ocr, "Shortcut\nAction Button")
         XCTAssertTrue(frame.resolved)
+        // specs/library.md R206: an iteration says how its element was found and what its picture covers.
+        let found = try XCTUnwrap(JSONDecoder().decode(Capture.self, from: try fixture("sidecar-iteration-match")).iterations.first)
+        XCTAssertEqual(found.match, .label)
+        XCTAssertEqual(found.crop, Frame(x: 1080, y: 77, w: 96, h: 96))
+        XCTAssertNil(set.iterations.first?.match, "an iteration of the old rule has none")
+        XCTAssertNil(set.iterations.first?.crop)
     }
+}
+
+/// What `onResolved` was called with, from whichever thread.
+private final class Told: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: [String] = []
+    func add(_ id: String) { lock.withLock { stored.append(id) } }
+    var ids: [String] { lock.withLock { stored } }
 }

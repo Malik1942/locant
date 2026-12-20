@@ -358,9 +358,13 @@ struct Iteration: Codable, Sendable, Equatable {
     var files: [String]
     /// Where the element was found this time, screen points (v0.4, optional).
     var frame: Frame? = nil
+    /// specs/library.md R206: how the element was found (optional). An iteration without one came from the old rule.
+    var match: ElementRefinder.Handle? = nil
+    /// specs/library.md R206: the rectangle the after-image covers, global points (optional).
+    var crop: Frame? = nil
 
     private enum CodingKeys: String, CodingKey {
-        case capturedAt, imagePath, gitBefore, gitAfter, diffStat, files, frame
+        case capturedAt, imagePath, gitBefore, gitAfter, diffStat, files, frame, match, crop
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -372,6 +376,8 @@ struct Iteration: Codable, Sendable, Equatable {
         try c.encode(diffStat, forKey: .diffStat)
         try c.encode(files, forKey: .files)
         try c.encodeIfPresent(frame, forKey: .frame)
+        try c.encodeIfPresent(match, forKey: .match)
+        try c.encodeIfPresent(crop, forKey: .crop)
     }
 }
 
