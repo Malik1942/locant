@@ -62,11 +62,39 @@ final class AnnotateBarTests: XCTestCase {
             for (name, pill) in pills.sorted(by: { $0.key < $1.key }) where !pill.isHidden {
                 done = []
                 let center = pill.convert(CGPoint(x: pill.bounds.midX, y: pill.bounds.midY), to: nil)
-                for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                    panel.sendEvent(NSEvent.mouseEvent(with: type, location: center, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
-                                                       context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
+                // A click, then the second click of a double-click, which does nothing (Dec 20: the bar changes under the
+                // pointer after a click; after Undo, Copy stood where Undo was).
+                for count in [1, 2] {
+                    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                        panel.sendEvent(NSEvent.mouseEvent(with: type, location: center, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
+                                                           context: nil, eventNumber: 0, clickCount: count, pressure: 1)!)
+                    }
                 }
                 XCTAssertEqual(done, [name], "\(state)")
+            }
+        }
+    }
+
+    /// Dec 20: after Clear the bar narrowed around its middle and ✕ came under the pointer where Clear had been, so a second
+    /// click ended the round and sent the marks to the Trash with no Undo. While Undo is offered there is no ✕, and what is
+    /// under the pointer is Undo or nothing.
+    func testAfterClearOnlyUndoCanBeUnderThePointer() {
+        func spans(_ state: AnnotateRound.Bar) -> [(BarPill, ClosedRange<CGFloat>)] {
+            let (view, size) = bar(state)
+            return [view.list, view.undo, view.resume, view.copy, view.clear, view.close].filter { !$0.isHidden }.map { pill in
+                let frame = pill.convert(pill.bounds, to: view)
+                return (pill, (frame.minX - size.width / 2)...(frame.maxX - size.width / 2))
+            }
+        }
+        for n in [1, 2, 3, 9, 12, 100] {
+            XCTAssertTrue(bar(.cleared(n)).0.close.isHidden, "\(n)")
+            for before in [AnnotateRound.Bar.marking(n), .away(n)] {
+                let clear = spans(before).first { $0.0.title.stringValue == "Clear" }!.1
+                let after = spans(.cleared(n))
+                for x in stride(from: clear.lowerBound, through: clear.upperBound, by: 1) {
+                    let under = after.first { $0.1.contains(x) }?.0.title.stringValue
+                    XCTAssertTrue(under == nil || under == "Undo", "\(before) at \(x): \(under ?? "")")
+                }
             }
         }
     }

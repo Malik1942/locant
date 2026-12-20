@@ -181,17 +181,20 @@ final class BarPill: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseEntered(with event: NSEvent) { hovering = true }
     override func mouseExited(with event: NSEvent) { hovering = false; pressing = false }
-    override func mouseDown(with event: NSEvent) { pressing = true }
+    /// An action takes a single click. The bar changes under the pointer after a click (after Undo, Copy stood where Undo
+    /// was), so the second click of a double-click does nothing (Dec 20).
+    override func mouseDown(with event: NSEvent) { pressing = event.clickCount <= 1 }
     override func mouseUp(with event: NSEvent) {
         pressing = false
-        if bounds.contains(convert(event.locationInWindow, from: nil)) { action?() }
+        if event.clickCount <= 1, bounds.contains(convert(event.locationInWindow, from: nil)) { action?() }
     }
     override func accessibilityPerformPress() -> Bool { action?(); return true }
     override func resetCursorRects() { if look != .label { addCursorRect(bounds, cursor: .pointingHand) } }
 }
 
 /// R216: four states. Empty: what to do. Marking: the count, Copy with its shortcut, and Clear. Away: Continue as well.
-/// Cleared: Undo for 6 s. ✕ shows only when there are no marks, so a round with marks ends by Copy or by Clear.
+/// Cleared: Undo for 6 s. ✕ shows only when there are no marks and no Undo, so a round with marks ends by Copy or by Clear,
+/// and Clear's marks can come back until their 6 s are over.
 @MainActor
 final class AnnotateBarView: NSVisualEffectView {
     var onCopy: (() -> Void)?
@@ -278,7 +281,9 @@ final class AnnotateBarView: NSVisualEffectView {
         // R216: the shortcut hides while away, where it would not work.
         copy.set("Copy", symbols: marking ? Self.shortcut : [])
         clear.isHidden = marks == 0
-        close.isHidden = marks > 0
+        // Not beside Undo: after Clear the bar narrowed and ✕ came under the pointer where Clear had been, so a second
+        // click ended the round and sent the marks to the Trash with no Undo (Dec 20).
+        close.isHidden = marks > 0 || cleared > 0
         // The dot sits at the center of the bar's rounded end.
         let dotInset = (BarPill.height / 2 + Self.inset) - 3.5
         stack.edgeInsets = NSEdgeInsets(top: Self.inset, left: marking ? dotInset : Self.inset, bottom: Self.inset, right: Self.inset)
