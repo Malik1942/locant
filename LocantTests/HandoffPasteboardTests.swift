@@ -11,7 +11,7 @@ final class HandoffPasteboardTests: XCTestCase {
     }
 
     private func makeHandoff(_ pasteboard: NSPasteboard) -> HandoffPasteboard {
-        HandoffPasteboard(pasteboard: pasteboard, receiptLimit: .milliseconds(200), earlyReadWait: .milliseconds(50))
+        HandoffPasteboard(pasteboard: pasteboard, receiptLimit: .milliseconds(200), earlyReadWait: .milliseconds(50), readHold: .milliseconds(60))
     }
 
     // 1: one type, offered lazily, marked transient.
@@ -36,6 +36,22 @@ final class HandoffPasteboardTests: XCTestCase {
         XCTAssertEqual(pasteboard.string(forType: .string), "note")
         let read = await clipboard.receipt()
         XCTAssertTrue(read)
+    }
+
+    // 2b: an app may read an item twice (Grok Bot, Dec 16, 2026), so nothing is written until a while after
+    // the first read: the receipt comes only then, and the item is still there.
+    func testTheItemStaysForASecondRead() async {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        let clipboard = makeHandoff(pasteboard)
+        clipboard.offer(Data("note".utf8), as: .string)
+        clipboard.arm()
+        _ = pasteboard.string(forType: .string)
+        let start = ContinuousClock.now
+        let read = await clipboard.receipt()
+        XCTAssertTrue(read)
+        XCTAssertGreaterThanOrEqual(ContinuousClock.now - start, .milliseconds(60))
+        XCTAssertEqual(pasteboard.string(forType: .string), "note")
     }
 
     // 3: no read, no receipt, once the limit has passed.

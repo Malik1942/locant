@@ -14,6 +14,7 @@ final class HandoffPasteboard {
     private let pasteboard: NSPasteboard
     private let receiptLimit: Duration
     private let earlyReadWait: Duration
+    private let readHold: Duration
     private var ownCount: Int
     private var provider: OneTypeProvider?
     private var readEarly = false
@@ -21,10 +22,14 @@ final class HandoffPasteboard {
     private(set) var holdsTemporary = false
 
     /// Made right after Return's write, so the count it notes is Return's.
-    init(pasteboard: NSPasteboard = .general, receiptLimit: Duration = .seconds(1), earlyReadWait: Duration = .milliseconds(300)) {
+    init(
+        pasteboard: NSPasteboard = .general, receiptLimit: Duration = .seconds(1), earlyReadWait: Duration = .milliseconds(300),
+        readHold: Duration = .milliseconds(200)
+    ) {
         self.pasteboard = pasteboard
         self.receiptLimit = receiptLimit
         self.earlyReadWait = earlyReadWait
+        self.readHold = readHold
         ownCount = pasteboard.changeCount
     }
 
@@ -53,6 +58,8 @@ final class HandoffPasteboard {
 
     /// After ⌘V: true when the receiver read the type within the limit. A read before `arm()` (a
     /// history that ignores the marker) left the data cached, so no read can come: wait instead.
+    /// The item then stays for `readHold`, since an app may read it twice: Grok Bot lost the image when
+    /// Return's item went back at once (Dec 16, 2026: always with a 1 MB picture, never after 50 ms).
     /// A read is not a keep: this times the next step and never judges what landed.
     func receipt() async -> Bool {
         guard let provider else { return false }
@@ -60,7 +67,9 @@ final class HandoffPasteboard {
             try? await Task.sleep(for: earlyReadWait)
             return true
         }
-        return await provider.waitForRead(limit: receiptLimit)
+        guard await provider.waitForRead(limit: receiptLimit) else { return false }
+        try? await Task.sleep(for: readHold)
+        return true
     }
 
     /// Return's item again, eagerly and not transient (R8), while the clipboard is still Locant's and

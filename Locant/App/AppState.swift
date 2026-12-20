@@ -117,7 +117,7 @@ final class AppState {
     /// v0.8.1 R63: the agent app that came forward last, by pid; `lastAgent` checks it is still that app.
     @ObservationIgnored private var lastAgentPID: pid_t?
     /// specs/handoff.md R83: the newest capture as Return wrote it, and the clipboard's change count while it
-    /// still holds that item; what a ⌘V in an agent is completed from. In memory only.
+    /// still holds that item; what a ⌘V in a message box is completed from. In memory only.
     @ObservationIgnored private var lastCapture: (markdown: String, png: Data, clipboardCount: Int)?
     /// v0.8.1 R63: a reader of its own for the target label, so a slow agent never holds up hover.
     @ObservationIgnored private let agentReader = AccessibilityReader()
@@ -364,16 +364,27 @@ final class AppState {
 
     // MARK: Paste into the agent (v0.8.1 R63)
 
-    /// Remembers the agent app that came forward last. An observer of its own: `appCameForward`
-    /// returns early while iterations are off or a capture runs, and would drop these.
+    /// Remembers the agent app that came forward last, and readies any app a capture may be pasted into
+    /// (specs/handoff.md R83). An observer of its own: `appCameForward` returns early while iterations are
+    /// off or a capture runs, and would drop these.
     private func watchAgentApps() {
         let center = NSWorkspace.shared.notificationCenter
         appObservers.append(center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
             guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-                  AgentPaste.isAgent(bundleId: app.bundleIdentifier) else { return }
+                  let bundleId = app.bundleIdentifier else { return }
             let pid = app.processIdentifier
-            MainActor.assumeIsolated { self?.lastAgentPID = pid }
+            MainActor.assumeIsolated {
+                if AgentPaste.isAgent(bundleId: bundleId) { self?.lastAgentPID = pid }
+                self?.preparePaste(bundleId: bundleId, pid: pid)
+            }
         })
+    }
+
+    /// specs/handoff.md R83: only while the clipboard holds a capture, so no other app switch costs anything.
+    private func preparePaste(bundleId: String, pid: pid_t) {
+        guard preferences.completesPaste, !AgentPaste.isLeftAlone(bundleId: bundleId),
+              let capture = lastCapture, capture.clipboardCount == NSPasteboard.general.changeCount else { return }
+        Task { await agentReader.prepareFocus(pid: pid) }
     }
 
     /// The note field, and beside it where Return will paste when that option is on.
@@ -427,10 +438,10 @@ final class AppState {
         }
     }
 
-    /// specs/handoff.md R83: the user's own ⌘V in a listed agent, while the clipboard still holds the newest
+    /// specs/handoff.md R83: the user's own ⌘V in a message box, while the clipboard still holds the newest
     /// capture. Runs inside the key tap, before the key reaches the app: the clipboard becomes the text
     /// alone (0.1 ms, measured), the key passes untouched and pastes it, and Locant adds the image
-    /// after. The key is never swallowed, delayed, or posted again.
+    /// after. The key is never swallowed or posted again.
     private func completePasteIfOurs(_ event: KeyEventTap.KeyEvent) {
         let modifiers: NSEvent.ModifierFlags = [.command, .shift, .option, .control]
         guard event.kind == .keyDown, event.flags.intersection(modifiers) == .command,
@@ -439,7 +450,7 @@ final class AppState {
                   enabled: preferences.completesPaste, plainCommandV: event.keyCode == AgentPaster.pasteKeyCode(),
                   isRepeat: event.isRepeat, frontmost: app.bundleIdentifier,
                   clipboardCount: NSPasteboard.general.changeCount, captureCount: capture.clipboardCount,
-                  idle: phase == .idle, inFlight: pastesInFlight > 0
+                  idle: phase == .idle, inFlight: pastesInFlight > 0, focus: { AccessibilityReader.focus(pid: app.processIdentifier) }
               ) else { return }
         let clipboard = HandoffPasteboard()
         clipboard.offer(Data(capture.markdown.utf8), as: .string)
