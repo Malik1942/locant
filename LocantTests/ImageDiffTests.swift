@@ -107,4 +107,19 @@ final class ImageDiffTests: XCTestCase {
         let a = picture(image(width: 100, height: 100))
         XCTAssertTrue(ImageDiff.elementDiffers(a, picture(image(width: 100, height: 100), element: CGRect(x: 300, y: 30, width: 40, height: 40))))
     }
+
+    // 12: specs/library.md R203.1: pointing again joins the last version only when the element is the same picture. A
+    // small icon changed inside a card, which the thresholds let pass, is not the same.
+    func testIdenticalMeansEveryPixelOfTheElement() {
+        let a = picture(image(width: 100, height: 100, block: (0, 0, 20, 20, 20, 20, 20)))
+        XCTAssertTrue(ImageDiff.elementIdentical(a, picture(image(width: 100, height: 100))), "the padding around it is not compared")
+        let icon = picture(image(width: 100, height: 100, block: (40, 40, 2, 2, 20, 20, 20)))
+        XCTAssertFalse(ImageDiff.elementDiffers(a, icon), "the thresholds let it pass")
+        XCTAssertFalse(ImageDiff.elementIdentical(a, icon))
+        XCTAssertFalse(ImageDiff.elementIdentical(a, picture(image(width: 100, height: 100), element: CGRect(x: 30, y: 30, width: 41, height: 40))),
+                       "another size")
+        XCTAssertFalse(ImageDiff.elementIdentical(a, picture(image(width: 100, height: 100), element: CGRect(x: 300, y: 30, width: 40, height: 40))))
+        let retina = picture(image(width: 200, height: 200))
+        XCTAssertTrue(ImageDiff.elementIdentical(retina, picture(image(width: 100, height: 100))), "two scales, at the lower one")
+    }
 }

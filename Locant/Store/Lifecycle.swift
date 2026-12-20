@@ -15,11 +15,26 @@ enum Lifecycle {
     static let pinAttribute = "app.locant.pinned"
     static let sweepInterval: Duration = .seconds(24 * 60 * 60)
 
-    /// Entries to trash: older than `retentionDays` and neither pinned nor resolved. Zero keeps everything.
-    static func stale(_ entries: [LifecycleEntry], retentionDays: Int, now: Date) -> [LifecycleEntry] {
+    /// Entries to trash: older than `retentionDays`, neither pinned nor resolved, and not one of `keeping`'s captures
+    /// (specs/library.md R207). Zero keeps everything.
+    static func stale(_ entries: [LifecycleEntry], retentionDays: Int, now: Date, keeping: Set<String> = []) -> [LifecycleEntry] {
         guard retentionDays > 0 else { return [] }
         let cutoff = now.addingTimeInterval(-Double(retentionDays) * 86_400)
-        return entries.filter { !$0.pinned && !$0.resolved && $0.modified < cutoff }
+        return entries.filter { entry in
+            !entry.pinned && !entry.resolved && entry.modified < cutoff && !entry.urls.contains { keeping.contains(key($0)) }
+        }
+    }
+
+    /// specs/library.md R207: the sidecars of every capture of an element with two or more versions, as `key`s.
+    static func versioned(in folder: URL, paths: Paths = .disk) -> Set<String> {
+        let sources = CaptureIndex(folder: folder).entries().map { LibraryIndex.Source(capture: $0.capture, sidecar: $0.url) }
+        let elements = LibraryIndex.build(sources, paths: paths).elements.filter { $0.versions.count >= 2 }
+        return Set(elements.flatMap(\.sidecars).map(key))
+    }
+
+    /// One spelling of a file's path, however the folder was reached.
+    private static func key(_ url: URL) -> String {
+        url.resolvingSymlinksInPath().standardizedFileURL.path(percentEncoded: false)
     }
 
     /// Every Locant image under `folder`, recursively, grouped with its sidecar. v0.8 R58: the
@@ -77,7 +92,7 @@ enum Lifecycle {
     /// Moves stale captures to the Trash. Returns how many captures went.
     @discardableResult
     static func sweep(folder: URL, retentionDays: Int, now: Date = Date()) -> Int {
-        let doomed = stale(entries(in: folder), retentionDays: retentionDays, now: now)
+        let doomed = stale(entries(in: folder), retentionDays: retentionDays, now: now, keeping: versioned(in: folder))
         var count = 0
         for entry in doomed {
             var moved = false

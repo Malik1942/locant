@@ -88,4 +88,35 @@ final class LifecycleTests: XCTestCase {
         XCTAssertTrue(Lifecycle.isPinned(snap))
         XCTAssertEqual(Lifecycle.newest(in: dir)?.urls.first?.lastPathComponent, snap.lastPathComponent)
     }
+
+    // specs/library.md R207: the sweep leaves every capture of an element with two or more versions, the rest as before.
+    func testCapturesOfAnElementWithVersionsStay() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "LocantLifecycle-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        func write(_ id: String, identifier: String) throws {
+            let base = "locant-oryne-\(id)"
+            let element = ResolvedElement(role: "button", rawRole: "AXButton", label: "Save", identifier: identifier, identifierSource: .declared,
+                                          value: nil, frame: Frame(x: 10, y: 10, w: 80, h: 30), path: [])
+            let capture = Capture(id: id, createdAt: "2026-10-0\(id.prefix(1))T10:00:00-07:00", mode: .fix,
+                                  image: ImageInfo(path: dir.appending(path: "\(base).png").path(percentEncoded: false), widthPt: 100, heightPt: 50, scale: 2, crop: nil),
+                                  source: SourceInfo(app: AppInfo(bundleId: "com.malikzhang.oryne", name: "Oryne"), window: nil, url: nil, simulator: nil),
+                                  element: element, note: "bigger")
+            try Data([1]).write(to: dir.appending(path: "\(base).png"))
+            try JSONEncoder().encode(capture).write(to: dir.appending(path: "\(base).json"))
+        }
+        try write("1-a", identifier: "save")
+        try write("2-b", identifier: "save")
+        try write("3-c", identifier: "cancel")
+        let kept = Lifecycle.versioned(in: dir, paths: Paths { _ in nil })
+        let now = Date()
+        let old = Lifecycle.entries(in: dir).map { entry in
+            var entry = entry
+            entry.modified = now.addingTimeInterval(-40 * 86_400)
+            return entry
+        }
+        let doomed = Lifecycle.stale(old, retentionDays: 30, now: now, keeping: kept)
+        XCTAssertEqual(doomed.flatMap(\.urls).map(\.lastPathComponent).sorted(), ["locant-oryne-3-c.json", "locant-oryne-3-c.png"])
+        XCTAssertEqual(Lifecycle.stale(old, retentionDays: 30, now: now).count, 3, "nothing kept without the Library's answer")
+    }
 }

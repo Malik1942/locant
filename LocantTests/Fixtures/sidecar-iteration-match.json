@@ -143,6 +143,7 @@
     "url": "http://localhost:5191/",
     "window": {
       "title": "Malik Zhang – Product Designer | Seattle | UW MHCI+D"
-    }
+    },
+    "devServerRoot": "/Users/malik/Portfolio"
   }
 }

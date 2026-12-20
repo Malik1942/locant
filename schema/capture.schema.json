@@ -250,6 +250,10 @@
         "gitCommit": {
           "type": "string",
           "description": "HEAD of the project at capture time, when projectRoot is a git repository. Absent otherwise."
+        },
+        "devServerRoot": {
+          "type": "string",
+          "description": "For a page served from this Mac, the folder its dev server runs in, read when the capture was made: the page's project (specs/library.md R202). Absent otherwise."
         }
       }
     },

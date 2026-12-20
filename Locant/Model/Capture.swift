@@ -146,8 +146,10 @@ struct SourceInfo: Codable, Sendable, Equatable {
     var projectRoot: String? = nil
     /// The project's HEAD at capture time, when it is a repository (v0.4).
     var gitCommit: String? = nil
+    /// specs/library.md R202: for a local page, the folder its dev server runs in (R166), the page's project.
+    var devServerRoot: String? = nil
 
-    private enum CodingKeys: String, CodingKey { case app, window, url, simulator, projectRoot, gitCommit }
+    private enum CodingKeys: String, CodingKey { case app, window, url, simulator, projectRoot, gitCommit, devServerRoot }
 
     func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
@@ -157,6 +159,7 @@ struct SourceInfo: Codable, Sendable, Equatable {
         try c.encode(simulator, forKey: .simulator)
         try c.encodeIfPresent(projectRoot, forKey: .projectRoot)
         try c.encodeIfPresent(gitCommit, forKey: .gitCommit)
+        try c.encodeIfPresent(devServerRoot, forKey: .devServerRoot)
     }
 }
 

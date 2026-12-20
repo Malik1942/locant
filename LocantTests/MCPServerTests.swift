@@ -355,6 +355,9 @@ final class MCPServerTests: XCTestCase {
         let found = try XCTUnwrap(JSONDecoder().decode(Capture.self, from: try fixture("sidecar-iteration-match")).iterations.first)
         XCTAssertEqual(found.match, .label)
         XCTAssertEqual(found.crop, Frame(x: 1080, y: 77, w: 96, h: 96))
+        // specs/library.md R202: a page's dev server folder, an optional key.
+        XCTAssertEqual(try JSONDecoder().decode(Capture.self, from: try fixture("sidecar-iteration-match")).source.devServerRoot, "/Users/malik/Portfolio")
+        XCTAssertNil(set.source.devServerRoot)
         XCTAssertNil(set.iterations.first?.match, "an iteration of the old rule has none")
         XCTAssertNil(set.iterations.first?.crop)
     }

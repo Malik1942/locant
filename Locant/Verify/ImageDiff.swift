@@ -68,6 +68,15 @@ enum ImageDiff {
         return differs(ca, cb)
     }
 
+    /// specs/library.md R203.1: whether the element is the same picture in both, every pixel of its frame, at the lower
+    /// scale. Used where a person pointed again, so a small change the thresholds let pass is still a version.
+    static func elementIdentical(_ a: Picture, _ b: Picture) -> Bool {
+        let scale = min(scale(of: a), scale(of: b))
+        guard scale > 0, let ia = element(of: a, at: scale), let ib = element(of: b, at: scale),
+              ia.width == ib.width, ia.height == ib.height, let pa = rgba(ia), let pb = rgba(ib) else { return false }
+        return pa == pb
+    }
+
     /// Pixels per point of a picture, from its image and the rectangle it covers.
     private static func scale(of picture: Picture) -> CGFloat {
         picture.crop.width > 0 ? CGFloat(picture.image.width) / picture.crop.width : 0
