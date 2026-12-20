@@ -121,6 +121,21 @@ final class AnnotateRoundTests: XCTestCase {
         XCTAssertNil(AnnotateRound.clickTarget(element: marked.insetBy(dx: 10, dy: 5), marks: [("a", marked)]))
     }
 
+    // MARK: R213: the pointer
+
+    func testTheTapHearsEveryMoveAndNeverKeepsOneFromTheApp() {
+        XCTAssertTrue(AnnotateRound.tapped.contains(.mouseMoved))
+        XCTAssertFalse(AnnotateRound.keeps(.mouseMoved, taking: true))
+        XCTAssertFalse(AnnotateRound.keeps(.mouseMoved, taking: false))
+    }
+
+    func testADragAndAMouseUpGoWhereTheirMouseDownWent() {
+        XCTAssertTrue(AnnotateRound.keeps(.leftMouseDragged, taking: true))
+        XCTAssertTrue(AnnotateRound.keeps(.leftMouseUp, taking: true))
+        XCTAssertFalse(AnnotateRound.keeps(.leftMouseDragged, taking: false))
+        XCTAssertFalse(AnnotateRound.keeps(.leftMouseUp, taking: false))
+    }
+
     // MARK: R223: a double-click
 
     func testTwoClicksWithinTheIntervalAndFivePointsAreADoubleClick() {

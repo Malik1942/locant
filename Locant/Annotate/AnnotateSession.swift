@@ -327,8 +327,7 @@ final class AnnotateSession {
 
     private func installTap() -> Bool {
         guard tap == nil else { return true }
-        let types: [CGEventType] = [.leftMouseDown, .leftMouseDragged, .leftMouseUp, .keyDown]
-        let mask = types.reduce(CGEventMask(0)) { $0 | (1 << CGEventMask($1.rawValue)) }
+        let mask = AnnotateRound.tapped.reduce(CGEventMask(0)) { $0 | (1 << CGEventMask($1.rawValue)) }
         let callback: CGEventTapCallBack = { _, type, event, refcon in
             guard let refcon else { return Unmanaged.passUnretained(event) }
             let session = Unmanaged<AnnotateSession>.fromOpaque(refcon).takeUnretainedValue()
@@ -354,10 +353,6 @@ final class AnnotateSession {
 
     private func listen() {
         monitors = [
-            NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved]) { [weak self] event in
-                guard let point = event.cgEvent?.location else { return }
-                MainActor.assumeIsolated { self?.hover(point) }
-            },
             NSEvent.addGlobalMonitorForEvents(matching: [.scrollWheel]) { [weak self] _ in
                 MainActor.assumeIsolated { self?.scrolled() }
             },
@@ -408,9 +403,12 @@ final class AnnotateSession {
                 event.setIntegerValueField(.mouseEventClickState, value: 1)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self.hover(Self.pointer) }
             }
-            return taking
+            return AnnotateRound.keeps(type, taking: taking)
+        case .mouseMoved:
+            hover(event.location)
+            return AnnotateRound.keeps(type, taking: taking)
         default:
-            return taking
+            return AnnotateRound.keeps(type, taking: taking)
         }
     }
 

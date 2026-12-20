@@ -70,6 +70,16 @@ struct AnnotateRound: Equatable, Sendable {
         }
     }
 
+    /// R213: what the session's event tap hears. Moves come by the tap and not by a global monitor: macOS gives some
+    /// moves to Locant's own click-through panels, a global monitor is told only of events sent to other apps, and so
+    /// three moves in ten never reached the hover (measured Dec 19).
+    static let tapped: [CGEventType] = [.leftMouseDown, .leftMouseDragged, .leftMouseUp, .keyDown, .mouseMoved]
+
+    /// Whether the tap keeps a drag or a mouse-up from the app: when it took their mouse-down. Never a move.
+    static func keeps(_ type: CGEventType, taking: Bool) -> Bool {
+        type != .mouseMoved && taking
+    }
+
     /// R216: the cleared marks wait this long for Undo, then go to the Trash.
     static let undoTime: TimeInterval = 6
 
