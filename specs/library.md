@@ -225,7 +225,9 @@ A version is a picture of the element that differs from the version before it. A
    distributed notification, `com.malikzhang.deixis.resolved`, whose object is the capture's id and nothing more: any
    process can read one. It is posted for immediate delivery and observed with `.deliverImmediately`, since AppKit holds
    distributed notifications for an app that is not active. Locant waits `settle`, then looks for the element. The app
-   need not be in front. A native or Simulator app is usually still rebuilding then; the third moment catches it.
+   need not be in front. A native or Simulator app is usually still rebuilding then; the third moment catches it. A capture
+   marked done while a check runs waits for it to end, and those of one app are then looked for in one walk: an agent
+   resolving the marks of an Annotate round one after another had only the first looked at (review of Dec 21).
 3. **The app comes forward,** as today, for every capture less than 24 hours old in that app and not only the newest. One
    walk of the app's windows per try answers for all of them, and each window is pictured once per try.
 

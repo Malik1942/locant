@@ -116,6 +116,9 @@ final class AppState {
     /// specs/library.md R203: the observer of `resolve_capture`'s notification, kept for as long as the app runs.
     @ObservationIgnored private var resolvedObserver: AnyObject?
     @ObservationIgnored private var collecting = false
+    /// specs/library.md R203: captures an agent marked done while a check ran, by id in the order they came; looked at
+    /// once it ends.
+    @ObservationIgnored private var resolvedWhileCollecting: [String] = []
     /// v0.8.1 R63: the agent app that came forward last, by pid; `lastAgent` checks it is still that app.
     @ObservationIgnored private var lastAgentPID: pid_t?
     /// specs/handoff.md R83: the newest capture as Return wrote it, and the clipboard's change count while it
@@ -725,21 +728,45 @@ final class AppState {
     }
 
     /// specs/library.md R203: an agent marked a capture done (`ResolvedSignal`). Its element is looked for in its app, which
-    /// need not be in front.
+    /// need not be in front. One that comes while a check runs waits for it to end: an agent resolving the marks of an
+    /// Annotate round one after another had only the first looked at (Dec 21).
     private func captureResolved(id: String) {
-        guard preferences.collectsIterations, phase == .idle, !collecting, pastesInFlight == 0,
-              let entry = CaptureIndex(folder: preferences.captureFolderURL).entry(id: id) else { return }
-        let bundleId = entry.capture.source.app.bundleId
-        guard AutoVerify.wants(entry.capture, activated: bundleId),
-              let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleId).first(where: { $0.processIdentifier != ownPID })
-        else { return }
-        lookAgain(at: [Watched(sidecar: entry.url, capture: entry.capture)], pid: app.processIdentifier)
+        guard preferences.collectsIterations else { return }
+        guard !collecting else {
+            if !resolvedWhileCollecting.contains(id) { resolvedWhileCollecting.append(id) }
+            return
+        }
+        lookAtResolved([id])
+    }
+
+    /// specs/library.md R203: the captures with `ids` that agents marked done, looked for in the first of their apps that
+    /// runs, in one walk; those of other apps wait for that check to end.
+    private func lookAtResolved(_ ids: [String]) {
+        guard !ids.isEmpty, preferences.collectsIterations, phase == .idle, !collecting, pastesInFlight == 0 else { return }
+        let order = Dictionary(ids.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        let found = CaptureIndex(folder: preferences.captureFolderURL).entries()
+            .filter { order[$0.capture.id] != nil && AutoVerify.wants($0.capture, activated: $0.capture.source.app.bundleId) }
+            .sorted { order[$0.capture.id, default: 0] < order[$1.capture.id, default: 0] }
+        let ownPID = ownPID
+        let process = { (bundleId: String) -> pid_t? in
+            NSRunningApplication.runningApplications(withBundleIdentifier: bundleId).first { $0.processIdentifier != ownPID }?.processIdentifier
+        }
+        let next = AutoVerify.nextResolved(found.map(\.capture), running: { process($0) != nil })
+        guard let bundleId = next.captures.first?.source.app.bundleId, let pid = process(bundleId) else { return }
+        resolvedWhileCollecting = next.waiting + resolvedWhileCollecting.filter { !next.waiting.contains($0) }
+        let sidecars = Dictionary(found.map { ($0.capture.id, $0.url) }, uniquingKeysWith: { first, _ in first })
+        lookAgain(at: next.captures.compactMap { capture in sidecars[capture.id].map { Watched(sidecar: $0, capture: capture) } }, pid: pid)
     }
 
     private func lookAgain(at watched: [Watched], pid: pid_t) {
         collecting = true
         Task { @MainActor in
-            defer { collecting = false }
+            defer {
+                collecting = false
+                let waiting = resolvedWhileCollecting
+                resolvedWhileCollecting = []
+                lookAtResolved(waiting)
+            }
             try? await Task.sleep(for: AutoVerify.settle)
             guard preferences.collectsIterations, phase == .idle, ScreenCapture.hasPermission() else { return }
             // specs/library.md R203, R206: one look per element, as its newest capture, against its latest version.

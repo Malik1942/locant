@@ -204,6 +204,24 @@ final class AutoVerifyTests: XCTestCase {
         XCTAssertEqual(AutoVerify.walkToast(saved: [(2, "Save"), (4, "Projects")], first: true), "Saved version 2 of Save · Library in the menu bar")
     }
 
+    // specs/library.md R203: resolves that came during a check are looked at once it ends, the first running app's in one
+    // walk and the others' after it. An agent resolving the marks of an Annotate round one after another had only the
+    // first looked at (Dec 21).
+    func testResolvesThatWaitedAreLookedAtOneAppPerWalk() {
+        func make(_ id: String, _ app: String) -> Capture {
+            var c = capture(bundleId: app)
+            c.id = id
+            return c
+        }
+        let marks = [make("a", "com.inspireocean.app"), make("b", "com.google.Chrome"), make("c", "com.inspireocean.app"), make("d", "com.apple.Notes")]
+        let running: (String) -> Bool = { $0 != "com.apple.Notes" }
+        let first = AutoVerify.nextResolved(marks, running: running)
+        XCTAssertEqual(first.captures.map(\.id), ["a", "c"])
+        XCTAssertEqual(first.waiting, ["b"], "an app that does not run is dropped")
+        XCTAssertEqual(AutoVerify.nextResolved(marks, running: { $0 == "com.google.Chrome" }).captures.map(\.id), ["b"])
+        XCTAssertTrue(AutoVerify.nextResolved(marks, running: { _ in false }).captures.isEmpty)
+    }
+
     // specs/library.md R203, R206: the captures of one element are looked for once, as the newest of them, against the
     // element's latest version, whichever capture saved it. Pointed at twice, one change used to be saved twice.
     func testOneLookPerElementAgainstItsLatestVersion() {

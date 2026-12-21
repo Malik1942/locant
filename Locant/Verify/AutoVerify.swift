@@ -58,6 +58,15 @@ enum AutoVerify {
         return Version(path: capture.image.path, crop: capture.image.crop, frame: capture.element?.frame)
     }
 
+    /// specs/library.md R203: of captures agents marked done, in the order they came, those to look for in one walk: every
+    /// one in the app of the first whose app `running`. `waiting` are the ids of the others whose app runs, for the next
+    /// walk; captures whose app does not run are dropped, as one alone always was.
+    static func nextResolved(_ captures: [Capture], running: (String) -> Bool) -> (captures: [Capture], waiting: [String]) {
+        guard let app = captures.first(where: { running($0.source.app.bundleId) })?.source.app.bundleId else { return ([], []) }
+        let others = captures.filter { $0.source.app.bundleId != app && running($0.source.app.bundleId) }
+        return (captures.filter { $0.source.app.bundleId == app }, others.map(\.id))
+    }
+
     /// One element looked for again: the capture whose element is looked for and whose sidecar its after goes into, and
     /// the picture the new one is compared with.
     struct Look: Sendable, Equatable {
