@@ -42,8 +42,15 @@ struct HelpView: View {
                     Row(symbol: "terminal", title: "Let your agent fetch captures", detail: "Connect Claude Code, Cursor, or Codex.") {
                         Button("Agents…") { goToSettings(.agents) }
                     }
-                    // specs/first-run.md R143: what Recapture does, before its first toast says so.
-                    Row(symbol: "arrow.triangle.2.circlepath.camera", title: "Before & after", detail: "Run your app after the agent's edit; Locant captures it again.", key: nil)
+                    // specs/first-run.md R143: what Recapture does, before its first toast says so; specs/whats-new.md R237:
+                    // where to see it. The name stays the menu's and the window's until the Library replaces both.
+                    Row(symbol: "arrow.triangle.2.circlepath.camera", title: "Before & after",
+                        detail: "After the agent's edit, Locant captures the element again. Compare the two.") {
+                        Button("Show") {
+                            close()
+                            state.showBeforeAfter()
+                        }
+                    }
                 }
             }
             .formStyle(.grouped)
