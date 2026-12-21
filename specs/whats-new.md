@@ -15,7 +15,8 @@ at the first ⌃⌥1, which would come at the best moment but says nothing about
 Read `docs/CLAUDE.md`, `specs/first-run.md` (R142, R143), `specs/license-in-app.md` (R224), `specs/settings-cleanup.md` (R91, R98), and
 `specs/annotate.md` (R212, R220, R221). Numbered from R232; `specs/annotate.md` uses R231.
 
-This spec replaces one line of `specs/v0.6.md`, whose out-of-scope list names "a changelog window".
+This spec replaces one line of `specs/v0.6.md`, whose out-of-scope list names "a changelog window", and the first line of
+`specs/settings-cleanup.md` R98, Help's top card (R237).
 
 ## 1. Requirements
 
@@ -66,6 +67,8 @@ menu bar and the ball, Cut's from 1.4.1's ring, and Settings › Captures' for a
   button on the trailing edge (Malik, Dec 21, 2026; a first build that day put both on the title's line). The line under the title
   starts where the title starts.
 - The row is one component for Help and this page, so both have it.
+- **Help's top card goes:** "Point at anything." and its sentence did nothing and said what the site says; the title bar already reads
+  Locant Help, and the page starts at Point (Malik, Dec 21, 2026). Its height is measured again.
 
 **R238. Words elsewhere.**
 - **CHANGELOG** 1.5.0: one bullet. **README**, Updates row: one sentence. **`docs/rc-checklist.md`** step 14: opens it from Settings.
