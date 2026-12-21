@@ -165,6 +165,7 @@ final class Preferences {
         static let licenseUse = "licenseUse" // specs/license-in-app.md R229
         static let trialStarted = "trialStarted"
         static let lastLicenseReminder = "lastLicenseReminder"
+        static let lastRunVersion = "lastRunVersion" // specs/whats-new.md R235
     }
 
     /// The actions that can carry a hotkey (R29), in menu order. specs/annotate.md R220: Cut is gone.
@@ -297,6 +298,13 @@ final class Preferences {
         return Self.hotkeyActions.first { $0 != action && actionHotkeySettings[$0]?.hotkey == key }
     }
 
+    /// specs/whats-new.md R233: ⌃⌥1 was Point's second key until 1.5.0 gave it to Annotate. False when the user had
+    /// recorded or cleared that key, or given ⌃⌥1 to something else.
+    var pointLostItsDefaultKey: Bool {
+        guard actionHotkeySettings["point"] == nil, let key = Self.defaultActionHotkey("annotate"), hotkey != key else { return false }
+        return !Self.hotkeyActions.contains { $0 != "annotate" && actionHotkeySettings[$0]?.hotkey == key }
+    }
+
     /// Record `hotkey` for `action`, or clear it with nil. Recording the default forgets the departure.
     func setActionHotkey(_ hotkey: Hotkey?, for action: String) {
         if hotkey == Self.defaultActionHotkey(action) {
@@ -391,6 +399,16 @@ final class Preferences {
         didSet { defaults.set(lastLicenseReminder, forKey: Key.lastLicenseReminder) }
     }
 
+    /// specs/whats-new.md R235: the newest version whose news this Mac was shown or had none to show; nil before 1.5.0.
+    private(set) var lastRunVersion: AppVersion? {
+        didSet { defaults.set(lastRunVersion?.description, forKey: Key.lastRunVersion) }
+    }
+
+    /// Going back to an older version keeps the newer one, so updating again repeats nothing.
+    func markRun(_ version: AppVersion) {
+        if lastRunVersion.map({ $0 < version }) ?? true { lastRunVersion = version }
+    }
+
     /// Stores the answer. The first Work starts the trial.
     func setLicenseUse(_ use: LicenseUse, now: Date = .now) {
         licenseUse = use
@@ -434,6 +452,7 @@ final class Preferences {
         licenseUse = defaults.string(forKey: Key.licenseUse).flatMap(LicenseUse.init(rawValue:))
         trialStarted = defaults.object(forKey: Key.trialStarted) as? Date
         lastLicenseReminder = defaults.object(forKey: Key.lastLicenseReminder) as? Date
+        lastRunVersion = defaults.string(forKey: Key.lastRunVersion).flatMap(AppVersion.init)
         if let data = defaults.data(forKey: Key.actionHotkeySettings), let stored = try? JSONDecoder().decode([String: ActionHotkeySetting].self, from: data) {
             actionHotkeySettings = stored
         } else if let data = defaults.data(forKey: Key.actionHotkeys), let legacy = try? JSONDecoder().decode([String: Hotkey].self, from: data) {

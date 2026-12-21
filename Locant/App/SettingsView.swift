@@ -200,14 +200,17 @@ struct GeneralSettings: View {
             Section {
                 Toggle("Check for updates automatically", isOn: $preferences.checksForUpdates)
                 LabeledContent("Version \(UpdateCheck.currentVersion?.description ?? "unknown")") {
-                    Button("Check Now") {
-                        checking = true
-                        Task {
-                            await state.checkForUpdates(manual: true)
-                            checking = false
+                    HStack(spacing: 8) {
+                        Button("What’s New") { state.showWhatsNew() } // specs/whats-new.md R236
+                        Button("Check Now") {
+                            checking = true
+                            Task {
+                                await state.checkForUpdates(manual: true)
+                                checking = false
+                            }
                         }
+                        .disabled(checking)
                     }
-                    .disabled(checking)
                 }
                 // specs/license-in-app.md R228: the answer given at launch, and the terms.
                 LabeledContent("License") {
