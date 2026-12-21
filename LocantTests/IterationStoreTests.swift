@@ -81,6 +81,48 @@ final class IterationStoreTests: XCTestCase {
         XCTAssertEqual(try IterationStore.load(sidecar).iterations, [after(1), after(2), after(3)])
     }
 
+    // R193: undo brings an after's picture back under a free name when an after saved since took its own, and its entry
+    // names that picture. On Dec 21 the entry came back naming the newer after's picture.
+    func testUndoBringsThePictureBackUnderAFreeName() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "LocantVerify-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let bin = dir.appending(path: "bin")
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        func entry(_ n: Int, _ url: URL) -> Iteration {
+            Iteration(capturedAt: "2026-12-11T0\(n):00:00-08:00", imagePath: url.path(percentEncoded: false), gitBefore: nil, gitAfter: nil, diffStat: nil, files: [])
+        }
+        let sidecar = try sidecar(in: dir, iterations: [])
+        let one = IterationStore.afterImageURL(for: sidecar, index: 1), two = IterationStore.afterImageURL(for: sidecar, index: 2)
+        try Data("one".utf8).write(to: one)
+        try Data("old two".utf8).write(to: two)
+        try IterationStore.append(entry(1, one), to: sidecar)
+        try IterationStore.append(entry(2, two), to: sidecar)
+
+        // Move to Trash takes the second after; a bin folder stands in for the Trash.
+        let removed = try IterationStore.remove(imagePath: two.path(percentEncoded: false), from: sidecar)
+        let trashed = bin.appending(path: two.lastPathComponent)
+        try FileManager.default.moveItem(at: two, to: trashed)
+        // A newer after takes the free name.
+        let next = try IterationStore.nextAfterImageURL(for: sidecar)
+        XCTAssertEqual(next, two)
+        try Data("new".utf8).write(to: next)
+        try IterationStore.append(entry(3, next), to: sidecar)
+
+        let back = try IterationStore.restore(removed.iteration, at: removed.index, from: trashed, into: sidecar)
+        let three = IterationStore.afterImageURL(for: sidecar, index: 3)
+        XCTAssertEqual(back.imagePath, three.path(percentEncoded: false))
+        XCTAssertEqual(try String(contentsOf: three, encoding: .utf8), "old two")
+        XCTAssertEqual(try String(contentsOf: two, encoding: .utf8), "new", "the newer after keeps its picture")
+        XCTAssertEqual(try IterationStore.load(sidecar).iterations.map(\.imagePath), [one, three, two].map { $0.path(percentEncoded: false) })
+
+        // Its own name free, it comes back as it was.
+        let again = try IterationStore.remove(imagePath: three.path(percentEncoded: false), from: sidecar)
+        try FileManager.default.moveItem(at: three, to: trashed)
+        XCTAssertEqual(try IterationStore.restore(again.iteration, at: again.index, from: trashed, into: sidecar), again.iteration)
+        XCTAssertThrowsError(try IterationStore.restore(again.iteration, at: again.index, from: trashed, into: sidecar), "the Trash no longer has it")
+        XCTAssertEqual(try IterationStore.load(sidecar).iterations.count, 3, "and no entry came back for it")
+    }
+
     // R193: a second Move to Trash of the same after, from a Library that has not read the sidecar again, takes nothing.
     // By place it took the next entry, or ran past the end of the list and stopped the app (Dec 21).
     func testAnEntryThatLeftIsNotTakenAgain() throws {

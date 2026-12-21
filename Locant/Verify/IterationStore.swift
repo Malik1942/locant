@@ -39,6 +39,23 @@ enum IterationStore {
         try write(capture, to: sidecar)
     }
 
+    /// R193: undo of an after's Move to Trash. Its picture comes back from `trashed` under its own name, or under the next
+    /// free one when an after saved since took that name, and its entry goes back where it was, naming where the picture
+    /// is. A picture that cannot come back (the Trash was emptied) brings no entry back. On Dec 21 the entry came back
+    /// naming the newer after's picture, while its own stayed in the Trash.
+    @discardableResult
+    static func restore(_ iteration: Iteration, at index: Int, from trashed: URL, into sidecar: URL) throws -> Iteration {
+        var back = iteration
+        var place = URL(filePath: iteration.imagePath)
+        if FileManager.default.fileExists(atPath: place.path(percentEncoded: false)) {
+            place = try nextAfterImageURL(for: sidecar)
+            back.imagePath = place.path(percentEncoded: false)
+        }
+        try FileManager.default.moveItem(at: trashed, to: place)
+        try insert(back, at: index, into: sidecar)
+        return back
+    }
+
     /// The next after's file: the first `-after-<n>.png` from one past the entries that no file holds, so an after taken by
     /// the Trash (R193) never lets a new one overwrite another.
     static func nextAfterImageURL(for sidecar: URL) throws -> URL {

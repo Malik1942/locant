@@ -99,7 +99,8 @@ match leaves, and a day with nothing left leaves with it.
 - A version dragged out of the window is its PNG file.
 - A version's context menu: Copy Image, Show in Finder, Move to Trash. ⌫ is Move to Trash, with undo. An after
   goes alone, and its entry, found by its picture's file and not its place, leaves the sidecar; a second ⌫ before the
-  window reads it again takes nothing. A capture goes with its sidecar, its note, and the afters saved from it, and
+  window reads it again takes nothing. Undo brings its picture back under the next free name when an after saved since
+  took its own, and its entry names that picture. A capture goes with its sidecar, its note, and the afters saved from it, and
   when it has afters an alert says how many first. The numbers close up.
 
 **R194. Empty.** The two corners around an empty space, "Point, don't describe.", one line, "Elements you point at in apps

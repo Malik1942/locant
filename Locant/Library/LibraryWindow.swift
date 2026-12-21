@@ -246,8 +246,16 @@ final class LibraryWindow: NSObject, NSWindowDelegate {
         }
         guard removed != nil || !moved.isEmpty else { return model.reload() }
         undoManager.registerUndo(withTarget: self) { target in
-            for item in moved { try? FileManager.default.moveItem(at: item.to, to: item.from) }
-            if let removed { try? IterationStore.insert(removed.iteration, at: removed.index, into: sidecar) }
+            if let removed {
+                // An after: its picture and its entry come back together, under a free name if a newer after took its own.
+                if let picture = moved.first {
+                    try? IterationStore.restore(removed.iteration, at: removed.index, from: picture.to, into: sidecar)
+                } else {
+                    try? IterationStore.insert(removed.iteration, at: removed.index, into: sidecar)
+                }
+            } else {
+                for item in moved { try? FileManager.default.moveItem(at: item.to, to: item.from) }
+            }
             target.model.reload()
         }
         undoManager.setActionName("Move to Trash")
