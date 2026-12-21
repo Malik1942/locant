@@ -62,10 +62,10 @@ version has, whatever has been shown. No line goes under the row (R91).
 
 **R237. The icons.** Every symbol on the page is one Locant already uses for the same thing: Annotate's from the ring, Point's from the
 menu bar and the ball, Cut's from 1.4.1's ring, and Settings › Captures' for a capture. Same size, weight, and secondary color as Help's.
-- **Aligned with the text:** a symbol, its title, and the key share the title's baseline, which puts a symbol's center on the center of
-  the capitals beside it. The line under the title starts where the title starts.
-- The row is one component for Help and this page, so both have it. Measured Dec 21, 2026, on the drawn windows: symbols sat 0.25 to
-  1.5 pt above the title's center, each by its own amount; now within 0.25 pt, except `plus.bubble`, 0.75 pt low because of its tail.
+- **In the middle of the row:** a symbol's center is the row's center, beside the title and the line under it (Malik, Dec 21, 2026; a
+  first build that day put it on the title's line). The key stays on the title's baseline, and the line under the title starts where the
+  title starts.
+- The row is one component for Help and this page, so both have it.
 
 **R238. Words elsewhere.**
 - **CHANGELOG** 1.5.0: one bullet. **README**, Updates row: one sentence. **`docs/rc-checklist.md`** step 14: opens it from Settings.
