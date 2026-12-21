@@ -146,6 +146,8 @@ final class AppState {
     /// when the last one ends, whichever order they end in.
     @ObservationIgnored private var pausedRecorders = 0
     @ObservationIgnored private var trustTask: Task<Void, Never>?
+    /// specs/license-in-app.md R227.
+    @ObservationIgnored private var licenseTask: Task<Void, Never>?
     /// specs/first-run.md R144: each failure's reason, public, in the unified log under the bundle id. Read with
     /// `log show --predicate 'subsystem == "com.malikzhang.deixis"'`.
     @ObservationIgnored private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.malikzhang.deixis", category: "capture")
@@ -171,6 +173,7 @@ final class AppState {
         showHelpOnFirstLaunch()
         scheduleSweeps()
         scheduleUpdateChecks()
+        scheduleLicenseReminders()
         // As the test host, leave the real temporary folder alone: a real install's files live there.
         if !AppDelegate.isTestHost {
             let bundle = Bundle.main.bundleURL
@@ -592,6 +595,51 @@ final class AppState {
         alert.addButton(withTitle: "OK")
         NSApp.activate()
         alert.runModal()
+    }
+
+    // MARK: License (specs/license-in-app.md)
+
+    /// R227: looked at 10 s after launch and then once a day, as updates are.
+    private func scheduleLicenseReminders() {
+        licenseTask?.cancel()
+        licenseTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: UpdateCheck.launchDelay)
+            while !Task.isCancelled {
+                guard let self else { return }
+                await self.remindAboutLicenseIfDue()
+                try? await Task.sleep(for: .seconds(UpdateCheck.interval))
+            }
+        }
+    }
+
+    private var licenseReminderIsDue: Bool {
+        LicenseTrial.reminderIsDue(use: preferences.licenseUse, start: preferences.trialStarted, lastReminder: preferences.lastLicenseReminder)
+    }
+
+    /// R227: never over a capture, a paste in flight, an update being installed, or another alert.
+    private func remindAboutLicenseIfDue() async {
+        while licenseReminderIsDue, phase != .idle || pastesInFlight > 0 || installTask != nil || NSApp.modalWindow != nil {
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        guard licenseReminderIsDue else { return }
+        preferences.lastLicenseReminder = .now
+        overlay.finishDismissing() // R111: the alert must not sit under the closing overlay
+        switch LicensePrompt.remind() {
+        case .getLicense: NSWorkspace.shared.open(LicenseText.contactURL)
+        case .hasLicense: preferences.setLicenseUse(.licensed)
+        case .later: break
+        }
+    }
+
+    /// R228: the answer, changed in Settings. Personal on a managed Mac brings R225's question, once.
+    func changeLicenseUse(to use: LicenseUse) {
+        preferences.setLicenseUse(use)
+        guard use == .personal, preferences.hintCount(LicensePrompt.managedHint) == 0 else { return }
+        Task { @MainActor in
+            let managed = await Task.detached { ManagedMac.isManaged() }.value
+            guard managed, preferences.licenseUse == .personal else { return }
+            LicensePrompt.askAboutManagedMac(preferences)
+        }
     }
 
     // MARK: Verify (v0.4)

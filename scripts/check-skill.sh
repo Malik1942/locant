@@ -100,7 +100,7 @@ for file in $manifest $market; do
 done
 [[ $(field $manifest name) == locant ]] || fail "plugin.json name must be locant"
 [[ -n $(field $manifest description) ]] || fail "plugin.json has no description"
-[[ $(field $manifest license) == MIT ]] || fail "plugin.json license must be MIT"
+[[ $(field $manifest license) == PolyForm-Noncommercial-1.0.0 ]] || fail "plugin.json license must be PolyForm-Noncommercial-1.0.0"
 [[ $(field $manifest logo) == assets/logo.png && -f $plugin/assets/logo.png ]] \
   || fail "plugin.json logo must be assets/logo.png, and the file must exist"
 [[ -z $(field $manifest mcpServers) && ! -e $plugin/mcp.json ]] || fail "the plugin must not carry an MCP server (R65)"

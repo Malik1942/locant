@@ -127,6 +127,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // v0.9 R67: as the test host, on a CI runner, the app has no grants and nobody to click
         // Continue; the tests are over pure functions and never need them.
         if !Self.isTestHost {
+            // specs/license-in-app.md R224: first, since granting Screen Recording quits and reopens Locant.
+            LicensePrompt.askAtLaunch(state.preferences)
             requestPermissionsIfNeeded()
         }
         state.start()

@@ -209,6 +209,25 @@ struct GeneralSettings: View {
                     }
                     .disabled(checking)
                 }
+                // specs/license-in-app.md R228: the answer given at launch, and the terms.
+                LabeledContent("License") {
+                    HStack(spacing: 8) {
+                        if preferences.licenseUse == .work {
+                            Button("Get a License") { NSWorkspace.shared.open(LicenseText.contactURL) }
+                        }
+                        Picker("License", selection: licenseUse) {
+                            ForEach(LicenseUse.allCases, id: \.self) { use in
+                                Text(LicenseText.title(use, trialStarted: preferences.trialStarted)).tag(Optional(use))
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .fixedSize()
+                    }
+                }
+                LabeledContent("License terms") {
+                    Button("Show") { LicensePrompt.openTerms() }
+                }
                 // v0.9 R71: one block for an issue, copied by hand and never sent.
                 LabeledContent("Diagnostics") {
                     Button(copiedDiagnostics ? "Copied" : "Copy") {
@@ -235,6 +254,15 @@ struct GeneralSettings: View {
                 refreshPermissions()
                 try? await Task.sleep(for: .seconds(1))
             }
+        }
+    }
+
+    /// Through `AppState`, which may have R225's question to ask.
+    private var licenseUse: Binding<LicenseUse?> {
+        Binding {
+            state.preferences.licenseUse
+        } set: { use in
+            if let use { state.changeLicenseUse(to: use) }
         }
     }
 

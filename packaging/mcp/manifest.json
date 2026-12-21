@@ -16,7 +16,7 @@
     "type": "git",
     "url": "https://github.com/Malik1942/locant"
   },
-  "license": "MIT",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "icon": "icon.png",
   "server": {
     "type": "binary",
