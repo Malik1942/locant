@@ -32,6 +32,10 @@ final class AutoVerifyTests: XCTestCase {
     // 3
     func testDrawnFrameAndNoElementAreIgnored() {
         XCTAssertFalse(AutoVerify.wants(capture(element: nil), activated: "com.inspireocean.app", now: now))
+        // A drawn frame names the one element inside it as `element`; its picture would be a crop of that alone.
+        var frame = capture()
+        frame.elements = []
+        XCTAssertFalse(AutoVerify.wants(frame, activated: "com.inspireocean.app", now: now), "a drawn frame")
         let cluster = ResolvedElement(role: ElementResolver.clusterRole, rawRole: "", label: nil, identifier: nil, identifierSource: .unknown, value: nil, frame: Frame(x: 0, y: 0, w: 9, h: 9), path: [])
         XCTAssertFalse(AutoVerify.wants(capture(element: cluster), activated: "com.inspireocean.app", now: now))
         // specs/capture-shapes.md R135: a line of text read from the screen has no accessibility element to find again.

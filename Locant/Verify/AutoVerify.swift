@@ -19,7 +19,10 @@ enum AutoVerify {
     /// from the screen, specs/capture-shapes.md R135), it is not a Shift set (one picture of several elements,
     /// specs/library.md R203), and the capture is under a day old.
     static func wants(_ capture: Capture, activated bundleId: String, now: Date = .now) -> Bool {
-        guard capture.mode == .fix, capture.source.app.bundleId == bundleId, (capture.targets ?? []).count < 2 else { return false }
+        // specs/library.md R203: a drawn frame (`elements`) is not looked for. Its `element` is the one element inside it
+        // (RegionResolver.primary), whose picture alone is not the frame's.
+        guard capture.mode == .fix, capture.source.app.bundleId == bundleId, capture.elements == nil,
+              (capture.targets ?? []).count < 2 else { return false }
         guard let element = capture.element, element.role != ElementResolver.clusterRole,
               element.rawRole != ElementResolver.textRawRole else { return false }
         guard let created = ISO8601DateFormatter().date(from: capture.createdAt) else { return false }
