@@ -9,9 +9,9 @@ struct HelpView: View {
     @Environment(AppState.self) private var state
     @Environment(\.openSettings) private var openSettings
     var close: () -> Void = {}
-    /// R98: the page's own height, measured again with Before & after (specs/first-run.md R143); the Form
+    /// R98: the page's own height, measured again without the top card (specs/whats-new.md R237); the Form
     /// scrolls on a display shorter than that.
-    static let contentHeight: CGFloat = 923
+    static let contentHeight: CGFloat = 812
 
     static func preferredHeight(for screen: NSScreen?) -> CGFloat {
         min(contentHeight, (screen?.visibleFrame.height ?? 900) - 60)
@@ -20,22 +20,8 @@ struct HelpView: View {
     var body: some View {
         let preferences = state.preferences
         VStack(spacing: 0) {
+            // specs/whats-new.md R237: no top card; the title bar names the page and the rows say what Locant does.
             Form {
-                Section {
-                    HStack(alignment: .top, spacing: 12) {
-                        Image(systemName: "hand.point.up.left.fill")
-                            .font(.system(size: 28))
-                            .frame(width: 36)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Point at anything.")
-                                .font(.title3.weight(.semibold))
-                            Text("Locant hands your coding agent the element under your cursor, so it finds the right code.")
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .padding(.vertical, 4)
-                }
                 Section("Point") {
                     // specs/first-run.md R142: both of Point's keys, in the order the menu and the README give them.
                     Row(symbol: "keyboard", title: "Open the overlay", detail: "\(preferences.hotkey.spoken), or click the ball.",
