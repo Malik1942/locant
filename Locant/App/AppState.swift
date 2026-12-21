@@ -337,6 +337,8 @@ final class AppState {
 
     /// Sweep on launch and every 24 hours; the folder is read recursively.
     private func scheduleSweeps() {
+        // The test host runs on the installed Locant's settings: its sweep would move real captures to the real Trash.
+        guard !AppDelegate.isTestHost else { return }
         sweepTask?.cancel()
         sweepTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
