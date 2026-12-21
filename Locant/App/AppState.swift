@@ -714,9 +714,11 @@ final class AppState {
     }
 
     /// R52, specs/library.md R203: an app launched or came forward. Every capture of the last day in it is looked for once
-    /// its window has had time to draw. Never a toast on failure: the next activation tries again.
+    /// its window has had time to draw. Never a toast on failure: the next activation tries again. Locant itself is never
+    /// looked at: a capture of a Debug build has the installed app's bundle ID, and its Library coming forward would
+    /// picture Locant's own window as the next version.
     private func appCameForward(bundleId: String, pid: pid_t) {
-        guard preferences.collectsIterations, phase == .idle, !collecting, pastesInFlight == 0 else { return }
+        guard pid != ownPID, preferences.collectsIterations, phase == .idle, !collecting, pastesInFlight == 0 else { return }
         let watched = watchedCaptures(in: bundleId)
         guard !watched.isEmpty else { return }
         lookAgain(at: watched, pid: pid)
@@ -729,7 +731,8 @@ final class AppState {
               let entry = CaptureIndex(folder: preferences.captureFolderURL).entry(id: id) else { return }
         let bundleId = entry.capture.source.app.bundleId
         guard AutoVerify.wants(entry.capture, activated: bundleId),
-              let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleId).first else { return }
+              let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleId).first(where: { $0.processIdentifier != ownPID })
+        else { return }
         lookAgain(at: [Watched(sidecar: entry.url, capture: entry.capture)], pid: app.processIdentifier)
     }
 

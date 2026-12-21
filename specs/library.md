@@ -253,6 +253,8 @@ not change. A window that ordinary windows in front of it cover entirely is skip
 window covered entirely showed nothing of a change its page made while covered, in its picture or in its accessibility tree
 (whether Chrome stopped drawing or paused the page was not told apart); with a 40 pt strip of it showing, its picture had the
 change, though the button itself lay under the window in front. A Calculator window covered entirely came out as itself.
+Locant never looks in itself and never pictures its own window: a filter of one window cannot exclude ours, and a Debug
+build shares the installed app's bundle ID, so its captures would otherwise take the installed Library as a version.
 
 **R206. Different.** `ImageDiff`'s thresholds stand, over the element's frame without the padding. Frames whose sizes differ by
 at most 2 px are compared over what they share, and two scales at the lower one. A text and the link around it have

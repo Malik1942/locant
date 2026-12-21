@@ -42,6 +42,8 @@ enum ScreenCaptureFailure: Error {
     case pngEncodingFailed
     /// specs/library.md R205: the window is gone, minimized, or on another Space.
     case windowNotOnScreen
+    /// One of Locant's own windows, which a capture never shows.
+    case ownWindow
 }
 
 /// R4: crop at click time through ScreenCaptureKit. Every call goes through a filter that excludes
@@ -120,11 +122,15 @@ enum ScreenCapture {
 
     /// specs/library.md R205: the window with `windowID` alone, as its app draws it, so no window on top of it can get in.
     /// Its frame (global points) and scale come with it; `crop(_:from:display:scale:)` cuts from it as from a display.
-    /// A window that is minimized or on another Space is not listed, and fails.
+    /// A window that is minimized or on another Space is not listed, and fails. A window of Locant's own fails too: this
+    /// filter holds one window and so cannot exclude ours, and a Debug build shares the installed app's bundle ID.
     static func windowImage(_ windowID: CGWindowID) async throws -> (image: CGImage, frame: CGRect, scale: CGFloat) {
         let content = try await shareableContent()
         guard let window = content.windows.first(where: { $0.windowID == windowID }), window.isOnScreen else {
             throw ScreenCaptureFailure.windowNotOnScreen
+        }
+        guard window.owningApplication?.processID != ProcessInfo.processInfo.processIdentifier else {
+            throw ScreenCaptureFailure.ownWindow
         }
         let filter = SCContentFilter(desktopIndependentWindow: window)
         let scale = CGFloat(filter.pointPixelScale)
