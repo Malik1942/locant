@@ -64,9 +64,9 @@ enum AutoVerify {
 
     /// specs/library.md R203, R206: the captures of one element (R201) are looked for once, as the newest of them, and the
     /// new picture is compared with the element's latest version, whichever capture saved it; otherwise each capture of
-    /// the element would save the same change again. `captures` newest first, the looks in that order. `index` is built
-    /// with no capture joining another's version, so every capture is one of its element's versions; a capture it does not
-    /// hold is looked for alone, against its own latest version.
+    /// the element would save the same change again. The looks keep the order of `captures`, whatever it is. `index` is
+    /// built with no capture joining another's version, so every capture is one of its element's versions; a capture it
+    /// does not hold is looked for alone, against its own latest version.
     static func looks(at captures: [Capture], in index: LibraryIndex) -> [Look] {
         let watched = Set(captures.map(\.id))
         var looked: Set<String> = []
