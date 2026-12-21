@@ -104,22 +104,21 @@ struct HelpView: View {
             self.trailing = trailing
         }
 
+        // The symbol and the key or button stand in the middle of the row, beside both lines (specs/whats-new.md R237).
+        // A plain stack: LabeledContent puts its trailing side on the title's baseline.
         var body: some View {
-            LabeledContent {
-                trailing()
-            } label: {
-                // The symbol stands in the middle of the row, beside both lines (specs/whats-new.md R237).
-                HStack(spacing: 10) {
-                    Image(systemName: symbol)
-                        .frame(width: 20)
+            HStack(spacing: 10) {
+                Image(systemName: symbol)
+                    .frame(width: 20)
+                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                    Text(detail)
+                        .font(.footnote)
                         .foregroundStyle(.secondary)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(title)
-                        Text(detail)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
                 }
+                Spacer(minLength: 8)
+                trailing()
             }
         }
     }
