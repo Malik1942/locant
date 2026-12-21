@@ -62,9 +62,9 @@ version has, whatever has been shown. No line goes under the row (R91).
 
 **R237. The icons.** Every symbol on the page is one Locant already uses for the same thing: Annotate's from the ring, Point's from the
 menu bar and the ball, Cut's from 1.4.1's ring, and Settings › Captures' for a capture. Same size, weight, and secondary color as Help's.
-- **In the middle of the row:** a symbol's center is the row's center, beside the title and the line under it (Malik, Dec 21, 2026; a
-  first build that day put it on the title's line). The key stays on the title's baseline, and the line under the title starts where the
-  title starts.
+- **In the middle of the row:** a symbol's center is the row's center, beside the title and the line under it, and so is the key or
+  button on the trailing edge (Malik, Dec 21, 2026; a first build that day put both on the title's line). The line under the title
+  starts where the title starts.
 - The row is one component for Help and this page, so both have it.
 
 **R238. Words elsewhere.**
