@@ -13,7 +13,7 @@
     {
       "registryType": "mcpb",
       "identifier": "https://github.com/Malik1942/locant/releases/download/v1.5.0/locant-mcp.mcpb",
-      "fileSha256": "b86171258a12fe9efa4d8a73aef5cf3a3322ffe76f194ec800ea7800ddc0f953",
+      "fileSha256": "0db8f536a33e0eb84ce04fa9a1b2b59ea8cfacd5bc615a20788b0f462c28022b",
       "version": "1.5.0",
       "transport": {
         "type": "stdio"

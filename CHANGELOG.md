@@ -9,7 +9,7 @@ Every release is a signed, notarized `Locant.dmg` on [GitHub Releases](https://g
 - **A version is the element itself or nothing.** After your agent marks a capture done, or when your app comes forward, Locant finds the element only by its identifier, DOM id, or label on its page, never by something nearby, and pictures it from its own window, so a window on top can't get in. A minimized window, one on another Space, or one covered entirely is skipped, since nothing tells a stale picture from a fresh one. Afters saved by the old rule, most of them wrong, stay on disk but are not shown.
 - **Versions stay.** The retention sweep keeps every capture of an element with two or more versions. In Settings › Captures, the first group is now Library: Keep captures is Keep single captures, and Recapture when your app changes is Save a version when your app changes. Help's Before & after row is Library, with Open.
 
-## 1.5.0 (2026-12-20)
+## 1.5.0 (2026-12-21)
 
 - **Locant has a new license.** It leaves MIT for the PolyForm Noncommercial License. It stays free for individuals, also when you build a product you sell, and for schools, charities, public research, and government. For work at a company or for a client, try it free for 31 days; after that it needs a commercial license. Versions up to 1.4.1 stay MIT. The README's License section has the terms.
 - **Locant asks how you use it, once.** The first time this version opens, it asks whether you use it for personal projects or for work. For work, it says when the 31 days are over. No feature stops or slows down, and the answer never leaves your Mac. Settings › General changes it.
