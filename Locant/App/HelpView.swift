@@ -90,8 +90,8 @@ struct HelpView: View {
     }
 
     /// Symbol, title, one line beneath, and the key (or a control) on the trailing edge, the way
-    /// Settings lays out a row.
-    fileprivate struct Row<Trailing: View>: View {
+    /// Settings lays out a row. What's New has the same rows (specs/whats-new.md R232).
+    struct Row<Trailing: View>: View {
         let symbol: String
         let title: String
         let detail: String
@@ -108,7 +108,9 @@ struct HelpView: View {
             LabeledContent {
                 trailing()
             } label: {
-                HStack(alignment: .top, spacing: 10) {
+                // The symbol sits on the title's line (specs/whats-new.md R237): at one size, a symbol's center on the
+                // baseline is the center of the capitals beside it.
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Image(systemName: symbol)
                         .frame(width: 20)
                         .foregroundStyle(.secondary)

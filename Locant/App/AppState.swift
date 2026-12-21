@@ -126,6 +126,7 @@ final class AppState {
     @ObservationIgnored private var pastesInFlight = 0
     @ObservationIgnored private let beforeAfter = BeforeAfterWindow()
     @ObservationIgnored private let help = HelpWindow()
+    @ObservationIgnored private let whatsNew = WhatsNewWindow()
     /// R25: the last ten picked colors, in memory only.
     @ObservationIgnored private(set) var recentColors: [ColorValue] = []
     @ObservationIgnored private var clickPoint: CGPoint = .zero
@@ -168,6 +169,7 @@ final class AppState {
             self.ball?.autoHide = self.preferences.ballAutoHide
         }
         updateBall()
+        showWhatsNewAfterUpdate() // before Help counts itself as shown: that count tells an update from a fresh install
         showHelpOnFirstLaunch()
         scheduleSweeps()
         scheduleUpdateChecks()
@@ -929,6 +931,45 @@ final class AppState {
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(1))
             self.showHelp()
+        }
+    }
+
+    /// specs/whats-new.md R234: once after an update, a second after launch, never over work. The test host's settings are
+    /// the installed Locant's, so it leaves them alone.
+    private func showWhatsNewAfterUpdate() {
+        guard !AppDelegate.isTestHost, let current = UpdateCheck.currentVersion else { return }
+        let ranBefore = preferences.hintCount("help") > 0
+        let unseen = { [preferences] in
+            WhatsNew.unseen(WhatsNew.pages(for: preferences), lastRun: preferences.lastRunVersion, current: current, ranBefore: ranBefore)
+        }
+        guard !unseen().isEmpty else { return preferences.markRun(current) }
+        Task { @MainActor in
+            repeat {
+                try? await Task.sleep(for: .seconds(1))
+            } while phase != .idle || annotate.isActive || pastesInFlight > 0 || installTask != nil || NSApp.modalWindow != nil
+            open(unseen())
+            preferences.markRun(current)
+        }
+    }
+
+    /// R236, Settings › General "What's New": the newest page this version has, whatever has been shown.
+    func showWhatsNew() {
+        guard let current = UpdateCheck.currentVersion,
+              let page = WhatsNew.newest(WhatsNew.pages(for: preferences), current: current) else { return }
+        open([page])
+    }
+
+    /// The window goes first, as in `tryPoint`: Locant never appears in its own captures.
+    private func open(_ pages: [WhatsNew.Page]) {
+        whatsNew.show(pages) { [weak self] action in
+            guard let self else { return }
+            self.whatsNew.close()
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(250))
+                switch action {
+                case .annotate: self.toggleAnnotate()
+                }
+            }
         }
     }
 
