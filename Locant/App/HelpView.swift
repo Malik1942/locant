@@ -108,9 +108,8 @@ struct HelpView: View {
             LabeledContent {
                 trailing()
             } label: {
-                // The symbol sits on the title's line (specs/whats-new.md R237): at one size, a symbol's center on the
-                // baseline is the center of the capitals beside it.
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                // The symbol stands in the middle of the row, beside both lines (specs/whats-new.md R237).
+                HStack(spacing: 10) {
                     Image(systemName: symbol)
                         .frame(width: 20)
                         .foregroundStyle(.secondary)
