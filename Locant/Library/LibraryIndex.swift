@@ -327,8 +327,8 @@ extension LibraryIndex {
     struct TrashPlan: Equatable {
         /// The files that go to the Trash.
         var files: [URL]
-        /// The entry an after leaves in its capture's sidecar.
-        var removesIteration: Int?
+        /// The entry an after leaves in its capture's sidecar, by its image's path: found by its file, not its place.
+        var removesIteration: String?
         /// How many afters go with a capture, which an alert says first.
         var afters: Int
     }
@@ -337,8 +337,8 @@ extension LibraryIndex {
     /// crops of its set (v0.8 R58), and every after saved from it, those the Library does not show included.
     /// `folderListing` is the capture's folder.
     static func trash(_ version: Version, capture: Capture, folderListing: [URL]) -> TrashPlan {
-        if case .after(let index) = version.kind {
-            return TrashPlan(files: [URL(filePath: version.imagePath)], removesIteration: index, afters: 0)
+        if case .after = version.kind {
+            return TrashPlan(files: [URL(filePath: version.imagePath)], removesIteration: version.imagePath, afters: 0)
         }
         let image = URL(filePath: capture.image.path)
         let base = image.deletingPathExtension().lastPathComponent

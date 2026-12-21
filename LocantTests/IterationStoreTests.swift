@@ -73,10 +73,25 @@ final class IterationStoreTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let sidecar = try sidecar(in: dir, iterations: [after(1), after(2), after(3)])
-        let removed = try IterationStore.remove(iterationAt: 1, from: sidecar)
-        XCTAssertEqual(removed, after(2))
+        let removed = try IterationStore.remove(imagePath: "/c/after-2.png", from: sidecar)
+        XCTAssertEqual(removed.index, 1)
+        XCTAssertEqual(removed.iteration, after(2))
         XCTAssertEqual(try IterationStore.load(sidecar).iterations, [after(1), after(3)])
-        try IterationStore.insert(removed, at: 1, into: sidecar)
+        try IterationStore.insert(removed.iteration, at: removed.index, into: sidecar)
         XCTAssertEqual(try IterationStore.load(sidecar).iterations, [after(1), after(2), after(3)])
+    }
+
+    // R193: a second Move to Trash of the same after, from a Library that has not read the sidecar again, takes nothing.
+    // By place it took the next entry, or ran past the end of the list and stopped the app (Dec 21).
+    func testAnEntryThatLeftIsNotTakenAgain() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "LocantVerify-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let sidecar = try sidecar(in: dir, iterations: [after(1), after(2)])
+        _ = try IterationStore.remove(imagePath: "/c/after-2.png", from: sidecar)
+        XCTAssertThrowsError(try IterationStore.remove(imagePath: "/c/after-2.png", from: sidecar)) { error in
+            XCTAssertEqual(error as? IterationStore.Failure, .noEntry("/c/after-2.png"))
+        }
+        XCTAssertEqual(try IterationStore.load(sidecar).iterations, [after(1)])
     }
 }

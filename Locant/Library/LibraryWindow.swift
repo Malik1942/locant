@@ -231,8 +231,12 @@ final class LibraryWindow: NSObject, NSWindowDelegate {
 
     private func perform(_ plan: LibraryIndex.TrashPlan, sidecar: URL) {
         let fileManager = FileManager.default
-        var removed: Iteration?
-        if let index = plan.removesIteration { removed = try? IterationStore.remove(iterationAt: index, from: sidecar) }
+        var removed: (index: Int, iteration: Iteration)?
+        if let path = plan.removesIteration {
+            // An after whose entry already left (a second ⌫ before the Library read the sidecar again) takes nothing.
+            guard let found = try? IterationStore.remove(imagePath: path, from: sidecar) else { return model.reload() }
+            removed = found
+        }
         var moved: [(from: URL, to: URL)] = []
         for file in plan.files where fileManager.fileExists(atPath: file.path(percentEncoded: false)) {
             var trashed: NSURL?
@@ -240,9 +244,10 @@ final class LibraryWindow: NSObject, NSWindowDelegate {
                 moved.append((file, trashed))
             }
         }
+        guard removed != nil || !moved.isEmpty else { return model.reload() }
         undoManager.registerUndo(withTarget: self) { target in
             for item in moved { try? FileManager.default.moveItem(at: item.to, to: item.from) }
-            if let removed, let index = plan.removesIteration { try? IterationStore.insert(removed, at: index, into: sidecar) }
+            if let removed { try? IterationStore.insert(removed.iteration, at: removed.index, into: sidecar) }
             target.model.reload()
         }
         undoManager.setActionName("Move to Trash")

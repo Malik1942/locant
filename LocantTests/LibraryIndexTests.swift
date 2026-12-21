@@ -299,7 +299,7 @@ final class LibraryIndexTests: XCTestCase {
         let element = try XCTUnwrap(build([source]).elements.first)
         let plan = LibraryIndex.trash(element.versions[2], capture: source.capture, folderListing: [])
         XCTAssertEqual(plan.files.map(\.path), ["/c/after-2.png"])
-        XCTAssertEqual(plan.removesIteration, 1)
+        XCTAssertEqual(plan.removesIteration, "/c/after-2.png", "by its file, not its place")
         XCTAssertEqual(plan.afters, 0)
     }
 

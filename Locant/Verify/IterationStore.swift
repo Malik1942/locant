@@ -15,13 +15,21 @@ enum IterationStore {
         return capture
     }
 
-    /// specs/library.md R193: Move to Trash takes an after's entry out; the others keep their order.
+    enum Failure: Error, Equatable {
+        /// No entry of the sidecar has this after's file: it already left.
+        case noEntry(String)
+    }
+
+    /// specs/library.md R193: Move to Trash takes an after's entry out; the others keep their order. The entry is found by
+    /// its file, not its place, so a second Move to Trash from a Library that has not read the sidecar again finds nothing
+    /// and takes nothing (Dec 21: by place it took the next entry, or ran past the end). Returns where it was, for undo.
     @discardableResult
-    static func remove(iterationAt index: Int, from sidecar: URL) throws -> Iteration {
+    static func remove(imagePath: String, from sidecar: URL) throws -> (index: Int, iteration: Iteration) {
         var capture = try load(sidecar)
+        guard let index = capture.iterations.firstIndex(where: { $0.imagePath == imagePath }) else { throw Failure.noEntry(imagePath) }
         let removed = capture.iterations.remove(at: index)
         try write(capture, to: sidecar)
-        return removed
+        return (index, removed)
     }
 
     /// R193: undo puts an entry back where it was.
