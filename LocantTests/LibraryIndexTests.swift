@@ -303,6 +303,24 @@ final class LibraryIndexTests: XCTestCase {
         XCTAssertEqual(plan.afters, 0)
     }
 
+    // R193, R203.1: a version goes with the captures whose notes joined it, each as a capture goes. Left behind, the first
+    // of them came back as the version just taken (Dec 21).
+    func testAVersionGoesWithTheCapturesWhoseNotesJoinedIt() throws {
+        let a = source("20261211-021100-aaaa", at: "2026-12-11T02:11:00-08:00", iterations: [after("2026-12-11T02:30:00-08:00", 1)])
+        let b = source("20261211-024000-bbbb", at: "2026-12-11T02:40:00-08:00", note: "rounder", iterations: [after("2026-12-11T03:00:00-08:00", 2)])
+        let index = build([a, b], identical: { _, candidate in candidate.captureID == b.capture.id })
+        let element = try XCTUnwrap(index.elements.first)
+        XCTAssertEqual(element.versions.map(\.id), [a.capture.id, "\(a.capture.id)-after-1", "\(b.capture.id)-after-1"])
+        XCTAssertEqual(element.versions[1].joined, [b.sidecar], "b's picture was the after's, so only its note shows, on version 2")
+
+        let joined = [LibraryIndex.Joined(capture: b.capture, sidecar: b.sidecar, folderListing: [])]
+        let plan = LibraryIndex.trash(element.versions[1], capture: a.capture, folderListing: [], joined: joined)
+        XCTAssertEqual(plan.files.map(\.path), ["/c/after-1.png", "/c/locant-oryne-20261211-024000-bbbb.png", "/c/locant-oryne-20261211-024000-bbbb.json", "/c/after-2.png"])
+        XCTAssertEqual(plan.removesIteration, "/c/after-1.png")
+        XCTAssertEqual(plan.afters, 1, "b's own after goes with it, so the alert counts it")
+        XCTAssertEqual(LibraryIndex.trash(element.versions[0], capture: a.capture, folderListing: []).files.count, 3, "none joined the capture")
+    }
+
     func testACaptureGoesWithItsSidecarItsSetAndItsAfters() throws {
         let source = source("20261211-021100-aaaa", at: "2026-12-11T02:11:00-08:00", iterations: [
             after("2026-12-11T02:30:00-08:00", 1), after("2026-12-11T03:00:00-08:00", 2, match: nil),

@@ -33,6 +33,9 @@ struct LibraryIndex: Sendable, Equatable {
         var kind: Kind
         var diffStat: String?
         var files: [String]
+        /// R203.1: the sidecars of the captures whose pictures were identical to this one, so that only their notes show,
+        /// on this version.
+        var joined: [URL] = []
     }
 
     struct Note: Sendable, Equatable {
@@ -136,7 +139,7 @@ struct LibraryIndex: Sendable, Equatable {
                                         crop: capture.image.crop, frame: capture.element?.frame, scale: capture.image.scale, captureID: capture.id,
                                         sidecar: members[m].source.sidecar, kind: .capture, diffStat: nil, files: [])
                 let joins = versions.last.map { identical($0, candidate) } ?? false
-                if !joins { versions.append(candidate) }
+                if joins { versions[versions.count - 1].joined.append(members[m].source.sidecar) } else { versions.append(candidate) }
                 let text = capture.note.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !text.isEmpty { notes.append(Note(text: text, version: versions.count, date: date)) }
             case .after(let m, let i, let date):
@@ -333,13 +336,32 @@ extension LibraryIndex {
         var afters: Int
     }
 
+    /// A capture whose note joined a version (R203.1), as Move to Trash reads it: what it is, its sidecar, and its folder.
+    struct Joined {
+        var capture: Capture
+        var sidecar: URL
+        var folderListing: [URL]
+    }
+
     /// R193: an after goes alone, and its entry leaves the sidecar. A capture goes with its sidecar, its note, the further
     /// crops of its set (v0.8 R58), and every after saved from it, those the Library does not show included.
-    /// `folderListing` is the capture's folder.
-    static func trash(_ version: Version, capture: Capture, folderListing: [URL]) -> TrashPlan {
-        if case .after = version.kind {
-            return TrashPlan(files: [URL(filePath: version.imagePath)], removesIteration: version.imagePath, afters: 0)
+    /// `folderListing` is the capture's folder. Either goes with the captures whose notes `joined` it (R203.1), each as a
+    /// capture goes: left behind, the first of them came back as the version just taken (Dec 21).
+    static func trash(_ version: Version, capture: Capture, folderListing: [URL], joined: [Joined] = []) -> TrashPlan {
+        var plan = if case .after = version.kind {
+            TrashPlan(files: [URL(filePath: version.imagePath)], removesIteration: version.imagePath, afters: 0)
+        } else {
+            whole(capture, sidecar: version.sidecar, folderListing: folderListing)
         }
+        for other in joined {
+            let more = whole(other.capture, sidecar: other.sidecar, folderListing: other.folderListing)
+            plan.files += more.files
+            plan.afters += more.afters
+        }
+        return plan
+    }
+
+    private static func whole(_ capture: Capture, sidecar: URL, folderListing: [URL]) -> TrashPlan {
         let image = URL(filePath: capture.image.path)
         let base = image.deletingPathExtension().lastPathComponent
         let set = folderListing.filter { url in
@@ -348,7 +370,7 @@ extension LibraryIndex {
             return Int(name.dropFirst(base.count + 1)) != nil
         }
         let afters = capture.iterations.map { URL(filePath: $0.imagePath) }
-        return TrashPlan(files: [image, version.sidecar] + set + afters, removesIteration: nil, afters: capture.iterations.count)
+        return TrashPlan(files: [image, sidecar] + set + afters, removesIteration: nil, afters: capture.iterations.count)
     }
 }
 

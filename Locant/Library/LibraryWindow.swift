@@ -213,9 +213,13 @@ final class LibraryWindow: NSObject, NSWindowDelegate {
     /// Move to Trash. A capture with afters asks first, saying how many go with it.
     private func trash(_ version: LibraryIndex.Version, of element: LibraryIndex.Element) {
         guard let capture = try? IterationStore.load(version.sidecar) else { return }
-        let folder = version.sidecar.deletingLastPathComponent()
-        let listing = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        let plan = LibraryIndex.trash(version, capture: capture, folderListing: listing)
+        func listing(_ sidecar: URL) -> [URL] {
+            (try? FileManager.default.contentsOfDirectory(at: sidecar.deletingLastPathComponent(), includingPropertiesForKeys: nil)) ?? []
+        }
+        let joined = version.joined.compactMap { sidecar in
+            (try? IterationStore.load(sidecar)).map { LibraryIndex.Joined(capture: $0, sidecar: sidecar, folderListing: listing(sidecar)) }
+        }
+        let plan = LibraryIndex.trash(version, capture: capture, folderListing: listing(version.sidecar), joined: joined)
         guard plan.afters > 0, let window else { return perform(plan, sidecar: version.sidecar) }
         let alert = NSAlert()
         alert.messageText = plan.afters == 1
@@ -246,16 +250,16 @@ final class LibraryWindow: NSObject, NSWindowDelegate {
         }
         guard removed != nil || !moved.isEmpty else { return model.reload() }
         undoManager.registerUndo(withTarget: self) { target in
+            // An after: its picture and its entry come back together, under a free name if a newer after took its own.
+            let picture = removed.flatMap { removed in moved.first { $0.from.path(percentEncoded: false) == removed.iteration.imagePath } }
             if let removed {
-                // An after: its picture and its entry come back together, under a free name if a newer after took its own.
-                if let picture = moved.first {
+                if let picture {
                     try? IterationStore.restore(removed.iteration, at: removed.index, from: picture.to, into: sidecar)
                 } else {
                     try? IterationStore.insert(removed.iteration, at: removed.index, into: sidecar)
                 }
-            } else {
-                for item in moved { try? FileManager.default.moveItem(at: item.to, to: item.from) }
             }
+            for item in moved where item.from != picture?.from { try? FileManager.default.moveItem(at: item.to, to: item.from) }
             target.model.reload()
         }
         undoManager.setActionName("Move to Trash")
