@@ -227,7 +227,9 @@ A version is a picture of the element that differs from the version before it. A
    walk of the app's windows per try answers for all of them, and each window is pictured once per try.
 
 The second and third happen only while "Save a version when your app changes" is on (R200). Drawn frames, clusters, read
-text, and Shift sets are not looked for. One walk shows at most one toast, however many versions it saved.
+text, and Shift sets are not looked for. One walk shows at most one toast, however many versions it saved. The captures
+of one element (R201) are looked for once, as the newest of them, and its after goes into that capture's sidecar: pointed at
+twice, one change was saved twice (review of Dec 21).
 
 **R204. Never a wrong picture.** An after is saved only when all of these hold; otherwise nothing is saved, and the log says
 which failed:
@@ -253,7 +255,7 @@ change, though the button itself lay under the window in front. A Calculator win
 at most 2 px are compared over what they share, and two scales at the lower one. A text and the link around it have
 different frames, so pointing at one and then the other can save a version with no change; ⌫ removes it.
 
-A new picture is compared with the latest version that has a `match` (R208), else with the capture.
+A new picture is compared with the element's latest version that has a `match` (R208), else with its latest capture, whichever capture saved it.
 
 Each new iteration records how it was found, `match`, one of `identifier`, `dom`, or `label`, and the rectangle its picture
 covers, `crop`, in global points, so the element's frame can be cut out of it later. Both are optional in the schema.

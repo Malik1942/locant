@@ -55,6 +55,35 @@ enum AutoVerify {
         return Version(path: capture.image.path, crop: capture.image.crop, frame: capture.element?.frame)
     }
 
+    /// One element looked for again: the capture whose element is looked for and whose sidecar its after goes into, and
+    /// the picture the new one is compared with.
+    struct Look: Sendable, Equatable {
+        var captureID: String
+        var previous: Version
+    }
+
+    /// specs/library.md R203, R206: the captures of one element (R201) are looked for once, as the newest of them, and the
+    /// new picture is compared with the element's latest version, whichever capture saved it; otherwise each capture of
+    /// the element would save the same change again. `captures` newest first, the looks in that order. `index` is built
+    /// with no capture joining another's version, so every capture is one of its element's versions; a capture it does not
+    /// hold is looked for alone, against its own latest version.
+    static func looks(at captures: [Capture], in index: LibraryIndex) -> [Look] {
+        let watched = Set(captures.map(\.id))
+        var looked: Set<String> = []
+        var looks: [Look] = []
+        for capture in captures {
+            guard let element = index.elements.first(where: { $0.versions.contains { $0.captureID == capture.id } }),
+                  let latest = element.versions.last else {
+                looks.append(Look(captureID: capture.id, previous: previousVersion(of: capture)))
+                continue
+            }
+            guard looked.insert(element.id).inserted else { continue }
+            let newest = element.versions.last { $0.kind == .capture && watched.contains($0.captureID) }?.captureID ?? capture.id
+            looks.append(Look(captureID: newest, previous: Version(path: latest.imagePath, crop: latest.crop, frame: latest.frame)))
+        }
+        return looks
+    }
+
     /// specs/library.md R198.3: the toast over a saved version, numbered as the Library numbers it. The `first` one Locant
     /// ever saves (first-run.md R143) says what happened and where to see it, since nobody asked for it.
     static func versionToast(number: Int, name: String, first: Bool) -> String {

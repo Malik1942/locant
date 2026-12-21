@@ -199,4 +199,34 @@ final class AutoVerifyTests: XCTestCase {
         XCTAssertEqual(AutoVerify.walkToast(saved: [(2, "Save"), (4, "Projects")], first: false), "2 versions saved")
         XCTAssertEqual(AutoVerify.walkToast(saved: [(2, "Save"), (4, "Projects")], first: true), "Saved version 2 of Save · Library in the menu bar")
     }
+
+    // specs/library.md R203, R206: the captures of one element are looked for once, as the newest of them, against the
+    // element's latest version, whichever capture saved it. Pointed at twice, one change used to be saved twice.
+    func testOneLookPerElementAgainstItsLatestVersion() {
+        func make(_ id: String, at time: String, identifier: String, iterations: [Iteration] = []) -> Capture {
+            var c = capture(createdAt: time, element: ResolvedElement(role: "button", rawRole: "AXButton", label: "Save", identifier: identifier,
+                                                                      identifierSource: .declared, value: nil, frame: Frame(x: 1, y: 2, w: 3, h: 4), path: []),
+                            iterations: iterations)
+            c.id = id
+            c.image.path = "/tmp/\(id).png"
+            c.image.crop = Frame(x: 0, y: 0, w: 40, h: 40)
+            return c
+        }
+        let after = Iteration(capturedAt: "2026-09-14T18:10:00+08:00", imagePath: "/tmp/a-after-1.png", gitBefore: nil, gitAfter: nil,
+                              diffStat: nil, files: [], frame: Frame(x: 1, y: 2, w: 3, h: 5), match: .identifier, crop: Frame(x: 0, y: 0, w: 41, h: 41))
+        let a = make("20260914-180000-aaaa", at: "2026-09-14T18:00:00+08:00", identifier: "save", iterations: [after])
+        let b = make("20260914-180500-bbbb", at: "2026-09-14T18:05:00+08:00", identifier: "save")
+        let other = make("20260914-182000-dddd", at: "2026-09-14T18:20:00+08:00", identifier: "cancel")
+        let index = LibraryIndex.build([a, b, other].map { .init(capture: $0, sidecar: URL(filePath: "/tmp/\($0.id).json")) },
+                                       paths: Paths { _ in nil }, identical: { _, _ in false })
+
+        let looks = AutoVerify.looks(at: [other, b, a], in: index)
+        XCTAssertEqual(looks, [
+            .init(captureID: other.id, previous: .init(path: "/tmp/\(other.id).png", crop: Frame(x: 0, y: 0, w: 40, h: 40), frame: Frame(x: 1, y: 2, w: 3, h: 4))),
+            .init(captureID: b.id, previous: .init(path: "/tmp/a-after-1.png", crop: Frame(x: 0, y: 0, w: 41, h: 41), frame: Frame(x: 1, y: 2, w: 3, h: 5))),
+        ], "Save is looked for once, as the newer capture, against the after the older one saved")
+        XCTAssertEqual(AutoVerify.looks(at: [a], in: index).map(\.captureID), [a.id], "the newest of those watched")
+        XCTAssertEqual(AutoVerify.looks(at: [b], in: LibraryIndex(elements: [])), [.init(captureID: b.id, previous: AutoVerify.previousVersion(of: b))],
+                       "a capture the index does not hold is looked for against its own")
+    }
 }

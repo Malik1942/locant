@@ -695,6 +695,8 @@ final class AppState {
     private struct Watched {
         var sidecar: URL
         var capture: Capture
+        /// specs/library.md R206: the element's latest version, which the new picture is compared with (`AutoVerify.looks`).
+        var previous: AutoVerify.Version? = nil
         var found: ElementRefinder.Found? = nil
         /// specs/capture-shapes.md R134: Device Hub's simulated screen in the tree the element was found in, if any.
         var screen: CGRect? = nil
@@ -737,7 +739,20 @@ final class AppState {
             defer { collecting = false }
             try? await Task.sleep(for: AutoVerify.settle)
             guard preferences.collectsIterations, phase == .idle, ScreenCapture.hasPermission() else { return }
-            await collectVersions(of: watched, pid: pid)
+            // specs/library.md R203, R206: one look per element, as its newest capture, against its latest version.
+            let folder = preferences.captureFolderURL
+            let captures = watched.map(\.capture)
+            let looks = await Task.detached {
+                AutoVerify.looks(at: captures, in: LibraryIndex.load(folder, identical: { _, _ in false }))
+            }.value
+            let byID = Dictionary(watched.map { ($0.capture.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let looked = looks.compactMap { look -> Watched? in
+                guard var item = byID[look.captureID] else { return nil }
+                item.previous = look.previous
+                return item
+            }
+            guard !looked.isEmpty else { return }
+            await collectVersions(of: looked, pid: pid)
         }
     }
 
@@ -886,9 +901,9 @@ final class AppState {
                 guard tight != refound, let cut = taken.cut(to: around) else { return (refound, taken) }
                 return (tight, cut)
             }.value
-            // R206: compared over the element's frame with the latest version found by a handle, else the capture. A
-            // capture written before crops were recorded is compared whole.
-            let previous = AutoVerify.previousVersion(of: capture)
+            // R206: compared over the element's frame with the element's latest version found by a handle, else its
+            // capture, whichever capture saved it. A capture written before crops were recorded is compared whole.
+            let previous = item.previous ?? AutoVerify.previousVersion(of: capture)
             let png = image.png
             let changed = await Task.detached { () -> Bool in
                 guard let data = try? Data(contentsOf: URL(filePath: previous.path)),

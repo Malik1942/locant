@@ -98,8 +98,9 @@ struct LibraryIndex: Sendable, Equatable {
     }
 
     /// The elements of every capture under `folder`, as `build` reads them.
-    static func load(_ folder: URL, paths: Paths = .disk) -> LibraryIndex {
-        build(CaptureIndex(folder: folder).entries().map { Source(capture: $0.capture, sidecar: $0.url) }, paths: paths)
+    static func load(_ folder: URL, paths: Paths = .disk,
+                     identical: (Version, Version) -> Bool = { a, b in Pictures.identical(a, b) }) -> LibraryIndex {
+        build(CaptureIndex(folder: folder).entries().map { Source(capture: $0.capture, sidecar: $0.url) }, paths: paths, identical: identical)
     }
 
     /// The projects for R191's filter, by latest version.
