@@ -25,6 +25,8 @@ enum ElementIdentity {
         var identifier: String?
         /// The node's id, or for a text its parent's.
         var domID: String?
+        /// `domID` is a text's parent's, which every text under that parent shares.
+        var domIDIsParents: Bool = false
         /// The file a source line comes from, even when it gives no single line, so two files keep two elements apart.
         var sourceFile: String?
         var source: Line?
@@ -50,12 +52,17 @@ enum ElementIdentity {
             place = source.simulator?.appBundleId ?? source.app.bundleId
         }
         let file = sourceFile(of: element, projectRoot: source.projectRoot, paths: paths)
+        // R201: only a text takes its parent's id. `dom.parent` is filled for any web node with no id and no class
+        // (source-hints.md R171), and two such buttons in one `#toolbar` were one element (Dec 21).
+        let ownID = nonEmpty(element.dom?.id)
+        let parentsID = element.rawRole == "AXStaticText" ? nonEmpty(element.dom?.parent?.id) : nil
         return Handles(
             place: place,
             page: source.url.flatMap(page(of:)),
             role: element.role,
             identifier: nonEmpty(element.identifier),
-            domID: nonEmpty(element.dom?.id) ?? nonEmpty(element.dom?.parent?.id),
+            domID: ownID ?? parentsID,
+            domIDIsParents: ownID == nil && parentsID != nil,
             sourceFile: file?.file,
             source: file.flatMap { found in found.line.map { Handles.Line(file: found.file, line: $0) } },
             name: name(of: element),
@@ -73,7 +80,7 @@ enum ElementIdentity {
             let names = (a.inRow || b.inRow) ? (a.name != nil && a.name == b.name) : contain(a.name, b.name)
             if names { return .sourceLine }
         }
-        if samePlace, let id = a.domID, id == b.domID { return .dom }
+        if samePlace, let id = a.domID, id == b.domID, !(a.domIDIsParents || b.domIDIsParents) || contain(a.name, b.name) { return .dom }
         if samePlace, a.role == b.role, let name = a.name, name == b.name { return .label }
         return nil
     }

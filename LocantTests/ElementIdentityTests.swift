@@ -121,6 +121,24 @@ final class ElementIdentityTests: XCTestCase {
         XCTAssertEqual(strength(capture(text, app: "com.google.Chrome", url: page), capture(button, app: "com.google.Chrome", url: page), project: "/p"), .dom)
     }
 
+    // R201: only a text takes its parent's id, and two texts under one parent match by it only when one contains the
+    // other. On Dec 21 two buttons with no id or class inside one `#toolbar` were one element.
+    func testOnlyATextTakesItsParentsDOMId() {
+        let page = "http://localhost:5173/settings"
+        let toolbar = DOMInfo(id: nil, classes: [], parent: .init(role: "group", id: "toolbar", classes: []))
+        let save = capture(element(label: "Save", dom: toolbar), app: "com.google.Chrome", url: page)
+        let cancel = capture(element(label: "Cancel", dom: toolbar), app: "com.google.Chrome", url: page)
+        XCTAssertNil(strength(save, cancel, project: "/p"), "two buttons in one toolbar")
+        XCTAssertNil(handles(save, project: "/p")?.domID, "a button does not take its parent's id")
+
+        let card = DOMInfo(id: nil, classes: [], parent: .init(role: "group", id: "card", classes: []))
+        func text(_ words: String) -> Capture {
+            capture(element(role: "staticText", rawRole: "AXStaticText", label: nil, value: .string(words), dom: card), app: "com.google.Chrome", url: page)
+        }
+        XCTAssertNil(strength(text("Weeknight noodles"), text("Ready in 20 minutes"), project: "/p"), "two texts in one card")
+        XCTAssertEqual(strength(text("Weeknight noodles"), text("Quick weeknight noodles"), project: "/p"), .dom, "one text, edited")
+    }
+
     func testTheSameRoleAndLabelOrText() {
         XCTAssertEqual(strength(capture(element(label: "Save")), capture(element(label: "Save"))), .label)
         XCTAssertNil(strength(capture(element(label: "Save")), capture(element(role: "link", rawRole: "AXLink", label: "Save"))), "another role")

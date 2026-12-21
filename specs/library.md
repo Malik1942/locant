@@ -188,7 +188,7 @@ one. Strongest first:
 |---|---|
 | Identifier | same app (the app inside the Simulator, not the Simulator) and page, same identifier |
 | Source line | same file and line, from `component.source`, or from a hint of kind `only` with one place and one line; and one label contains the other, or one has none |
-| DOM id | same project and page, same id; a text takes its parent's |
+| DOM id | same project and page, same id; a text takes its parent's, and then one text contains the other |
 | Label | same app or project, same page, same role, same label or text |
 
 Each mark of an Annotate round is a capture and is read like any other.
@@ -197,6 +197,8 @@ Each mark of an Annotate round is a capture and is read like any other.
   Malik's captures `global.css:130` joined three different elements.
 - An element that is one of a row (R167) matches by source line only when the labels are equal, since every item of a
   list shares its line.
+- Only a text takes its parent's id, and every text under that parent shares it, so two texts match by it only when one
+  contains the other. On Dec 21 two buttons with no id or class inside one `#toolbar` were one element.
 - Two captures with different identifiers, DOM ids, or source files never match by anything weaker. Different lines of one
   file may: an edit above moves the line.
 - A page is the URL's path. Port, query, and a plain fragment are ignored; a fragment that begins `#/` or `#!` counts.
