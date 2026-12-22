@@ -333,6 +333,6 @@ final class LibraryIndexTests: XCTestCase {
         XCTAssertEqual(Set(plan.files.map(\.path)), ["/c/locant-oryne-20261211-021100-aaaa.png", "/c/locant-oryne-20261211-021100-aaaa.json",
                                                     "/c/locant-oryne-20261211-021100-aaaa-2.png", "/c/after-1.png", "/c/after-2.png"])
         XCTAssertNil(plan.removesIteration)
-        XCTAssertEqual(plan.afters, 2, "an old after goes too, though the Library never showed it")
+        XCTAssertEqual(plan.afters, 1, "an old after goes too, uncounted: the alert counts what the Library shows")
     }
 }

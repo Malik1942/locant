@@ -101,7 +101,7 @@ match leaves, and a day with nothing left leaves with it.
   goes alone, and its entry, found by its picture's file and not its place, leaves the sidecar; a second ⌫ before the
   window reads it again takes nothing. Undo brings its picture back under the next free name when an after saved since
   took its own, and its entry names that picture. A capture goes with its sidecar, its note, and the afters saved from it, and
-  when it has afters an alert says how many first. Either goes with the captures whose notes joined it (R203.1), each as a
+  when it has afters the Library shows, an alert says how many first; old afters (R208) go too, uncounted. Either goes with the captures whose notes joined it (R203.1), each as a
   capture goes: left behind, the first of them came back as the version just taken. The numbers close up.
 
 **R194. Empty.** The two corners around an empty space, "Point, don't describe.", one line, "Elements you point at in apps

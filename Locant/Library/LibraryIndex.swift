@@ -332,7 +332,8 @@ extension LibraryIndex {
         var files: [URL]
         /// The entry an after leaves in its capture's sidecar, by its image's path: found by its file, not its place.
         var removesIteration: String?
-        /// How many afters go with a capture, which an alert says first.
+        /// How many of the afters that go with a capture the Library shows, which an alert says first. Old afters
+        /// (R208) go too, uncounted: the alert said "27 versions" of a capture the Library showed with 3 (Dec 21).
         var afters: Int
     }
 
@@ -370,7 +371,8 @@ extension LibraryIndex {
             return Int(name.dropFirst(base.count + 1)) != nil
         }
         let afters = capture.iterations.map { URL(filePath: $0.imagePath) }
-        return TrashPlan(files: [image, sidecar] + set + afters, removesIteration: nil, afters: capture.iterations.count)
+        let shown = capture.iterations.filter { $0.match != nil }.count
+        return TrashPlan(files: [image, sidecar] + set + afters, removesIteration: nil, afters: shown)
     }
 }
 
