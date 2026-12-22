@@ -1167,6 +1167,7 @@ final class AppState {
                 try? await Task.sleep(for: .milliseconds(250))
                 switch action {
                 case .annotate: self.toggleAnnotate()
+                case .library: self.showLibrary()
                 }
             }
         }

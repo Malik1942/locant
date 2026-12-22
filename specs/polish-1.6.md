@@ -1,10 +1,10 @@
-# Locant: three fixes for 1.6.0 (the update panel, the update button, a browser's closed door)
+# Locant: 1.6.0's smaller changes (the update panel, the update button, a browser's closed door, What's New)
 
 **Status:** Spec written Dec 21, 2026. Malik found all three on the day 1.5.0 shipped and chose the wording and the layout the same
 day, from text mockups. They ship with the Library in 1.6.0.
 
 **Scope of this spec:** the update panel's margins (R239), the update button's name (R240), the row of a browser whose door is closed
-(R241), and the words elsewhere (R242).
+(R241), the words elsewhere (R242), and 1.6.0's What's New page (R243).
 
 **Out of scope:** what the update check does; any other Settings row; Dia's row, whose door is a launch flag; a button that opens the
 browser's menu for the user.
@@ -40,10 +40,22 @@ when its Apple Events JavaScript is off:
 
 **R242. Words elsewhere.** README's Updates row and `docs/rc-checklist.md` step 14 say Update; comments that name Check Now say Update.
 
+**R243. 1.6.0's What's New page.** A page in the form of `specs/whats-new.md` R233, newest first, so someone updating from 1.4.1
+sees 1.6.0's page above 1.5.0's. Malik approved the words Dec 21, 2026.
+
+| Symbol | Title | Line | Key |
+|---|---|---|---|
+| `square.stack` | Library | Every version of what you point at, by day. In the menu bar, where Before & after was. | |
+| `hand.point.up.left` | Point again, get a version | Point at the same element after a change, and it joins the earlier ones. | |
+
+The default button is **Open Library** (Return): it closes the window, then opens the Library as the menu does. `square.stack` is
+Help's symbol for the Library, and `hand.point.up.left` Point's (R237).
+
 ## 2. Verification
 
 - Test: the panel's bar runs from 20 pt to 340 pt and Cancel ends at 340 pt, in a 360-pt panel (R239). It fails before the fix.
 - Test: a menu door's instruction is "In <name>, turn on <path>" (R241).
+- Test: 1.6.0's page has the two rows, their symbols, no keys, and Open Library; it comes before 1.5.0's (R243).
 - By hand, from a temporary test that renders the real views, in light and dark: the panel while checking, and the Web pages row of a
   closed door beside one that is ready.
 - The full suite passes.

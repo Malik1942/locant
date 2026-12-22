@@ -12,10 +12,12 @@ enum WhatsNew {
     /// What the window's default button starts.
     enum Action: Equatable {
         case annotate
+        case library
 
         var title: String {
             switch self {
             case .annotate: "Try Annotate"
+            case .library: "Open Library"
             }
         }
     }
@@ -30,8 +32,19 @@ enum WhatsNew {
     /// release of fixes gets none. The keys are the user's own.
     @MainActor
     static func pages(for preferences: Preferences) -> [Page] {
-        [page1_5_0(preferences)]
+        [page1_6_0, page1_5_0(preferences)]
     }
+
+    /// specs/polish-1.6.md R243.
+    private static let page1_6_0 = Page(
+        version: AppVersion("1.6.0")!,
+        rows: [
+            Row(symbol: "square.stack", title: "Library",
+                detail: "Every version of what you point at, by day. In the menu bar, where Before & after was."),
+            Row(symbol: "hand.point.up.left", title: "Point again, get a version",
+                detail: "Point at the same element after a change, and it joins the earlier ones."),
+        ],
+        action: .library)
 
     /// R233.
     @MainActor
