@@ -695,7 +695,7 @@ final class AppState {
     // MARK: Verify (v0.4, specs/library.md R203–R206)
 
     /// One capture being looked at again: where it is written, what it is, and, once found, how and in which window.
-    private struct Watched {
+    private struct Watched: Sendable {
         var sidecar: URL
         var capture: Capture
         /// specs/library.md R206: the element's latest version, which the new picture is compared with (`AutoVerify.looks`).
@@ -708,11 +708,37 @@ final class AppState {
         var display: CGRect = .zero
     }
 
-    /// specs/library.md R203: the captures of the last day that may still be looked for in the app with `bundleId`.
-    private func watchedCaptures(in bundleId: String) -> [Watched] {
-        AutoVerify.recentSidecars(among: Lifecycle.entries(in: preferences.captureFolderURL)).compactMap { sidecar in
+    /// specs/library.md R203: the captures of the last day in `folder` that may still be looked for in the app with
+    /// `bundleId`. It reads sidecars, so it runs off the main actor (docs/CLAUDE.md).
+    nonisolated private static func watchedCaptures(in bundleId: String, folder: URL) -> [Watched] {
+        AutoVerify.recentSidecars(among: Lifecycle.entries(in: folder)).compactMap { sidecar in
             guard let capture = try? IterationStore.load(sidecar), AutoVerify.wants(capture, activated: bundleId) else { return nil }
             return Watched(sidecar: sidecar, capture: capture)
+        }
+    }
+
+    /// specs/library.md R203: the captures in `folder` with `ids` that may be looked for, in the order of `ids`, and where
+    /// each is written. It decodes every sidecar, so it runs off the main actor (docs/CLAUDE.md).
+    nonisolated private static func resolvedCaptures(_ ids: [String], folder: URL) -> [Watched] {
+        let order = Dictionary(ids.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        return CaptureIndex(folder: folder).entries()
+            .filter { order[$0.capture.id] != nil && AutoVerify.wants($0.capture, activated: $0.capture.source.app.bundleId) }
+            .sorted { order[$0.capture.id, default: 0] < order[$1.capture.id, default: 0] }
+            .map { Watched(sidecar: $0.url, capture: $0.capture) }
+    }
+
+    /// specs/library.md R203: one check at a time. It counts as running from the start, so an activation or a resolve that
+    /// comes while its sidecars are read waits too; once it ends, the resolves that waited are taken up.
+    private func check(_ body: @escaping @MainActor () async -> Void) {
+        collecting = true
+        Task { @MainActor in
+            defer {
+                collecting = false
+                let waiting = resolvedWhileCollecting
+                resolvedWhileCollecting = []
+                lookAtResolved(waiting)
+            }
+            await body()
         }
     }
 
@@ -722,9 +748,12 @@ final class AppState {
     /// picture Locant's own window as the next version.
     private func appCameForward(bundleId: String, pid: pid_t) {
         guard pid != ownPID, preferences.collectsIterations, phase == .idle, !collecting, pastesInFlight == 0 else { return }
-        let watched = watchedCaptures(in: bundleId)
-        guard !watched.isEmpty else { return }
-        lookAgain(at: watched, pid: pid)
+        let folder = preferences.captureFolderURL
+        check {
+            let watched = await Task.detached { Self.watchedCaptures(in: bundleId, folder: folder) }.value
+            guard !watched.isEmpty else { return }
+            await self.lookAgain(at: watched, pid: pid)
+        }
     }
 
     /// specs/library.md R203: an agent marked a capture done (`ResolvedSignal`). Its element is looked for in its app, which
@@ -743,47 +772,39 @@ final class AppState {
     /// runs, in one walk; those of other apps wait for that check to end.
     private func lookAtResolved(_ ids: [String]) {
         guard !ids.isEmpty, preferences.collectsIterations, phase == .idle, !collecting, pastesInFlight == 0 else { return }
-        let order = Dictionary(ids.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
-        let found = CaptureIndex(folder: preferences.captureFolderURL).entries()
-            .filter { order[$0.capture.id] != nil && AutoVerify.wants($0.capture, activated: $0.capture.source.app.bundleId) }
-            .sorted { order[$0.capture.id, default: 0] < order[$1.capture.id, default: 0] }
-        let ownPID = ownPID
-        let process = { (bundleId: String) -> pid_t? in
-            NSRunningApplication.runningApplications(withBundleIdentifier: bundleId).first { $0.processIdentifier != ownPID }?.processIdentifier
+        let folder = preferences.captureFolderURL
+        check {
+            let found = await Task.detached { Self.resolvedCaptures(ids, folder: folder) }.value
+            let ownPID = self.ownPID
+            let process = { (bundleId: String) -> pid_t? in
+                NSRunningApplication.runningApplications(withBundleIdentifier: bundleId).first { $0.processIdentifier != ownPID }?.processIdentifier
+            }
+            let next = AutoVerify.nextResolved(found.map(\.capture), running: { process($0) != nil })
+            guard let bundleId = next.captures.first?.source.app.bundleId, let pid = process(bundleId) else { return }
+            self.resolvedWhileCollecting = next.waiting + self.resolvedWhileCollecting.filter { !next.waiting.contains($0) }
+            let ids = Set(next.captures.map(\.id))
+            await self.lookAgain(at: found.filter { ids.contains($0.capture.id) }, pid: pid)
         }
-        let next = AutoVerify.nextResolved(found.map(\.capture), running: { process($0) != nil })
-        guard let bundleId = next.captures.first?.source.app.bundleId, let pid = process(bundleId) else { return }
-        resolvedWhileCollecting = next.waiting + resolvedWhileCollecting.filter { !next.waiting.contains($0) }
-        let sidecars = Dictionary(found.map { ($0.capture.id, $0.url) }, uniquingKeysWith: { first, _ in first })
-        lookAgain(at: next.captures.compactMap { capture in sidecars[capture.id].map { Watched(sidecar: $0, capture: capture) } }, pid: pid)
     }
 
-    private func lookAgain(at watched: [Watched], pid: pid_t) {
-        collecting = true
-        Task { @MainActor in
-            defer {
-                collecting = false
-                let waiting = resolvedWhileCollecting
-                resolvedWhileCollecting = []
-                lookAtResolved(waiting)
-            }
-            try? await Task.sleep(for: AutoVerify.settle)
-            guard preferences.collectsIterations, phase == .idle, ScreenCapture.hasPermission() else { return }
-            // specs/library.md R203, R206: one look per element, as its newest capture, against its latest version.
-            let folder = preferences.captureFolderURL
-            let captures = watched.map(\.capture)
-            let looks = await Task.detached {
-                AutoVerify.looks(at: captures, in: LibraryIndex.load(folder, identical: { _, _ in false }))
-            }.value
-            let byID = Dictionary(watched.map { ($0.capture.id, $0) }, uniquingKeysWith: { first, _ in first })
-            let looked = looks.compactMap { look -> Watched? in
-                guard var item = byID[look.captureID] else { return nil }
-                item.previous = look.previous
-                return item
-            }
-            guard !looked.isEmpty else { return }
-            await collectVersions(of: looked, pid: pid)
+    /// Part of a check (`check`): once the app has had time to draw, one look per element, then the versions it saves.
+    private func lookAgain(at watched: [Watched], pid: pid_t) async {
+        try? await Task.sleep(for: AutoVerify.settle)
+        guard preferences.collectsIterations, phase == .idle, ScreenCapture.hasPermission() else { return }
+        // specs/library.md R203, R206: one look per element, as its newest capture, against its latest version.
+        let folder = preferences.captureFolderURL
+        let captures = watched.map(\.capture)
+        let looks = await Task.detached {
+            AutoVerify.looks(at: captures, in: LibraryIndex.load(folder, identical: { _, _ in false }))
+        }.value
+        let byID = Dictionary(watched.map { ($0.capture.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let looked = looks.compactMap { look -> Watched? in
+            guard var item = byID[look.captureID] else { return nil }
+            item.previous = look.previous
+            return item
         }
+        guard !looked.isEmpty else { return }
+        await collectVersions(of: looked, pid: pid)
     }
 
     /// specs/library.md R204–R206: find each element again, picture its window, and save an after for each that looks
