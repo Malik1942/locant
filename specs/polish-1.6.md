@@ -1,10 +1,10 @@
-# Locant: 1.6.0's smaller changes (the update panel, the update button, a browser's closed door, What's New)
+# Locant: 1.6.0's smaller changes (the update panel, the update button, a browser's closed door, What's New, alerts)
 
 **Status:** Spec written Dec 21, 2026. Malik found all three on the day 1.5.0 shipped and chose the wording and the layout the same
 day, from text mockups. They ship with the Library in 1.6.0.
 
 **Scope of this spec:** the update panel's margins (R239), the update button's name (R240), the row of a browser whose door is closed
-(R241), the words elsewhere (R242), and 1.6.0's What's New page (R243).
+(R241), the words elsewhere (R242), 1.6.0's What's New page (R243), and alerts over a closing overlay (R251).
 
 **Out of scope:** what the update check does; any other Settings row; Dia's row, whose door is a launch flag; a button that opens the
 browser's menu for the user.
@@ -51,6 +51,15 @@ sees 1.6.0's page above 1.5.0's. Malik approved the words Dec 21, 2026.
 The default button is **Open Library** (Return): it closes the window, then opens the Library as the menu does. `square.stack` is
 Help's symbol for the Library, and `hand.point.up.left` Point's (R237).
 
+**R251. No alert over a closing overlay.** Every alert Locant's app state shows runs through the overlay: it orders out at once the
+panels it is still fading (`finishDismissing`, `specs/capture-recovery.md` R111), activates Locant, and runs the alert. Before, the
+update offer (`specs/in-app-update.md` R175), the browser download after an install that failed (R181), and the plain notices (up to
+date, GitHub out of reach, screen capture still not responding) ran without it. One that opened within the 140 ms fade after a session
+ended blocked the deferred orderOut, as the Oct 21 alert did: the invisible panels, above every window and the Dock, took every click
+until the alert was answered. Found by reading the code on Dec 21, 2026, after Malik reported clicks that did nothing; the logs showed
+that report was not Locant (every click reached Claude's window), and no one has met this one in use. The license reminder (R227)
+already ordered the panels out before `LicensePrompt`'s own alert and still does. Numbered after the site's R244–R250.
+
 ## 2. Verification
 
 - Test: the panel's bar runs from 20 pt to 340 pt and Cancel ends at 340 pt, in a 360-pt panel (R239). It fails before the fix.
@@ -58,4 +67,6 @@ Help's symbol for the Library, and `hand.point.up.left` Point's (R237).
 - Test: 1.6.0's page has the two rows, their symbols, no keys, and Open Library; it comes before 1.5.0's (R243).
 - By hand, from a temporary test that renders the real views, in light and dark: the panel while checking, and the Web pages row of a
   closed door beside one that is ready.
+- Test: the app state runs no alert of its own; each goes through the overlay (R251). It reads the source, since showing a real
+  overlay and alert in a test would cover the screen of whoever runs it. It fails before the fix, with the four alerts it finds.
 - The full suite passes.

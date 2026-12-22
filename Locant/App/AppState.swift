@@ -538,8 +538,7 @@ final class AppState {
         }
         alert.addButton(withTitle: "Later")
         alert.addButton(withTitle: "Skip This Version")
-        NSApp.activate()
-        switch alert.runModal() {
+        switch overlay.runAlert(alert) {
         case .alertFirstButtonReturn:
             if place == .ok { install(release, current: current) } else { NSWorkspace.shared.open(release.downloadURL) }
         case .alertThirdButtonReturn: preferences.skippedUpdateVersion = newest
@@ -612,8 +611,7 @@ final class AppState {
         alert.informativeText = reason
         alert.addButton(withTitle: "Download in Browser")
         alert.addButton(withTitle: "Cancel")
-        NSApp.activate()
-        if alert.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(downloadURL) }
+        if overlay.runAlert(alert) == .alertFirstButtonReturn { NSWorkspace.shared.open(downloadURL) }
     }
 
     /// R181 "A swap that didn't happen": the last run started the swap script and quit, and this copy
@@ -643,8 +641,7 @@ final class AppState {
         alert.messageText = message
         alert.informativeText = detail
         alert.addButton(withTitle: "OK")
-        NSApp.activate()
-        alert.runModal()
+        overlay.runAlert(alert)
     }
 
     // MARK: License (specs/license-in-app.md)
@@ -1975,9 +1972,8 @@ final class AppState {
         alert.addButton(withTitle: "Restart Screen Capture")
         alert.addButton(withTitle: "Not Now")
         alert.buttons[1].keyEquivalent = "\u{1b}" // Esc chooses Not Now
-        overlay.finishDismissing() // R111: the alert must not sit under the closing overlay
-        NSApp.activate()
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        // R111: the alert must not sit under the closing overlay; runAlert orders it out first (R251)
+        guard overlay.runAlert(alert) == .alertFirstButtonReturn else { return }
         // Outlives the 3 s re-check (R112); taken down as soon as the re-check ends.
         toast.show(HudText.plain("Restarting screen capture…"), near: rect, life: 15)
         restartingCapture = true
