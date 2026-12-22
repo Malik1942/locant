@@ -2,8 +2,8 @@
 # Casks/locant.rb; scripts/cask.sh fills version and sha256 here after scripts/release.sh, and the
 # file is copied over. Install: brew install Malik1942/locant/locant
 cask "locant" do
-  version "1.4.1"
-  sha256 "6f481463a8ecf5dd6779c0efe9a7ec985098b6568429e442bff841a97204c42b"
+  version "1.5.0"
+  sha256 "84293d6fba33ed86df4e6b832f9291a5cbc570fc8b661cbe177f3543824b4357"
 
   url "https://github.com/Malik1942/locant/releases/download/v#{version}/Locant-#{version}.dmg"
   name "Locant"
