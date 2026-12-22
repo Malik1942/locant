@@ -148,6 +148,15 @@ final class LibraryWindow: NSObject, NSWindowDelegate {
 
     var isOpen: Bool { window?.isVisible ?? false }
 
+    /// R199, R254: how the window comes forward. The Dock step is for an accessory Locant that is already active, as after a
+    /// reopen: activating it again does not move the menu bar. A click in the menu leaves Locant not active, and the Dock step
+    /// would hand the Dock the activation the click gave, so Locant is activated at once.
+    enum Activation: Equatable { case now, dockFirst }
+
+    nonisolated static func activation(regular: Bool, active: Bool) -> Activation {
+        !regular && active ? .dockFirst : .now
+    }
+
     func show() {
         model.reload()
         let opening = window == nil
@@ -159,12 +168,15 @@ final class LibraryWindow: NSObject, NSWindowDelegate {
             created.setFrameAutosaveName("LocantLibrary")
             window = created
         }
-        // R199: a Dock icon and a place in ⌘Tab while it is open.
-        if NSApp.activationPolicy() == .regular {
+        // R199: a Dock icon and a place in ⌘Tab while it is open. R254: read whether Locant is active before the change.
+        let regular = NSApp.activationPolicy() == .regular
+        let way = Self.activation(regular: regular, active: NSApp.isActive)
+        if !regular { NSApp.setActivationPolicy(.regular) }
+        switch way {
+        case .now:
             NSApp.activate()
             window?.makeKeyAndOrderFront(nil)
-        } else {
-            NSApp.setActivationPolicy(.regular)
+        case .dockFirst:
             window?.makeKeyAndOrderFront(nil)
             // After the change macOS keeps the menu bar of the app that was in front, though Locant is active, until Locant
             // is activated again: activating the Dock first, then Locant, gives Locant's menus (R199, tried Dec 20).

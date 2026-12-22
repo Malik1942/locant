@@ -172,6 +172,17 @@ that; activating the Dock first and Locant 0.1 s later does, so the window does 
 close, the policy goes back to accessory and the app that was in front gets its menus back; nothing else came forward.
 Closing with Help or Settings open was not tried.
 
+**R254. In front from the menu.** Chosen from the menu bar, the Library opens in front of the app that was in front, with
+Locant's menus in the menu bar, the first time after launch and every time after. Fixed in 1.6.0 before release.
+
+Found Dec 22, 2026, with Malik's clicks on a Release build of R253: twice the window came up behind Claude, and the Dock,
+not Locant, was the active app 0.3 s and 1 s after the click; the window took a click to come forward. R199's Dock step was
+tried only with a reopen event, which makes Locant active before the window opens. A click in the menu does not: Locant is
+not active, and activating the Dock hands the Dock the activation the click gave Locant, so macOS 26 can refuse Locant's
+own request 0.1 s later. So the Dock step is taken only when Locant is already active as the policy changes (a reopen, a
+click in Help or Settings), where it moves the menus. When Locant is not active, it is activated right after the change:
+becoming the active app then is a change of the active app, which is what moves the menu bar.
+
 **R200. Settings › Captures.** No new tab. The first group gets the header "Library", as "Web pages" has one:
 1. **Save to**, **Organize**: as today.
 2. **Save a version when your app changes** (was "Recapture when your app changes", in the second group). Same preference,
@@ -298,7 +309,8 @@ pointing here. The MCP tools' texts do not change further (R219 changed them).
 
 - **New:** `Locant/Library/ElementIdentity.swift` (R201, R202), `LibraryIndex.swift` (elements and versions from sidecars),
   `LibraryWindow.swift` (the window, R199), `LibraryView.swift` (R189–R191, R194), `ElementPage.swift` (R192),
-  `LibraryTokens.swift` (R196, R197), `LibraryExport.swift` (R193), and a test file for the first two and the last.
+  `LibraryTokens.swift` (R196, R197), `LibraryExport.swift` (R193), and a test file for the first two and the last;
+  `LibraryWindowTests.swift` for R254.
 - **Changed:** `ElementRefinder.swift`, `AutoVerify.swift`, `ImageDiff.swift`, `ScreenCapture.swift` (R203–R206),
   `IterationStore.swift`, `Capture.swift`, `schema/capture.schema.json` (`match`, `devServerRoot`), `Lifecycle.swift` (R207),
   `MCPServer.swift` (R203), `AppState.swift`, `LocantApp.swift`, `SettingsView.swift`, `HelpView.swift`, and R209's documents.
@@ -328,6 +340,8 @@ Each step is a green build and its own commit or two. A step that overruns takes
 - `LibraryExport`: size, and that no note text is drawn.
 - `AutoVerify.process(among:windows:)`: of several processes with one bundle ID, the one with the frontmost window on screen;
   windows of other layers and other apps do not count; with none on screen, the first (R252).
+- `LibraryWindow.activation(regular:active:)`: a regular Locant is activated; an accessory Locant that is active takes the
+  Dock step; one that is not active, as after a click in the menu, is activated at once (R254).
 
 **On the Mac, by hand.** Tell Malik before a run that takes the mouse.
 1. **Malik's folder, read only:** 59 elements plus what is new since Dec 17, and the three joins of R201.
@@ -340,6 +354,8 @@ Each step is a green build and its own commit or two. A step that overruns takes
 5. **The window** beside the approved pictures, light and dark, at 1200×760 and 760×480, on macOS 26 and in the macOS 15
    fallback, with a pink system accent (the blue stays), Reduce Motion, Increase Contrast, and VoiceOver.
 6. **Open and close:** the three ways in, the Dock icon coming and going, and Point over the open Library.
+   From the menu bar with a real click, right after launch and once more, with another app in front: the Library is in
+   front at once, with Locant's menus (R254).
 7. **200 captures:** the list opens in under half a second and scrolls without a hitch.
 
 ## 10. Decided Dec 20, 2026
