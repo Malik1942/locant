@@ -324,6 +324,14 @@ a crash loses at most the open note. One new optional key in the schema, which s
 - Retention, pins, organization, and Finder tags apply to each mark as to any capture. Recapture keeps watching the newest capture,
   so today it would watch the last mark only; `specs/library.md` R203 is what changes that.
 
+**R253. A mark has its page.** A mark's capture gets its page's address from the element clicked, as Point's does: the window's
+accessibility gives no address, so `ContextCollector` leaves it empty, and Point fills it from the element's page (v0.8). The mode
+rule for local pages reads it (a mark on `localhost` is fix), R218's text shows it, R166's dev-server fallback needs it, and
+`specs/library.md` R203 looks only at fix captures. Fixed in 1.6.0. In 1.5.0 every mark was written without it: on a local page a
+mark was a reference capture, with no URL line and never a version. Found Dec 21, 2026, in the real-screen walk of the Library:
+three marks on a page served from 127.0.0.1 came out reference, with no address, beside a Point capture of the same page that was
+fix with its address. Malik's own six marks of Dec 19, in Claude, have none; his 66 Point captures there all have one.
+
 ## 4. Cut leaves, and the keys move
 
 **R220. Cut is removed,** not hidden: the action, its ring segment, menu item, hotkey, hint, Help row, overlay mode, and
@@ -392,6 +400,8 @@ clamped, gone, two matches, the marked size); R215's note on the number (32 char
 its four states, Clear and Undo before and after 6 s, a row's ✕ on the last mark, and files going to the Trash only after 6 s; R218's text for one app, two pages, two apps, and mixed modes; one mark equals Point's payload byte for
 byte; old sidecars and `round` decode; `latest_capture` on a round, on a single capture, and on a round with a mark removed; R221 for a
 fresh Mac, a recorded Point key, a recorded ⌃⌥1, and a stored Cut key.
+R253: a mark's context takes its page's address from the clicked element, keeps the window's when the element has none, and a mark
+on a local page is then fix.
 
 **On the Mac, by hand.** Tell Malik before a run that takes the mouse.
 1. **A page longer than the window, and a second page,** in Chrome and Dia: five marks, scroll, follow a link with Open, mark again, follow one with a double-click, go back with ⌘[, finish. The numbers return to the right elements and the payload is in order.

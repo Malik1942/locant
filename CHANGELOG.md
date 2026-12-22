@@ -11,6 +11,7 @@ Every release is a signed, notarized `Locant.dmg` on [GitHub Releases](https://g
 - **Settings › General: Check Now is Update.** It does what Check Now did: asks for the newest version at once.
 - **Settings › Captures › Web pages: a browser whose JavaScript from Apple Events is off says Off,** with where to turn it on under its name, instead of an orange mark and a menu path squeezed onto its own line.
 - **An alert can no longer leave the screen unclickable.** If the update alert, or a notice such as "Locant is up to date", opened in the moment a capture was closing, the capture's invisible layer could stay above every window and take every click until the alert was answered. Every alert now closes that layer first, as the screen-capture alert already did. No one has reported meeting it.
+- **Annotate marks carry their page.** A mark on a web page now has the page's address, as a Point capture does, so a mark on your local site is treated as your own work, as Point treats it: your dev server's folder, source lines when they are found, and new versions in the Library. In 1.5.0 marks were saved without it.
 - **The update panel keeps its margins.** While an update downloaded and was checked, the bar and Cancel ran to the panel's right edge.
 
 ## 1.5.0 (2026-12-21)

@@ -659,7 +659,7 @@ final class AnnotateSession {
             let isNormalWindow = (window?.layer ?? 0) == 0
             let title: ContextCollector.WindowTitle = isNormalWindow ? .focused : .known(snapshot.flatMap(Self.windowTitle(in:)))
             let reader = reader
-            let context = Task { await ContextCollector.collect(reader: reader, pid: pid, windowTitle: title) }
+            let context = Task { Self.markContext(await ContextCollector.collect(reader: reader, pid: pid, windowTitle: title), page: snapshot) }
             let id = round.startMark()
             let item = Live(id: id, element: element, snapshot: snapshot, point: point, pid: pid, windowID: window?.windowID ?? 0,
                             windowTitle: snapshot.flatMap(Self.windowTitle(in:)), picture: picture, context: context)
@@ -679,6 +679,14 @@ final class AnnotateSession {
             guard turn == generation, round.open?.id == id else { return }
             edit(item, turn: turn)
         }
+    }
+
+    /// R253: a mark's context with its page's address, which the window does not give: Point fills it the same way (v0.8).
+    /// The localhost rule of mode inference reads it, and R218's text shows it.
+    nonisolated static func markContext(_ collected: CaptureContext?, page snapshot: ElementSnapshot?) -> CaptureContext? {
+        guard var context = collected else { return nil }
+        if let url = snapshot?.url { context.source.url = url }
+        return context
     }
 
     private static func windowTitle(in snapshot: ElementSnapshot) -> String? {
