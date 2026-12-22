@@ -108,6 +108,8 @@ final class ElementRefinderTests: XCTestCase {
         XCTAssertFalse(ElementRefinder.samePage("http://localhost:5173/recipes", "http://127.0.0.1:5173/recipes"))
         XCTAssertFalse(ElementRefinder.samePage("http://localhost:5173/#/recipes", "http://localhost:5173/#/settings"), "a route in the fragment counts")
         XCTAssertFalse(ElementRefinder.samePage("http://localhost:5173/#!/a", "http://localhost:5173/#!/b"))
+        XCTAssertTrue(ElementRefinder.samePage("http://localhost:5173/#/items?id=1", "http://localhost:5173/#/items?id=2"),
+                      "a route's query is ignored, as the Library ignores it (R201)")
         XCTAssertTrue(ElementRefinder.samePage(nil, nil))
         XCTAssertFalse(ElementRefinder.samePage("http://localhost:5173/", nil))
     }

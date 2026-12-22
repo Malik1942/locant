@@ -58,21 +58,19 @@ enum ElementRefinder {
 
     // MARK: The page (R201, R204)
 
-    /// One page: the same host and port, and the same path, a trailing slash aside. The query and a plain fragment are
-    /// ignored; a fragment that begins `#/` or `#!` is a route and counts. Two addresses that are both nil are one app.
+    /// One page: the same host and port, and the page the Library joins by (`ElementIdentity.page`): the same path, a
+    /// trailing slash aside, and the same route, a fragment that begins `#/` or `#!`. The query, a route's included, and a
+    /// plain fragment are ignored. Two addresses that are both nil are one app.
     static func samePage(_ a: String?, _ b: String?) -> Bool {
         guard let a, let b else { return a == nil && b == nil }
         return pageKey(a) == pageKey(b)
     }
 
+    /// The Library and the look again read a page by one rule: a route's query counted here and not there, so an element
+    /// that joined as one page was never found again once the query changed (Dec 21).
     private static func pageKey(_ address: String) -> [String] {
-        guard let parts = URLComponents(string: address) else { return [address] }
-        var path = parts.path
-        while path.count > 1, path.hasSuffix("/") { path.removeLast() }
-        if path.isEmpty { path = "/" }
-        let fragment = parts.fragment ?? ""
-        let route = fragment.hasPrefix("/") || fragment.hasPrefix("!") ? fragment : ""
-        return [parts.host ?? "", parts.port.map(String.init) ?? "", path, route]
+        guard let parts = URLComponents(string: address), let page = ElementIdentity.page(of: address) else { return [address] }
+        return [parts.host ?? "", parts.port.map(String.init) ?? "", page]
     }
 
     // MARK: On screen and on top (R204)

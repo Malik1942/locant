@@ -203,7 +203,7 @@ Each mark of an Annotate round is a capture and is read like any other.
   contains the other. On Dec 21 two buttons with no id or class inside one `#toolbar` were one element.
 - Two captures with different identifiers, DOM ids, or source files never match by anything weaker. Different lines of one
   file may: an edit above moves the line.
-- A page is the URL's path. Port, query, and a plain fragment are ignored; a fragment that begins `#/` or `#!` counts.
+- A page is the URL's path. Port, query (a route's too), and a plain fragment are ignored; a fragment that begins `#/` or `#!` counts.
 - A path in a worktree (`.claude/worktrees/<name>/`, `.worktrees/<name>/`, or a folder whose `.git` is a file) is read as
   the same path in its repository.
 
