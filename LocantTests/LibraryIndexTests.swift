@@ -304,6 +304,35 @@ final class LibraryIndexTests: XCTestCase {
         XCTAssertEqual(LibraryIndex.stage([(old, CGSize(width: 300, height: 100))]).pictures, [CGRect(x: 0, y: 0, width: 150, height: 50)])
     }
 
+    // MARK: Source (R192)
+
+    // A sidecar's source path opens in its app only when opening cannot run it.
+    func testASourceClickOpensOnlyWhatCannotRun() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "source-click-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func file(_ name: String, executable: Bool = false) throws -> URL {
+            let url = folder.appending(path: name)
+            try Data("x".utf8).write(to: url)
+            if executable { try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path) }
+            return url
+        }
+        XCTAssertEqual(SourceClick.action(for: try file("Card.tsx")), .open)
+        XCTAssertEqual(SourceClick.action(for: try file("Bar.swift")), .open)
+        XCTAssertEqual(SourceClick.action(for: try file("App.vue")), .open, "a type no app claims opens as before")
+        XCTAssertEqual(SourceClick.action(for: try file("run.command")), .showInFinder, "Terminal runs it")
+        XCTAssertEqual(SourceClick.action(for: try file("serve.py")), .showInFinder, "a launcher may run it")
+        XCTAssertEqual(SourceClick.action(for: try file("Shell.terminal")), .showInFinder)
+        XCTAssertEqual(SourceClick.action(for: try file("tool", executable: true)), .showInFinder)
+        let app = folder.appending(path: "Thing.app")
+        try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+        XCTAssertEqual(SourceClick.action(for: app), .showInFinder)
+        let link = folder.appending(path: "Link.swift")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: try file("Real.swift"))
+        XCTAssertEqual(SourceClick.action(for: link), .open, "a link is read through")
+        XCTAssertEqual(SourceClick.action(for: folder.appending(path: "Gone.swift")), .nothing)
+    }
+
     // MARK: Move to Trash (R193)
 
     func testAnAfterGoesAloneAndLeavesTheSidecar() throws {

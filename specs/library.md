@@ -89,7 +89,7 @@ match leaves, and a day with nothing left leaves with it.
   one version the stage shows it alone and the modes are hidden.
 - **The strip** holds every version, as in the list. A click picks the right one, ⌥-click the left one; ← and → move the
   picked one.
-- **The info column,** 288 pt: the name, "6 versions", First, Latest, Source (a click opens the file where it is), and,
+- **The info column,** 288 pt: the name, "6 versions", First, Latest, Source (a click opens the file where it is; one that opening would run, such as an app, an executable, or a script, is shown in Finder instead), and,
   when the version recorded one, its code change ("3 files, +12 −4"); web captures record none today. Below, the notes, newest
   first, each with the number of the version it was written on. The column hides when the window is narrower than 960 pt.
 

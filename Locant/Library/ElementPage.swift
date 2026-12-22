@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// specs/library.md R192: one element, two of its versions compared on the stage, every version in the strip, and what is
 /// known about it in the info column. The comparison canvas came from the Before & After window (R35).
@@ -363,12 +364,21 @@ private struct InfoColumn: View {
         }
     }
 
-    /// R192: a click on Source opens the file where it is.
+    /// R192: a click on Source opens the file where it is, or shows it in Finder when opening would run it (`SourceClick`).
     @ViewBuilder
     private func source(_ line: String) -> some View {
-        // No check that the file is there: a project in Documents can make that wait on a permission; a missing file opens nothing.
+        // No check while drawing: a project in Documents can make that wait on a permission. The click looks, off the main actor.
         if let file = element.sourceFile, file.hasPrefix("/") {
-            Button { NSWorkspace.shared.open(URL(filePath: file)) } label: {
+            Button {
+                let url = URL(filePath: file)
+                Task {
+                    switch await Task.detached(operation: { SourceClick.action(for: url) }).value {
+                    case .open: NSWorkspace.shared.open(url)
+                    case .showInFinder: NSWorkspace.shared.activateFileViewerSelecting([url])
+                    case .nothing: break
+                    }
+                }
+            } label: {
                 Text(line).font(LibraryTokens.mono).underline()
             }
             .buttonStyle(.plain)
@@ -376,5 +386,23 @@ private struct InfoColumn: View {
         } else {
             Text(line).font(LibraryTokens.mono)
         }
+    }
+}
+
+/// specs/library.md R192: what a click on Source does with its file. The path comes from a sidecar, which anyone can
+/// write, and opening a file in its app can run it: an app or another package, a file marked executable, a script Terminal
+/// or a launcher runs, Terminal settings. Those are shown in Finder instead; a missing file does nothing.
+enum SourceClick: Equatable {
+    case open, showInFinder, nothing
+
+    nonisolated static func action(for url: URL) -> SourceClick {
+        let url = url.resolvingSymlinksInPath()
+        guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isExecutableKey, .contentTypeKey]) else { return .nothing }
+        let runs = [UTType.shellScript, UTType("com.apple.terminal.settings")].compactMap { $0 }
+        let type = values.contentType ?? UTType(filenameExtension: url.pathExtension)
+        guard values.isRegularFile == true, values.isExecutable != true, !runs.contains(where: { type?.conforms(to: $0) == true }) else {
+            return .showInFinder
+        }
+        return .open
     }
 }
