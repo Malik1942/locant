@@ -204,10 +204,17 @@ final class LibraryWindow: NSObject, NSWindowDelegate {
         created.toolbar = NSToolbar(identifier: "LocantLibrary")
         created.toolbarStyle = .unified
         created.isReleasedWhenClosed = false
-        created.contentMinSize = LibraryTokens.windowMinimum
         let hosting = NSHostingView(rootView: root)
         hosting.sceneBridgingOptions = []
+        // R255: left to measure the list for the window's size, the hosting view did so on every layout, so on every frame of
+        // the hover spring. It measures nothing; the minimum is two fixed constraints below the title bar row, where SwiftUI
+        // put it. (With no sizing options the hosting view sets the window's contentMinSize to zero once shown.)
+        hosting.sizingOptions = []
         created.contentView = hosting
+        NSLayoutConstraint.activate([
+            hosting.safeAreaLayoutGuide.widthAnchor.constraint(greaterThanOrEqualToConstant: LibraryTokens.windowMinimum.width),
+            hosting.safeAreaLayoutGuide.heightAnchor.constraint(greaterThanOrEqualToConstant: LibraryTokens.windowMinimum.height),
+        ])
         return created
     }
 

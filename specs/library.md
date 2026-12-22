@@ -183,6 +183,19 @@ own request 0.1 s later. So the Dock step is taken only when Locant is already a
 click in Help or Settings), where it moves the menus. When Locant is not active, it is activated right after the change:
 becoming the active app then is a change of the active app, which is what moves the menu bar.
 
+**R255. Light to hover.** The hosting view measures nothing of the SwiftUI content for the window's size. The minimum is
+two fixed constraints: 760 by 480 below the title bar row, 760 by 546 for the whole window, as before. Fixed in 1.6.0 before
+release.
+
+Found Dec 22, 2026, after Malik felt the list lag. `sample` at 2 ms on a Release build, with the same scripted open, scroll
+and hover on a copy of his captures: while hovering, the main thread was busy 29–31% of the time, and about half of that was
+`NSHostingView` measuring the whole list, the header's choice of how many projects fit included, to set the window's
+minimum and maximum size. It does that on every layout, so on every frame of the hover spring. With the hosting view's
+`sizingOptions` empty, hovering took 5% and scrolling 18–19% (from 25–31%), and the window after opening and after scrolling
+was the same to the byte. With no sizing options the hosting view also sets the window's `contentMinSize` to zero once the
+window shows, so the window could be dragged down to 302 by 202; the two constraints keep the old minimum, checked by
+dragging the right and bottom edges on the screen.
+
 **R200. Settings › Captures.** No new tab. The first group gets the header "Library", as "Web pages" has one:
 1. **Save to**, **Organize**: as today.
 2. **Save a version when your app changes** (was "Recapture when your app changes", in the second group). Same preference,
@@ -310,7 +323,7 @@ pointing here. The MCP tools' texts do not change further (R219 changed them).
 - **New:** `Locant/Library/ElementIdentity.swift` (R201, R202), `LibraryIndex.swift` (elements and versions from sidecars),
   `LibraryWindow.swift` (the window, R199), `LibraryView.swift` (R189–R191, R194), `ElementPage.swift` (R192),
   `LibraryTokens.swift` (R196, R197), `LibraryExport.swift` (R193), and a test file for the first two and the last;
-  `LibraryWindowTests.swift` for R254.
+  `LibraryWindowTests.swift` for R254 and R255.
 - **Changed:** `ElementRefinder.swift`, `AutoVerify.swift`, `ImageDiff.swift`, `ScreenCapture.swift` (R203–R206),
   `IterationStore.swift`, `Capture.swift`, `schema/capture.schema.json` (`match`, `devServerRoot`), `Lifecycle.swift` (R207),
   `MCPServer.swift` (R203), `AppState.swift`, `LocantApp.swift`, `SettingsView.swift`, `HelpView.swift`, and R209's documents.
@@ -342,6 +355,8 @@ Each step is a green build and its own commit or two. A step that overruns takes
   windows of other layers and other apps do not count; with none on screen, the first (R252).
 - `LibraryWindow.activation(regular:active:)`: a regular Locant is activated; an accessory Locant that is active takes the
   Dock step; one that is not active, as after a click in the menu, is activated at once (R254).
+- `LibraryWindow.makeWindow`: the hosting view measures nothing for the window's size, and two constraints on its safe area
+  hold `LibraryTokens.windowMinimum` (R255).
 
 **On the Mac, by hand.** Tell Malik before a run that takes the mouse.
 1. **Malik's folder, read only:** 59 elements plus what is new since Dec 17, and the three joins of R201.
@@ -356,7 +371,8 @@ Each step is a green build and its own commit or two. A step that overruns takes
 6. **Open and close:** the three ways in, the Dock icon coming and going, and Point over the open Library.
    From the menu bar with a real click, right after launch and once more, with another app in front: the Library is in
    front at once, with Locant's menus (R254).
-7. **200 captures:** the list opens in under half a second and scrolls without a hitch.
+7. **200 captures:** the list opens in under half a second, scrolls without a hitch, and keeps up with the pointer along a
+   row of versions (R255). Dragged by its right and bottom edges, the window stops at 760 by 546 (R255).
 
 ## 10. Decided Dec 20, 2026
 
