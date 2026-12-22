@@ -90,7 +90,7 @@ struct LibraryIndex: Sendable, Equatable {
             .filter { $0.capture.mode == .fix }
             .compactMap { source in formatter.date(from: source.capture.createdAt).map { (source, $0) } }
             .sorted { $0.date != $1.date ? $0.date < $1.date : $0.source.capture.id < $1.source.capture.id }
-        let projects = Self.projects(of: dated.map(\.source.capture), paths: paths)
+        let projects = Self.projects(of: dated.map { ($0.source.capture, $0.date) }, paths: paths)
         let handles = dated.enumerated().map { index, item in
             ElementIdentity.handles(of: item.source.capture, project: projects[index], paths: paths)
         }
@@ -203,22 +203,26 @@ struct LibraryIndex: Sendable, Equatable {
     }
 
     /// R202: a page's project is the folder its dev server ran in, else the repository of its source hint's file, else that
-    /// of another capture from the same host and port, else the host and port. An app's is its project folder; nil
-    /// leaves the app to stand for it. Folders are read through their worktrees.
-    static func projects(of captures: [Capture], paths: Paths) -> [String?] {
-        var found: [String?] = captures.map { capture in
+    /// of the capture nearest in time from the same host and port, else the host and port. An app's is its project folder;
+    /// nil leaves the app to stand for it. Folders are read through their worktrees. Most projects run on 5173 or 3000:
+    /// the newest project on a port took every older capture there (Dec 21).
+    static func projects(of captures: [(capture: Capture, date: Date)], paths: Paths) -> [String?] {
+        var found: [String?] = captures.map { capture, _ in
             guard capture.source.url != nil else { return capture.source.projectRoot.map(paths.repositoryPath) }
             if let root = capture.source.devServerRoot { return paths.repositoryPath(root) }
             let files = [capture.element?.sourceHint?.places.first?.file, capture.element?.component?.source?.file].compactMap { $0 }
             return files.filter { $0.hasPrefix("/") }.lazy.compactMap(paths.repository(of:)).first
         }
-        var byHost: [String: String] = [:]
-        for (capture, project) in zip(captures, found) {
-            if let url = capture.source.url, let host = ElementIdentity.hostAndPort(of: url), let project { byHost[host] = project }
+        var byHost: [String: [(date: Date, project: String)]] = [:]
+        for ((capture, date), project) in zip(captures, found) {
+            if let url = capture.source.url, let host = ElementIdentity.hostAndPort(of: url), let project {
+                byHost[host, default: []].append((date, project))
+            }
         }
-        for (index, capture) in captures.enumerated() where found[index] == nil {
+        for (index, (capture, date)) in captures.enumerated() where found[index] == nil {
             guard let url = capture.source.url, let host = ElementIdentity.hostAndPort(of: url) else { continue }
-            found[index] = byHost[host] ?? host
+            let nearest = byHost[host]?.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
+            found[index] = nearest?.project ?? host
         }
         return found
     }

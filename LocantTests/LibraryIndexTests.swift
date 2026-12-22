@@ -138,6 +138,20 @@ final class LibraryIndexTests: XCTestCase {
                        "localhost:3000")
     }
 
+    // R202: most projects run on 5173 or 3000, so a capture borrows the project of the one nearest in time on its port,
+    // not the newest: the newest took every older capture there (Dec 21).
+    func testAPageBorrowsTheProjectNearestInTimeOnItsPort() {
+        let index = build([
+            source("20261201-090000-aaaa", at: "2026-12-01T09:00:00-08:00", element: element(identifier: "a"), url: "http://localhost:5173/"),
+            source("20261202-090000-bbbb", at: "2026-12-02T09:00:00-08:00", element: element(identifier: "b"), url: "http://localhost:5173/",
+                   devServerRoot: "/Users/m/portfolio"),
+            source("20261219-090000-cccc", at: "2026-12-19T09:00:00-08:00", element: element(identifier: "c"), url: "http://localhost:5173/"),
+            source("20261220-090000-dddd", at: "2026-12-20T09:00:00-08:00", element: element(identifier: "d"), url: "http://localhost:5173/",
+                   devServerRoot: "/Users/m/tearsheet"),
+        ])
+        XCTAssertEqual(index.elements.map(\.project), ["tearsheet", "tearsheet", "portfolio", "portfolio"])
+    }
+
     func testTheProjectOfAnApp() {
         XCTAssertEqual(build([source("20261211-090000-aaaa", at: "2026-12-11T09:00:00-08:00")]).elements.first?.project, "Oryne")
     }

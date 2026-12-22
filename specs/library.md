@@ -212,8 +212,8 @@ wrong join. Splitting one element in two is the accepted cost; joining two is no
 
 **R202. The project of a web page.** `source.projectRoot` is empty in all 48 web captures. The folder the dev server runs in
 is already found for hints (R166); it is now written as `source.devServerRoot`, a new optional key in the schema. The
-payload does not change. For older captures: the repository of the source hint's file, else that of another capture from
-the same host and port, else the host and port.
+payload does not change. For older captures: the repository of the source hint's file, else that of the capture nearest in
+time from the same host and port (most projects share 5173 or 3000), else the host and port.
 
 ## 5. When a version is saved
 
