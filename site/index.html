@@ -517,10 +517,16 @@
   .anno .row b { flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--frame); }
   .anno .row .l { flex: 1; }
   /* a mark: 2 px of the accent with 6 px corners, a little outside the element */
-  .anno .m { position: relative; justify-self: start; padding: 4px; margin: -6px; border: 2px solid var(--accent); border-radius: 6px; }
+  .anno .m { position: relative; justify-self: start; padding: 6px; margin: -6px; border-radius: 6px; }
+  /* the frame is its own layer, so it can land (R249) without moving what it frames */
+  .anno .m::before { content: ""; position: absolute; inset: 0; border: 2px solid var(--accent); border-radius: 6px; pointer-events: none; }
   .anno .m.wide { justify-self: stretch; }
+  .anno .m::before { transition: opacity .12s ease, transform .3s cubic-bezier(.2,.7,.2,1); }
+  .anno .m .n { transition: opacity .2s ease .12s; }
+  .anno.run .m:not(.on)::before { opacity: 0; transform: scale(1.04); }
+  .anno.run .m:not(.on) .n { opacity: 0; transition-delay: 0s; }
   .anno .m .n {
-    position: absolute; left: -2px; bottom: calc(100% + 6px); display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 7px;
+    position: absolute; left: 0; bottom: calc(100% + 4px); display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 7px;
     background: rgba(40,40,43,.84); border: 1px solid rgba(255,255,255,.12); border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.28);
     color: #f5f5f7; font-size: 12px; white-space: nowrap;
   }
@@ -531,7 +537,18 @@
     color: #f5f5f7; font-size: 12px; font-weight: 500; white-space: nowrap;
   }
   .anno .bar .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 8px; }
-  .anno .bar span { display: inline-flex; align-items: center; gap: 6px; height: 23px; padding: 0 10px; border-radius: 980px; }
+  .anno .bar > span { display: inline-flex; align-items: center; gap: 6px; height: 23px; padding: 0 10px; border-radius: 980px; }
+  .anno .bar .fill { gap: 7px; }
+  .anno .bar .count b { display: inline-block; font-weight: inherit; }
+  .anno .bar .count b.bump { animation: bump .25s cubic-bezier(.2,.7,.2,1); }
+  @keyframes bump { from { transform: translateY(4px); opacity: .3; } }
+  /* the round's first state (R216): the dot, what to do, and ✕ */
+  .anno .bar .hint, .anno .bar .x { display: none; }
+  .anno.empty .bar .hint, .anno.empty .bar .x { display: inline-flex; }
+  .anno.empty .bar .count, .anno.empty .bar .fill, .anno.empty .bar .clear { display: none; }
+  .anno .bar .hint { padding: 0 4px 0 0; font-weight: 400; }
+  .anno .bar .x { padding: 0 9px; }
+  .anno .bar .x svg { stroke-width: 1.8; }
   .anno .bar .fill { background: rgba(255,255,255,.14); }
   .anno .bar .key { color: rgba(235,235,245,.6); font-weight: 400; }
   .anno .bar svg { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -831,7 +848,7 @@ Library" style="left:70.000%;top:16.000%;width:19.531%;height:65.887%">
             <div class="m wide"><span class="n"><b>3</b>remove this row</span><div class="row"><b></b><span class="l"></span></div></div>
           </div>
         </div>
-        <div class="bar"><i class="dot"></i><span>3 marks <svg viewBox="0 0 10 10"><path d="M2 6.5 5 3.5 8 6.5"/></svg></span><span class="fill">Copy <span class="key">⌘↩</span></span><span>Clear</span></div>
+        <div class="bar"><i class="dot"></i><span class="hint">Click to mark, double-click to open</span><span class="x"><svg viewBox="0 0 10 10"><path d="M2.5 2.5 7.5 7.5M7.5 2.5 2.5 7.5"/></svg></span><span class="count"><b>3 marks</b> <svg viewBox="0 0 10 10"><path d="M2 6.5 5 3.5 8 6.5"/></svg></span><span class="fill">Copy <span class="key">⌘↩</span></span><span class="clear">Clear</span></div>
       </div>
       <div class="sect-head" style="margin: 0;">
         <h2>Annotate</h2>
@@ -1555,6 +1572,32 @@ Library" style="left:70.000%;top:16.000%;width:19.531%;height:65.887%">
       }, function () { location.href = a.href; });
     });
   });
+})();
+
+// Annotate's picture (specs/site-annotate.md R249): a round plays once when half of it is on screen and rests on the finished
+// picture; the pointer entering it, or a tap, plays it again. Drawn empty until then, so it never shows the end and clears it.
+// Reduce motion, or no script: the finished picture only.
+(function () {
+  var pic = document.querySelector('.anno');
+  if (!pic || !('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var marks = pic.querySelectorAll('.m'), count = pic.querySelector('.bar .count b'), played = false, playing = false;
+  function empty() { pic.classList.add('run', 'empty'); marks.forEach(function (m) { m.classList.remove('on'); }); }
+  function land(i) {
+    marks[i].classList.add('on'); pic.classList.remove('empty');
+    count.textContent = (i + 1) + (i ? ' marks' : ' mark');
+    count.classList.remove('bump'); void count.offsetWidth; count.classList.add('bump');
+  }
+  function play() {
+    if (playing) return; playing = played = true; empty();
+    [700, 1500, 2300].forEach(function (t, i) { setTimeout(function () { land(i); }, t); });
+    setTimeout(function () { pic.classList.remove('run'); playing = false; }, 2800);
+  }
+  empty();
+  var io = new IntersectionObserver(function (en) { if (en[0].isIntersecting) { io.disconnect(); setTimeout(play, 300); } }, { threshold: 0.5 });
+  io.observe(pic);
+  function again() { if (played) play(); }
+  pic.addEventListener('mouseenter', again);
+  pic.addEventListener('click', again);
 })();
 
 // Scroll: each block rises in once as it enters the viewport. Without JS nothing is hidden.
