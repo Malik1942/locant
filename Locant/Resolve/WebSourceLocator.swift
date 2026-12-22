@@ -25,10 +25,10 @@ struct WebBrowser: Sendable, Equatable, Identifiable {
 
     var id: String { name }
 
-    /// How to open the door, as Settings says it.
+    /// How to open the door, as Settings says it (specs/polish-1.6.md R241: the browser first, then where).
     var instruction: String {
         switch door {
-        case .menu(let path): "Turn on \(path) in \(name)"
+        case .menu(let path): "In \(name), turn on \(path)"
         case .launchFlag: "\(name) has to be opened from here"
         }
     }

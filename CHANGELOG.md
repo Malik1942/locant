@@ -8,6 +8,9 @@ Every release is a signed, notarized `Locant.dmg` on [GitHub Releases](https://g
 - **Pointing at an element again saves a version of it.** Captures of one element join by its identifier, then its source line, its DOM id, or its label, on the same page. An identical picture joins your note to the last version instead.
 - **A version is the element itself or nothing.** After your agent marks a capture done, or when your app comes forward, Locant finds the element only by its identifier, DOM id, or label on its page, never by something nearby, and pictures it from its own window, so a window on top can't get in. A minimized window, one on another Space, or one covered entirely is skipped, since nothing tells a stale picture from a fresh one. Afters saved by the old rule, most of them wrong, stay on disk but are not shown.
 - **Versions stay.** The retention sweep keeps every capture of an element with two or more versions. In Settings › Captures, the first group is now Library: Keep captures is Keep single captures, and Recapture when your app changes is Save a version when your app changes. Help's Before & after row is Library, with Open.
+- **Settings › General: Check Now is Update.** It does what Check Now did: asks for the newest version at once.
+- **Settings › Captures › Web pages: a browser whose JavaScript from Apple Events is off says Off,** with where to turn it on under its name, instead of an orange mark and a menu path squeezed onto its own line.
+- **The update panel keeps its margins.** While an update downloaded and was checked, the bar and Cancel ran to the panel's right edge.
 
 ## 1.5.0 (2026-12-21)
 

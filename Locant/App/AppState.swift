@@ -496,7 +496,7 @@ final class AppState {
         }
     }
 
-    /// The daily check, or Settings › General "Check Now" (`manual`), which ignores the daily
+    /// The daily check, or Settings › General "Update" (`manual`), which ignores the daily
     /// limit and the skipped version and always answers with an alert (R47).
     func checkForUpdates(manual: Bool) async {
         // R177: while an install is under way, a second Install button would do nothing.

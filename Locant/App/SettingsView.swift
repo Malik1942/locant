@@ -157,7 +157,7 @@ struct GeneralSettings: View {
     /// The two grants Locant needs, re-read while the window is open so a change in System Settings shows at once.
     @State private var accessibilityGranted = AccessibilityReader.isTrusted(prompt: false)
     @State private var screenRecordingGranted = ScreenCapture.hasPermission()
-    /// Check Now in flight; the button waits for the answer.
+    /// Update in flight; the button waits for the answer.
     @State private var checking = false
     /// Copy reads "Copied" for two seconds after the click.
     @State private var copiedDiagnostics = false
@@ -202,7 +202,7 @@ struct GeneralSettings: View {
                 LabeledContent("Version \(UpdateCheck.currentVersion?.description ?? "unknown")") {
                     HStack(spacing: 8) {
                         Button("What’s New") { state.showWhatsNew() } // specs/whats-new.md R236
-                        Button("Check Now") {
+                        Button("Update") { // specs/polish-1.6.md R240
                             checking = true
                             Task {
                                 await state.checkForUpdates(manual: true)
@@ -490,14 +490,14 @@ private struct WebBrowserRow: View {
         if case .launchFlag = browser.door { true } else { false }
     }
 
-    private var doorPath: String {
-        switch browser.door {
-        case .menu(let path), .launchFlag(let path): path
-        }
+    /// specs/polish-1.6.md R241: a closed menu door is optional, not a problem, so its note goes under the
+    /// name, where it can wrap, and the row's status is a plain "Off".
+    private var closedMenuDoor: Bool {
+        status == .doorClosed && !opensWithFlag
     }
 
     var body: some View {
-        LabeledContent(browser.name) {
+        LabeledContent {
             HStack(spacing: 8) {
                 if busy {
                     ProgressView()
@@ -519,14 +519,12 @@ private struct WebBrowserRow: View {
                         warning
                         Button("Grant…", action: act)
                     case .doorClosed:
-                        warning
                         if opensWithFlag {
+                            warning
                             Button("Reopen \(browser.name)", action: act)
                         } else {
-                            Text(doorPath)
+                            Text("Off")
                                 .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .truncationMode(.head)
                         }
                     case .ready:
                         Image(systemName: "checkmark.circle.fill")
@@ -538,6 +536,14 @@ private struct WebBrowserRow: View {
                 }
             }
             .id(busy)
+        } label: {
+            Text(browser.name)
+            if closedMenuDoor {
+                Text(browser.instruction)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .help(help)
     }
