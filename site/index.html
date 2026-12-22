@@ -383,13 +383,15 @@
   .stage .ring .wedge { fill: transparent; transition: fill .12s ease; }
   .stage .ring .wedge.on { fill: rgba(255,255,255,.1); }
   .stage .ring .sep { stroke: rgba(255,255,255,.16); stroke-width: 1; fill: none; vector-effect: non-scaling-stroke; }
-  .stage .ring .seg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: calc(4px * var(--b)); font-size: max(11px, calc(13px * var(--b))); color: rgba(255,255,255,.86); text-shadow: 0 1px 2px rgba(0,0,0,.2); white-space: nowrap; }
+  /* each segment stands symbol, name, hotkey, one under the other, centered on its point (RingView, Dec 19) */
+  .stage .ring .seg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 0; line-height: calc(16px * var(--b)); font-size: max(11px, calc(13px * var(--b))); color: rgba(255,255,255,.86); text-shadow: 0 1px 2px rgba(0,0,0,.2); white-space: nowrap; }
   .stage .ring .seg.snap { top: calc(50% - 54px * var(--b)); }
   .stage .ring .seg.text { left: calc(50% + 54px * var(--b)); }
   .stage .ring .seg.color { top: calc(50% + 54px * var(--b)); }
   .stage .ring .seg.annotate { left: calc(50% - 54px * var(--b)); }
   .stage .ring .glyph { width: calc(24px * var(--b)); height: calc(24px * var(--b)); background: #fff; -webkit-mask: var(--glyph) center / contain no-repeat; mask: var(--glyph) center / contain no-repeat; }
   .stage .ring .seg span { opacity: 0; transition: opacity .2s ease; }
+  .stage .ring .seg small { font-size: max(9px, calc(11px * var(--b))); line-height: calc(14px * var(--b)); color: rgba(255,255,255,.5); }
   .stage .ring.labels .seg span { opacity: 1; }
   .stage .ring .hand { position: absolute; left: 50%; top: 50%; width: calc(26px * var(--b)); height: calc(26px * var(--b)); margin: calc(-13px * var(--b)) 0 0 calc(-13px * var(--b)); background: #fff; -webkit-mask: url("assets/ball-hand.png") center / contain no-repeat; mask: url("assets/ball-hand.png") center / contain no-repeat; }
 
@@ -798,7 +800,7 @@ Library" style="left:70.000%;top:16.000%;width:19.531%;height:65.887%">
       <div class="hud toast">Copied</div>
       <div class="ghost"><i class="lens"></i><i class="tint"></i><i class="rim"></i></div>
       <button class="ball is-hidden" type="button" aria-label="Locant ball: point at an element"><i class="lens"></i><i class="tint"></i><i class="glow"></i><i class="lift"></i><i class="rim"></i><i class="hand"></i><span class="pulse"></span><span class="tip">Click to point</span></button>
-      <div class="ring" aria-hidden="true"><svg viewBox="0 0 184 184" aria-hidden="true"><path class="wedge snap" d="M157.1 26.9 A92 92 0 0 0 26.9 26.9 L74.3 74.3 A25 25 0 0 1 109.7 74.3 Z"/><path class="wedge text" d="M157.1 157.1 A92 92 0 0 0 157.1 26.9 L109.7 74.3 A25 25 0 0 1 109.7 109.7 Z"/><path class="wedge color" d="M26.9 157.1 A92 92 0 0 0 157.1 157.1 L109.7 109.7 A25 25 0 0 1 74.3 109.7 Z"/><path class="wedge annotate" d="M26.9 26.9 A92 92 0 0 0 26.9 157.1 L74.3 109.7 A25 25 0 0 1 74.3 74.3 Z"/><g class="sep"><line x1="109.7" y1="74.3" x2="157.1" y2="26.9"/><line x1="74.3" y1="74.3" x2="26.9" y2="26.9"/><line x1="74.3" y1="109.7" x2="26.9" y2="157.1"/><line x1="109.7" y1="109.7" x2="157.1" y2="157.1"/><circle cx="92" cy="92" r="25"/></g></svg><div class="seg snap"><i class="glyph snap"></i><span>Snap</span></div><div class="seg text"><i class="glyph text"></i><span>Text</span></div><div class="seg color"><i class="glyph color"></i><span>Color</span></div><div class="seg annotate"><i class="glyph annotate"></i><span>Annotate</span></div><div class="hand"></div></div>
+      <div class="ring" aria-hidden="true"><svg viewBox="0 0 184 184" aria-hidden="true"><path class="wedge snap" d="M157.1 26.9 A92 92 0 0 0 26.9 26.9 L74.3 74.3 A25 25 0 0 1 109.7 74.3 Z"/><path class="wedge text" d="M157.1 157.1 A92 92 0 0 0 157.1 26.9 L109.7 74.3 A25 25 0 0 1 109.7 109.7 Z"/><path class="wedge color" d="M26.9 157.1 A92 92 0 0 0 157.1 157.1 L109.7 109.7 A25 25 0 0 1 74.3 109.7 Z"/><path class="wedge annotate" d="M26.9 26.9 A92 92 0 0 0 26.9 157.1 L74.3 109.7 A25 25 0 0 1 74.3 74.3 Z"/><g class="sep"><line x1="109.7" y1="74.3" x2="157.1" y2="26.9"/><line x1="74.3" y1="74.3" x2="26.9" y2="26.9"/><line x1="74.3" y1="109.7" x2="26.9" y2="157.1"/><line x1="109.7" y1="109.7" x2="157.1" y2="157.1"/><circle cx="92" cy="92" r="25"/></g></svg><div class="seg snap"><i class="glyph snap"></i><span>Snap</span><span><small>⌃⌥2</small></span></div><div class="seg text"><i class="glyph text"></i><span>Text</span><span><small>⌃⌥3</small></span></div><div class="seg color"><i class="glyph color"></i><span>Color</span><span><small>⌃⌥4</small></span></div><div class="seg annotate"><i class="glyph annotate"></i><span>Annotate</span><span><small>⌃⌥1</small></span></div><div class="hand"></div></div>
     </div>
 
     <div class="result" id="result">

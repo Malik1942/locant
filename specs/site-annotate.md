@@ -45,6 +45,10 @@ it shows. Not a screenshot and not a recording.
   `glyph-annotate.png`, 130 px, black on clear, 88 pt regular, which matches the existing glyphs within 1 px). Releasing over it
   closes the ring, and the line above the demo says "Annotate marks many things, then copies them all." with a **See how** link
   to `#annotate`. The demo does not run a round.
+- **Each segment's hotkey under its name,** as the app's ring has stood since Dec 19 (8e5dc47): symbol, name, and hotkey one
+  under the other, centered on the segment's point, the hotkey smaller and quieter (⌃⌥1 Annotate, ⌃⌥2 Snap, ⌃⌥3 Text, ⌃⌥4
+  Color, the shipped keys). Checked against the real `RingView` rendered off screen. The ball's look has not changed in the app
+  since the site copied it (Oct 14 and 15); only its first-launch behavior did.
 - **Four more tools:** the Cut card becomes Annotate: its glyph, "Annotate", "Mark many things, then copy them all." The ring
   holds four tools, so the heading stays.
 - `glyph-cut.png` and Cut's code in the demo go.
