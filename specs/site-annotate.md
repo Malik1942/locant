@@ -38,7 +38,7 @@ it shows. Not a screenshot and not a recording.
   and the note after it, on the HUD material, as `specs/annotate.md` R215 draws them:
   `1 make the title bigger`, `2 these two should line up` (around both buttons), `3 remove this row`.
 - The bar at the bottom center, as R216 draws it while marking: the accent dot, "3 marks", **Copy ⌘↩** filled, **Clear**.
-- Nothing moves but the page's usual rise-in (`.reveal`).
+- It moves once, as R249 says; at rest it is this picture.
 
 **R247. The ring and the tools say Annotate.**
 - **Try it:** the ring's left segment is Annotate, with the app's symbol (`plus.bubble`, drawn like the other three:
@@ -56,6 +56,23 @@ it shows. Not a screenshot and not a recording.
 **R248. What stays.** See what changed describes Before & after, which 1.5.0 still has; it changes with the Library in 1.6.0.
 The nav keeps its three links: the ribbon is the way to the new section.
 
+**R249. The picture plays a round once.** Added Dec 21, 2026: Malik asked for motion, not more pixels, since "many" is the point,
+and chose the hero film's rule (`video.demo`): play once, rest on the finished state, play again on hover or a tap.
+- **When:** the first time half of the picture is on screen, after its rise-in. Never again by itself.
+- **What, in about 3 s, in the order a real round goes (`specs/annotate.md` R216):** the page with no marks and the bar's empty
+  state (the accent dot, "Click to mark, double-click to open", ✕); then mark 1 lands, its outline settling and its badge after it,
+  and the bar becomes "1 mark ⌃ · Copy ⌘↩ · Clear"; then mark 2 ("2 marks"), then mark 3 ("3 marks"). It stops there, on the
+  picture of R246.
+- **Again:** the pointer entering the picture, or a tap on it, plays it from the start, unless it is playing.
+- **Before the first play** it is drawn empty (no marks, the bar's empty state), so it rises in empty and never shows the finished
+  picture only to clear it.
+- **Not at all:** with reduce motion on, or without script, it is R246's picture from the start.
+- No cursor is drawn; the marks landing are the clicks.
+- The frame is drawn on its own layer (`::before`), so only the frame settles and the page it frames never moves; at rest it
+  is pixel for pixel the frame of R246.
+- Also fixed: the bar's styles apply only to its own pieces, so ⌘↩ sits 7 px after Copy as in the app (`AnnotateBar.shortcut`,
+  the ⌘ symbol's gap of 7), not 10 px of padding away. The count says "1 mark", "2 marks" as `AnnotateBar.many` does.
+
 ## 2. Verification
 
 - Desktop and phone widths, light and dark: the ribbon, the section, the picture, and the Four more tools row.
@@ -63,4 +80,5 @@ The nav keeps its three links: the ribbon is the way to the new section.
 - In Try it: hold the ball, release left: the ring shows Annotate, and the line and its link appear. Snap, Text, and Color work
   as before; a click still points.
 - No console errors. Nothing else on the page moved (diff of the rest of the file).
+- R249: it plays once on entry and rests on R246's picture; hover and a tap replay it; reduce motion shows the picture only.
 - A Vercel preview before merging; merging publishes, so it waits for Malik.
