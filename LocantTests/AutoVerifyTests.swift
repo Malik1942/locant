@@ -202,6 +202,7 @@ final class AutoVerifyTests: XCTestCase {
         XCTAssertEqual(AutoVerify.walkToast(saved: [(2, "Save")], first: false), "Version 2 · Save")
         XCTAssertEqual(AutoVerify.walkToast(saved: [(2, "Save"), (4, "Projects")], first: false), "2 versions saved")
         XCTAssertEqual(AutoVerify.walkToast(saved: [(2, "Save"), (4, "Projects")], first: true), "Saved version 2 of Save · Library in the menu bar")
+        XCTAssertNotEqual(AutoVerify.firstVersionHint, "iteration", "1.x's hint: anyone who saw it would never be told where the Library is")
     }
 
     // specs/library.md R203: resolves that came during a check are looked at once it ends, the first running app's in one

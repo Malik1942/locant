@@ -102,6 +102,9 @@ enum AutoVerify {
         first ? "Saved version \(number) of \(name) · Library in the menu bar" : "Version \(number) · \(name)"
     }
 
+    /// R198.3: the hint the first saved version shows once. Not 1.x's "iteration", which said nothing of the Library.
+    static let firstVersionHint = "libraryVersion"
+
     /// specs/library.md R203: one walk shows at most one toast. One version says which; several say how many; the first
     /// Locant ever saves says where to see it. Nil when nothing was saved.
     static func walkToast(saved: [(number: Int, name: String)], first: Bool) -> String? {

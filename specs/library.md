@@ -152,7 +152,8 @@ New tokens sit in `LibraryTokens`, apart from `DesignTokens`, whose rule ("Nothi
 1. **The menu bar menu:** "Library", where "Show before & after" is. One in, one out; the menu keeps its length (R97).
 2. **Opening Locant while it runs,** from Spotlight or Applications (`applicationShouldHandleReopen`, which no code
    answers today). Starting Locant opens no window, as today.
-3. **The toast:** the first saved version says "Saved version 2 of Malik Zhang · Library in the menu bar" for `hintLife`;
+3. **The toast:** the first saved version says "Saved version 2 of Malik Zhang · Library in the menu bar" for `hintLife`,
+   once, under its own hint, so someone who saw 1.x's first after toast sees it too;
    later ones "Version 3 · Malik Zhang" for `toastLife`.
 
 No hotkey (Malik's call of Oct 1: too many already), and no fifth action on the ring.

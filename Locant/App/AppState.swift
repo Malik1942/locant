@@ -867,7 +867,8 @@ final class AppState {
         library.reload()
 
         // R203: one toast for the walk, numbered as the Library numbers it (R198.3). specs/first-run.md R143: the first
-        // one ever says what happened, and stays long enough to read.
+        // one ever says what happened, and stays long enough to read. Its own hint: anyone who saw 1.x's first after
+        // toast, under "iteration", would never be told where the Library is (Dec 21).
         let folder = preferences.captureFolderURL
         let numbered = await Task.detached { () -> [(number: Int, name: String)] in
             let index = LibraryIndex.load(folder)
@@ -875,9 +876,9 @@ final class AppState {
                 index.elements.lazy.compactMap { element in element.versions.first { $0.id == id }.map { ($0.number, element.name) } }.first
             }
         }.value
-        let first = preferences.hintCount("iteration") == 0
+        let first = preferences.hintCount(AutoVerify.firstVersionHint) == 0
         guard let text = AutoVerify.walkToast(saved: numbered, first: first) else { return }
-        if first { preferences.markHintShown("iteration") }
+        if first { preferences.markHintShown(AutoVerify.firstVersionHint) }
         toast.show(HudText.plain(text), near: lastFrame, life: first ? DesignTokens.hintLife : DesignTokens.toastLife)
     }
 
