@@ -552,11 +552,9 @@
   .anno .bar .fill { background: rgba(255,255,255,.14); }
   .anno .bar .key { color: rgba(235,235,245,.6); font-weight: 400; }
   .anno .bar svg { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-  .how { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 17px; color: var(--ink); }
-  .how kbd, .split .fine kbd { font: inherit; }
-  .split .fine { margin-top: 18px; }
-  .split .fine a { color: var(--link); text-decoration: none; white-space: nowrap; }
-  .split .fine a:hover { text-decoration: underline; }
+  /* R250: the steps sit apart from the line above and from each other, more than a wrapped line's own leading */
+  .how { display: grid; gap: 16px; margin: 18px 0 0; padding: 0; list-style: none; font-size: 17px; line-height: 1.45; color: var(--ink); text-wrap: pretty; }
+  .how kbd, .how b { font: inherit; font-weight: 600; }
 
   .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
   .grid2 .item { display: grid; gap: 6px; align-content: start; padding: 20px; background: var(--surface); border-radius: 16px; box-shadow: 0 0 0 1px var(--hair); }
@@ -624,6 +622,13 @@
     .actions { grid-template-columns: 1fr 1fr; }
     .split { grid-template-columns: 1fr; gap: 32px; }
     .split .sect-head { order: -1; }                 /* the heading before its picture, as in every other section */
+    /* Annotate (R250): the heading and its line, then the picture, then how to use it, so the picture comes before the steps */
+    #annotate .split { gap: 0; }
+    #annotate .sect-head { display: contents; }
+    #annotate h2 { order: -3; margin-bottom: 10px; }
+    #annotate .lede { order: -2; margin-bottom: 32px; }
+    #annotate .anno { order: -1; margin-bottom: 28px; }
+    #annotate .how { margin-top: 0; }
     .lede, .sect-head .lede { font-size: 19px; line-height: 1.42; }
     section { padding-top: 64px; }
     footer { margin-top: 64px; }
@@ -855,10 +860,9 @@ Library" style="left:70.000%;top:16.000%;width:19.531%;height:65.887%">
         <p class="lede">Mark many things as you scroll and switch apps, then copy them all at&nbsp;once.</p>
         <ul class="how">
           <li><kbd>⌃⌥1</kbd> starts it, or hold the ball and slide left.</li>
-          <li>Click to mark and type a note. Double-click to use the&nbsp;page.</li>
+          <li><b>Click</b> to mark and type a note. <b>Double-click</b> to use the&nbsp;page.</li>
           <li><kbd>⌘Return</kbd> copies every mark: each element with its note, and one sheet of numbered&nbsp;pictures.</li>
         </ul>
-        <p class="fine">Also in 1.5.0: pastes keep the note and the image in any agent’s message box. Point is <kbd>⌃⌃</kbd> or a click on the ball. <a href="https://github.com/Malik1942/locant/releases/tag/v1.5.0">All changes&nbsp;›</a></p>
       </div>
     </div>
   </section>
@@ -902,7 +906,6 @@ Library" style="left:70.000%;top:16.000%;width:19.531%;height:65.887%">
         </ul>
       </div>
     </div>
-    <p class="method">In Chrome, Edge, Brave, and Dia, a local React page also gives its component and source&nbsp;line.</p>
   </section>
 
   <section class="col" id="why">
