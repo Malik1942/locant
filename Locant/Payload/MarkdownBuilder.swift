@@ -365,3 +365,54 @@ enum MarkdownBuilder {
         return tenths == tenths.rounded() ? String(Int(tenths)) : String(format: "%.1f", tenths)
     }
 }
+
+// MARK: specs/annotate.md R218
+
+extension MarkdownBuilder {
+    /// The text of a round: the context of the first mark in a heading block, then every mark with its note first.
+    /// A later mark repeats only the context that differs from the mark before it. One mark is Point's payload.
+    /// R219: `ids` puts each mark's capture id under its number, for the MCP server.
+    static func buildRound(_ captures: [Capture], ids: Bool = false) -> String {
+        guard captures.count > 1, let first = captures.first else { return captures.first.map(build) ?? "" }
+        let modes = Set(captures.map(\.mode))
+        let mode = modes.count == 1 ? ", \(first.mode.rawValue)" : ""
+        var heading = ["## Locant annotations (\(captures.count) marks\(mode))"] + contextLines(first.source)
+        heading.insert("Captured: \(capturedText(first.createdAt))", at: first.source.url == nil ? 2 : 3)
+        if let root = first.source.projectRoot { heading += ["Project: \(root)", projectAdvice] }
+        var blocks = [heading.joined(separator: "\n")]
+        for (index, capture) in captures.enumerated() {
+            var lines = ["### \(index + 1)" + (modes.count == 1 ? "" : " (\(capture.mode.rawValue))")]
+            if ids { lines.append("Capture id: \(capture.id)") }
+            if index > 0 {
+                let before = captures[index - 1].source, now = capture.source
+                let app = contextLines(now)[0]
+                if app != contextLines(before)[0] { lines.append(app) }
+                if let url = now.url, url != before.url { lines.append("URL: \(url)") }
+                if let root = now.projectRoot, root != before.projectRoot { lines.append("Project: \(root)") }
+            }
+            let note = capture.note.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !note.isEmpty { lines.append("Note: " + note.replacingOccurrences(of: "\n", with: "\n  ")) }
+            lines.append("Image: \(capture.image.path)")
+            let mirrored = capture.source.simulator != nil
+            if let element = capture.element {
+                lines += elementLines(element, mode: capture.mode, mirrored: mirrored)
+            } else {
+                lines += [noElementLine, isWeb(capture.source) ? noElementWebAdvice : noElementAdvice]
+            }
+            // The capture's own blocks sit one level below the mark's heading.
+            for block in [elementsBlock(capture), nearbyBlock(capture), textBlock(capture)].compactMap({ $0 }) {
+                lines.append("#" + block)
+            }
+            blocks.append(lines.joined(separator: "\n"))
+        }
+        return blocks.joined(separator: "\n\n") + "\n"
+    }
+
+    /// The App line, and the URL line when there is one.
+    private static func contextLines(_ source: SourceInfo) -> [String] {
+        let bundleId = source.simulator?.appBundleId ?? source.app.bundleId
+        var lines = ["App: \(source.app.name) (\(bundleId)) · Window: \(source.window?.title ?? "none")"]
+        if let url = source.url { lines.append("URL: \(url)") }
+        return lines
+    }
+}

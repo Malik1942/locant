@@ -18,7 +18,8 @@ The body below is the plan of September 12, 2026, kept as written. Locant 1.1.0 
 - **URL scheme and Raycast** (P1.12, P1.13, 11). Never built; deferred in `specs/v0.3-actions.md` and again in `specs/v0.7.1.md`. The entry points are the hotkeys, the ball, and the menu bar.
 - **Pin last capture** (P1.10, Menu bar, 11). Built in v0.3 and removed in v0.5 (`specs/v0.5.md` R44). The retention sweep still keeps files carrying the `app.locant.pinned` attribute, and captures an agent marked `resolved`.
 - **Text selection layer** (P1.6, 6.3). Never built. Text reads the element, window, or drawn frame you choose and puts the recognized text on the clipboard; there is no layer of selectable lines.
-- **Cut instance picker** (P1.8, 6.3). Never built. Cut keeps the subject under the click, or every subject in a drawn frame; there is no picker and no flood-fill fallback.
+- **Cut instance picker** (P1.8, 6.3). Never built. Cut kept the subject under the click, or every subject in a drawn frame; there was no picker and no flood-fill fallback.
+- **Cut removed, Annotate in its place** (P1.8, P1.11, 7.3 table, Menu bar). Since 1.5.0 (`specs/annotate.md` R220 to R222) Cut is gone: the action, its ring segment, menu item, hotkey, and Help row. Annotate marks many elements one by one on the live screen, each with a note and a number, and ⌘Return copies them all. It takes Cut's place on the ring (←, `text.bubble`) and ⌃⌥1, which was Point's second key; Point keeps ⌃⌃ alone, unless the user recorded a second key. `locant-cut-*` files already saved stay under the same retention.
 
 ---
 
@@ -257,7 +258,7 @@ Point is the only action that leaves a record the agent and Verify can return to
 
 **P1.7 Color.** Own magnifier (15×15 native pixels at 10x, pixel grid, arrow-key nudge), sRGB conversion with a Display P3 option, formats hex / rgb / hsl / SwiftUI Color / nearest Tailwind, remembers last format. Magnifier and ball are excluded from sampling.
 
-**P1.8 Cut.** `VNGenerateForegroundInstanceMaskRequest` with instance picking; flood-fill fallback for flat UI; PNG with alpha. Saved by default because cutouts are usually dragged into Figma rather than pasted.
+**P1.8 Cut.** Removed in 1.5.0 (`specs/annotate.md` R220); see What shipped differently. `VNGenerateForegroundInstanceMaskRequest` with instance picking; flood-fill fallback for flat UI; PNG with alpha. Saved by default because cutouts are usually dragged into Figma rather than pasted.
 
 **P1.9 Drag selection for Point.** Hold ⇧ while pointing to drag a region; every element at least 50 percent inside is included, capped at 12.
 
@@ -277,7 +278,7 @@ Point is the only action that leaves a record the agent and Verify can return to
 | click | Point | starts the primary action directly, no ring |
 | press and hold 300 ms | ring | four segments unfold from the disc; the disc becomes the ring's center |
 
-*Ring.* Four segments at the cardinal directions (Snap ↑, Text →, Color ↓, Cut ←), release over a segment to choose, release at center to cancel. 90 degrees per target makes mis-selection rare and the gesture learnable without looking. Segment icons are SF Symbols in outline; the center is the filled pointing hand, the one visual rule that separates the primary action from the one-shot ones. One-word labels fade in below each icon 200 ms after the ring opens; holding ⌥ appends a small ⌥ to Snap and Cut to signal clipboard-only. Hover-to-expand is explicitly rejected: it collides with edge docking and causes accidental opens.
+*Ring.* Four segments at the cardinal directions (Snap ↑, Text →, Color ↓, Cut ←; Annotate ← since 1.5.0, `specs/annotate.md` R212), release over a segment to choose, release at center to cancel. 90 degrees per target makes mis-selection rare and the gesture learnable without looking. Segment icons are SF Symbols in outline; the center is the filled pointing hand, the one visual rule that separates the primary action from the one-shot ones. One-word labels fade in below each icon 200 ms after the ring opens; holding ⌥ appends a small ⌥ to Snap and Cut to signal clipboard-only. Hover-to-expand is explicitly rejected: it collides with edge docking and causes accidental opens.
 
 *Discoverability floor.* First launch places the ball near the lower-right edge with a single 800 ms fade-in. The menu bar icon is always at normal visibility; the ball is the quiet entry, the menu bar is the reliable one.
 

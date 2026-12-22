@@ -18,14 +18,13 @@ final class AppState {
 
     /// R22: which action the overlay is open for.
     enum Action: Equatable {
-        case point, snap, text, cut
+        case point, snap, text
 
         var overlayMode: OverlayMode {
             switch self {
             case .point: .point
             case .snap: .snap
             case .text: .text
-            case .cut: .cut
             }
         }
 
@@ -35,7 +34,6 @@ final class AppState {
             case .point: "Point"
             case .snap: "Snap"
             case .text: "Text"
-            case .cut: "Cut"
             }
         }
     }
@@ -43,7 +41,7 @@ final class AppState {
     private(set) var phase: Phase = .idle {
         didSet {
             // specs/capture-shapes.md R126: the screen sample is for hover. It stops, and is dropped with its
-            // memo, as soon as the session leaves hover: a click, a drawn frame, Snap, Text, Cut, or the end.
+            // memo, as soon as the session leaves hover: a click, a drawn frame, Snap, Text, or the end.
             // Shift-click pins stay in hover and keep it.
             if phase != .hovering {
                 sampler.stop()
@@ -119,7 +117,7 @@ final class AppState {
     /// v0.8.1 R63: the agent app that came forward last, by pid; `lastAgent` checks it is still that app.
     @ObservationIgnored private var lastAgentPID: pid_t?
     /// specs/handoff.md R83: the newest capture as Return wrote it, and the clipboard's change count while it
-    /// still holds that item; what a ⌘V in an agent is completed from. In memory only.
+    /// still holds that item; what a ⌘V in a message box is completed from. In memory only.
     @ObservationIgnored private var lastCapture: (markdown: String, png: Data, clipboardCount: Int)?
     /// v0.8.1 R63: a reader of its own for the target label, so a slow agent never holds up hover.
     @ObservationIgnored private let agentReader = AccessibilityReader()
@@ -128,6 +126,7 @@ final class AppState {
     @ObservationIgnored private var pastesInFlight = 0
     @ObservationIgnored private let beforeAfter = BeforeAfterWindow()
     @ObservationIgnored private let help = HelpWindow()
+    @ObservationIgnored private let whatsNew = WhatsNewWindow()
     /// R25: the last ten picked colors, in memory only.
     @ObservationIgnored private(set) var recentColors: [ColorValue] = []
     @ObservationIgnored private var clickPoint: CGPoint = .zero
@@ -170,6 +169,7 @@ final class AppState {
             self.ball?.autoHide = self.preferences.ballAutoHide
         }
         updateBall()
+        showWhatsNewAfterUpdate() // before Help counts itself as shown: that count tells an update from a fresh install
         showHelpOnFirstLaunch()
         scheduleSweeps()
         scheduleUpdateChecks()
@@ -238,10 +238,10 @@ final class AppState {
     private func fire(forAction name: String) -> (@MainActor () -> Void)? {
         switch name {
         case "point": return { [weak self] in self?.beginCapture() }
+        case "annotate": return { [weak self] in self?.toggleAnnotate() }
         case "snap": return { [weak self] in self?.beginAction(.snap) }
         case "text": return { [weak self] in self?.beginAction(.text) }
         case "color": return { [weak self] in self?.beginColorPick() }
-        case "cut": return { [weak self] in self?.beginAction(.cut) }
         default: return nil
         }
     }
@@ -288,6 +288,34 @@ final class AppState {
         restartHotkey()
     }
 
+    // MARK: Annotate (specs/annotate.md)
+
+    /// R210: starts a round of marks, leaves it, or comes back to it. Not while another action's session is open.
+    func toggleAnnotate() {
+        guard phase == .idle, NSApp.modalWindow == nil else { return }
+        annotate.toggle()
+    }
+
+    @ObservationIgnored private lazy var annotate = AnnotateSession(reader: reader, toast: toast, hooks: AnnotateSession.Hooks(
+        signals: { [unowned self] context in
+            ModeClassifier.signals(for: context, myApps: preferences.myApps, userTeamIDs: userTeamIDs)
+        },
+        store: { [unowned self] in FileStore(directory: preferences.captureFolderURL, organization: preferences.organization) },
+        copied: { [unowned self] markdown, png, anchor in
+            // As Return in Point: kept for ⌘V in an agent (specs/handoff.md R83), and pasted when that option is on (R63).
+            lastCapture = (markdown, png, NSPasteboard.general.changeCount)
+            Task {
+                if preferences.pastesIntoAgent {
+                    await pasteIntoAgent(near: anchor, markdown: markdown, png: png)
+                } else {
+                    showAgentHintIfNeeded()
+                }
+            }
+        },
+        feedback: { [unowned self] in feedback },
+        hotkey: { [unowned self] in preferences.actionHotkeys["annotate"] }
+    ))
+
     // MARK: Session
 
     /// R1/R5: collect context for the app the user was looking at, then show the overlay.
@@ -301,7 +329,7 @@ final class AppState {
         case .snap: clipboardOnlyPreset = clipboardOnly; beginAction(.snap)
         case .text: beginAction(.text)
         case .color: beginColorPick()
-        case .cut: clipboardOnlyPreset = clipboardOnly; beginAction(.cut)
+        case .annotate: toggleAnnotate()
         }
     }
 
@@ -309,6 +337,8 @@ final class AppState {
 
     /// Sweep on launch and every 24 hours; the folder is read recursively.
     private func scheduleSweeps() {
+        // The test host runs on the installed Locant's settings: its sweep would move real captures to the real Trash.
+        guard !AppDelegate.isTestHost else { return }
         sweepTask?.cancel()
         sweepTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
@@ -338,16 +368,27 @@ final class AppState {
 
     // MARK: Paste into the agent (v0.8.1 R63)
 
-    /// Remembers the agent app that came forward last. An observer of its own: `appCameForward`
-    /// returns early while iterations are off or a capture runs, and would drop these.
+    /// Remembers the agent app that came forward last, and readies any app a capture may be pasted into
+    /// (specs/handoff.md R83). An observer of its own: `appCameForward` returns early while iterations are
+    /// off or a capture runs, and would drop these.
     private func watchAgentApps() {
         let center = NSWorkspace.shared.notificationCenter
         appObservers.append(center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
             guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-                  AgentPaste.isAgent(bundleId: app.bundleIdentifier) else { return }
+                  let bundleId = app.bundleIdentifier else { return }
             let pid = app.processIdentifier
-            MainActor.assumeIsolated { self?.lastAgentPID = pid }
+            MainActor.assumeIsolated {
+                if AgentPaste.isAgent(bundleId: bundleId) { self?.lastAgentPID = pid }
+                self?.preparePaste(bundleId: bundleId, pid: pid)
+            }
         })
+    }
+
+    /// specs/handoff.md R83: only while the clipboard holds a capture, so no other app switch costs anything.
+    private func preparePaste(bundleId: String, pid: pid_t) {
+        guard preferences.completesPaste, !AgentPaste.isLeftAlone(bundleId: bundleId),
+              let capture = lastCapture, capture.clipboardCount == NSPasteboard.general.changeCount else { return }
+        Task { await agentReader.prepareFocus(pid: pid) }
     }
 
     /// The note field, and beside it where Return will paste when that option is on.
@@ -401,10 +442,10 @@ final class AppState {
         }
     }
 
-    /// specs/handoff.md R83: the user's own ⌘V in a listed agent, while the clipboard still holds the newest
+    /// specs/handoff.md R83: the user's own ⌘V in a message box, while the clipboard still holds the newest
     /// capture. Runs inside the key tap, before the key reaches the app: the clipboard becomes the text
     /// alone (0.1 ms, measured), the key passes untouched and pastes it, and Locant adds the image
-    /// after. The key is never swallowed, delayed, or posted again.
+    /// after. The key is never swallowed or posted again.
     private func completePasteIfOurs(_ event: KeyEventTap.KeyEvent) {
         let modifiers: NSEvent.ModifierFlags = [.command, .shift, .option, .control]
         guard event.kind == .keyDown, event.flags.intersection(modifiers) == .command,
@@ -413,7 +454,7 @@ final class AppState {
                   enabled: preferences.completesPaste, plainCommandV: event.keyCode == AgentPaster.pasteKeyCode(),
                   isRepeat: event.isRepeat, frontmost: app.bundleIdentifier,
                   clipboardCount: NSPasteboard.general.changeCount, captureCount: capture.clipboardCount,
-                  idle: phase == .idle, inFlight: pastesInFlight > 0
+                  idle: phase == .idle, inFlight: pastesInFlight > 0, focus: { AccessibilityReader.focus(pid: app.processIdentifier) }
               ) else { return }
         let clipboard = HandoffPasteboard()
         clipboard.offer(Data(capture.markdown.utf8), as: .string)
@@ -759,7 +800,7 @@ final class AppState {
 
     /// R25: the magnifier session. Click copies the pixel in the chosen format; Esc cancels.
     func beginColorPick() {
-        guard phase == .idle, colorSession == nil, NSApp.modalWindow == nil else { return }
+        guard phase == .idle, colorSession == nil, NSApp.modalWindow == nil, !annotate.isActive else { return }
         guard ScreenCapture.hasPermission() else {
             fail(.noScreenRecordingPermission, nearRect: nil, during: "Color")
             return
@@ -789,10 +830,11 @@ final class AppState {
         phase = .idle
     }
 
-    /// R22: Snap, Text, and Cut open the same overlay in their mode.
+    /// R22: Snap and Text open the same overlay in their mode.
     func beginAction(_ requested: Action) {
-        // R111: no session opens over an alert; the hotkey tap still fires during runModal.
-        guard phase == .idle, NSApp.modalWindow == nil else { return }
+        // R111: no session opens over an alert; the hotkey tap still fires during runModal. specs/annotate.md R210: nor
+        // over a round of marks.
+        guard phase == .idle, NSApp.modalWindow == nil, !annotate.isActive else { return }
         action = requested
         overlay.mode = requested.overlayMode
         overlay.adjustsRegion = preferences.adjustSelection
@@ -894,6 +936,45 @@ final class AppState {
         }
     }
 
+    /// specs/whats-new.md R234: once after an update, a second after launch, never over work. The test host's settings are
+    /// the installed Locant's, so it leaves them alone.
+    private func showWhatsNewAfterUpdate() {
+        guard !AppDelegate.isTestHost, let current = UpdateCheck.currentVersion else { return }
+        let ranBefore = preferences.hintCount("help") > 0
+        let unseen = { [preferences] in
+            WhatsNew.unseen(WhatsNew.pages(for: preferences), lastRun: preferences.lastRunVersion, current: current, ranBefore: ranBefore)
+        }
+        guard !unseen().isEmpty else { return preferences.markRun(current) }
+        Task { @MainActor in
+            repeat {
+                try? await Task.sleep(for: .seconds(1))
+            } while phase != .idle || annotate.isActive || pastesInFlight > 0 || installTask != nil || NSApp.modalWindow != nil
+            open(unseen())
+            preferences.markRun(current)
+        }
+    }
+
+    /// R236, Settings › General "What's New": the newest page this version has, whatever has been shown.
+    func showWhatsNew() {
+        guard let current = UpdateCheck.currentVersion,
+              let page = WhatsNew.newest(WhatsNew.pages(for: preferences), current: current) else { return }
+        open([page])
+    }
+
+    /// The window goes first, as in `tryPoint`: Locant never appears in its own captures.
+    private func open(_ pages: [WhatsNew.Page]) {
+        whatsNew.show(pages) { [weak self] action in
+            guard let self else { return }
+            self.whatsNew.close()
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(250))
+                switch action {
+                case .annotate: self.toggleAnnotate()
+                }
+            }
+        }
+    }
+
     /// v0.8.1 R61: turning Sounds on plays `landed` once, as Sound settings plays an alert, and
     /// without its tap: each switch previews its own channel and no other.
     func previewSound() {
@@ -978,14 +1059,13 @@ final class AppState {
         case .point: "overlay.point"
         case .snap: "overlay.snap"
         case .text: "overlay.text"
-        case .cut: "overlay.cut"
         }
     }
 
     private static func hintText(for action: Action) -> String {
         switch action {
         case .point: "↩ picks · drag for a frame · ⌥ for the parent"
-        case .snap, .cut: "↩ takes the window · drag for a frame · ⌥ for an element · ⌘ clipboard only"
+        case .snap: "↩ takes the window · drag for a frame · ⌥ for an element · ⌘ clipboard only"
         case .text: "↩ takes the text · drag for a frame · ⌥ up a level"
         }
     }
@@ -1023,7 +1103,7 @@ final class AppState {
                 freshLevels = await shapeLevels(for: fresh, at: point)
                 guard phase == .hovering, !Task.isCancelled else { return }
             }
-            if action == .snap || action == .cut, closed == nil {
+            if action == .snap, closed == nil {
                 // v0.9 R77: the same ladder as Point, ending in the window under the cursor, which
                 // comes from the window list and needs no accessibility. On a device in Xcode 27's
                 // Device Hub, ending in the device's screen.
@@ -1041,7 +1121,7 @@ final class AppState {
                 // Crossing padding: keep the small element and its Option level.
             } else {
                 if startsAtWindow && snapAtWindow {
-                    // v0.9 R77: Snap and Cut open on the window and stay there as the cursor moves, and as
+                    // v0.9 R77: Snap opens on the window and stays there as the cursor moves, and as
                     // the ladder grows or shrinks under it (specs/capture-shapes.md R126: a landing screen
                     // sample adds shapes between the first rung and the window).
                     levelIndex = max(0, freshLevels.count - 1)
@@ -1070,33 +1150,18 @@ final class AppState {
         let bound = shapeBound(at: point, in: snapshot)
         sampler.want(bound)
         guard let grid = sampler.image(for: bound) else { return HitRefiner.selectionLevels(for: snapshot, at: point) }
-        let holding = lastHoverElement
-        let memo = shapeMemo
         let started = ContinuousClock.now
-        let (levels, kept) = await Task.detached(priority: .userInitiated) {
-            var lookup = ShapeLookup(grid: grid, bound: bound, memo: memo)
-            let levels = HitRefiner.selectionLevels(for: snapshot, at: point, shapes: &lookup, holding: holding)
-            return (levels, lookup.memo)
-        }.value
+        let (levels, kept) = await ShapeLookup.levels(for: snapshot, at: point, in: grid, bound: bound, memo: shapeMemo,
+                                                      holding: lastHoverElement)
         if phase == .hovering { shapeMemo = kept } // a session that ended during the lookup keeps no memo
         #if DEBUG
         NSLog("Locant shapes: %.2f ms", (ContinuousClock.now - started) / .milliseconds(1))
         #endif
         // R135: in Point, the line under the pointer goes ahead of the ladder, which keeps the answer and what
-        // follows. Not in Text, which would read one line instead of the card, nor in Snap and Cut, whose first ⌥
+        // follows. Not in Text, which would read one line instead of the card, nor in Snap, whose first ⌥
         // from the window would land on a line.
         guard action == .point else { return levels }
-        return withLine(for: snapshot, at: point, in: grid, ahead: levels)
-    }
-
-    /// R135: on Device Hub's screen, `levels` with the line of text under the pointer ahead of them, inside an answer
-    /// that merges its lines, once they are read from the sample; cut to the answer's tightened outline when that is
-    /// rung 0 (`HitRefiner.addingLine`). Until then, and anywhere else, `levels`. Point only.
-    private func withLine(for snapshot: ElementSnapshot, at point: CGPoint, in grid: PixelGrid, ahead levels: [ResolvedElement?]) -> [ResolvedElement?] {
-        guard let area = HitRefiner.textArea(of: snapshot, at: point), let answer = ElementResolver.resolve(snapshot),
-              let lines = textReader.lines(in: area, of: grid, label: answer.label) else { return levels }
-        let line = HitRefiner.textRung(lines: lines, at: point, answer: answer, answerFrame: Frame(area))
-        return HitRefiner.addingLine(line, to: levels, answer: answer)
+        return textReader.addingLine(for: snapshot, at: point, in: grid, ahead: levels)
     }
 
     /// R127's bound: the simulated screen in Device Hub, else the window under the point, else its display.
@@ -1130,7 +1195,7 @@ final class AppState {
     private func renderHover(step: Bool = false) {
         let element = selectedElement()
         var readout = Readout.describing(element)
-        if action == .snap || action == .cut, let element, element.role == "window", element.identifier == nil {
+        if action == .snap, let element, element.role == "window", element.identifier == nil {
             // R77: the window rung reads as it did when Snap hovered windows: `window · Safari`.
             readout = Readout(role: "window", identifier: nil, suffix: element.label, isFallback: false)
         }
@@ -1146,10 +1211,10 @@ final class AppState {
         }
     }
 
-    /// v0.9 R77: Snap and Cut open on the ladder's top rung, the window, since that is what a
+    /// v0.9 R77: Snap opens on the ladder's top rung, the window, since that is what a
     /// screenshot usually is; Option jumps to the element and walks up from there.
-    private var startsAtWindow: Bool { action == .snap || action == .cut }
-    /// R77: whether Snap or Cut is still on the top rung. True until Option leaves it, true again
+    private var startsAtWindow: Bool { action == .snap }
+    /// R77: whether Snap is still on the top rung. True until Option leaves it, true again
     /// when Option comes back around; the cursor's moves keep whichever it is.
     private var snapAtWindow = true
 
@@ -1316,7 +1381,7 @@ final class AppState {
         switch action {
         case .point:
             break
-        case .snap, .cut:
+        case .snap:
             // v0.9 R77: the outline at its level, exactly, when the click is on or near it or a level
             // was chosen on purpose; else the window under the point, else the display.
             let hovered = selectedElement()
@@ -1325,12 +1390,12 @@ final class AppState {
             let rect = (hoverIsCurrent || chosenOnPurpose ? hovered?.frame.cgRect : nil)
                 ?? Geometry.windowOwner(at: point, windows: windows, excludingPID: ownPID)?.bounds
                 ?? SelectionOverlay.displayFrameCG(containing: point)
-            runOneShot(on: rect, at: point, fromRegion: false)
+            runOneShot(on: rect, at: point)
             return
         case .text:
             let rect = selectedElement()?.frame.cgRect.insetBy(dx: -HitRefiner.tolerance, dy: -HitRefiner.tolerance)
                 ?? SelectionOverlay.fallbackRect(around: point)
-            runOneShot(on: rect, at: point, fromRegion: false)
+            runOneShot(on: rect, at: point)
             return
         }
         phase = .resolving
@@ -1382,13 +1447,8 @@ final class AppState {
             if let url = snapshot?.url { context?.source.url = url }
             // specs/web-source.md R146, R151: ask a local page for the component and source lines while the note is typed.
             // R174: not for an element the page has dropped; the page would answer for what is there now.
-            if let element, element.dom != nil, snapshot?.fromRecording != true, let url = snapshot?.url,
-               let bundleId = context?.source.app.bundleId, WebSourceLocator.asks(bundleId: bundleId, url: url) {
-                let pid = window?.ownerPID
-                componentTask = Task.detached {
-                    await WebSourceLocator.locate(element: element, bundleId: bundleId, url: url, point: point, pid: pid)
-                }
-            }
+            componentTask = CaptureMaker.askPage(about: element, snapshot: snapshot, bundleId: context?.source.app.bundleId,
+                                                 point: point, pid: window?.ownerPID)
 
             overlay.setHighlight(element?.frame.cgRect, readout: .describing(element), around: point)
             showNoteField(anchoredTo: element?.frame.cgRect, around: point)
@@ -1403,13 +1463,7 @@ final class AppState {
     private func startReadingSource() {
         guard let context else { return }
         let signals = ModeClassifier.signals(for: context, myApps: preferences.myApps, userTeamIDs: userTeamIDs)
-        let url = context.source.url
-        corpusTask = Task.detached {
-            let decision = ModeInference.infer(signals)
-            guard decision.mode == .fix,
-                  let root = decision.projectRoot ?? url.flatMap(WebSourceLocator.devServerRoot(for:)) else { return nil }
-            return SourceHints.Corpus.load(root: URL(filePath: root))
-        }
+        corpusTask = CaptureMaker.readSource(signals: signals, url: context.source.url)
     }
 
     /// v0.8 R58: the final click on a set. The clicked element joins it unless it is already in;
@@ -1458,7 +1512,7 @@ final class AppState {
         pinnedContext = nil
         overlay.setPinned([])
         if action != .point {
-            runOneShot(on: rect, at: start, fromRegion: true)
+            runOneShot(on: rect, at: start)
             return
         }
         phase = .resolving
@@ -1515,9 +1569,9 @@ final class AppState {
 
     // MARK: One-shot actions (R23, R24, R26)
 
-    /// Snap, Text, Cut: the pixels are read, the overlay closes, and the result goes to the
+    /// Snap, Text: the pixels are read, the overlay closes, and the result goes to the
     /// clipboard (and to disk for images unless ⌘ was held, v0.9 R78). Failures leave the clipboard untouched.
-    private func runOneShot(on rect: CGRect, at point: CGPoint, fromRegion: Bool) {
+    private func runOneShot(on rect: CGRect, at point: CGPoint) {
         guard let context else { return }
         let which = action
         let clipboardOnly = NSEvent.modifierFlags.contains(.command) || clipboardOnlyPreset
@@ -1556,18 +1610,6 @@ final class AppState {
                     }
                     PasteboardWriter.write(string: lines.joined(separator: "\n"))
                     finishOneShot(HudText.plain("Copied · \(lines.count) \(lines.count == 1 ? "line" : "lines")"), near: crop, sound: .landed)
-                case .cut:
-                    let normalized = CGPoint(x: (point.x - crop.minX) / crop.width, y: (point.y - crop.minY) / crop.height)
-                    let subject = try await Cutout.subject(inPNG: image.png, at: normalized, wholeRegion: fromRegion)
-                    guard let subject else {
-                        finishOneShot(HudText.plain("No subject found"), near: crop, sound: .missed)
-                        return
-                    }
-                    if !clipboardOnly {
-                        try store.writeImage(png: subject, fileName: Cutout.fileName(appName: appName, id: id), appName: appName, tag: "cut")
-                    }
-                    PasteboardWriter.write(png: subject)
-                    finishOneShot(HudText.plain(clipboardOnly ? "Cut · clipboard only" : "Cut"), near: crop, sound: .landed)
                 case .point:
                     reset()
                 }
@@ -1587,79 +1629,30 @@ final class AppState {
     private func commit(note: String) {
         guard phase == .noting, let context, let cropTask else { return }
         phase = .writing
-        var element = lockedElement
-        let componentTask = componentTask
-        let elements = lockedElements
-        let nearby = lockedNearby
-        let neighborLabels = lockedNeighborLabels
-        let corpusTask = corpusTask
-        var targets = lockedTargets
-        let extraCrops = extraCropTasks
+        let locked = LockedCapture(
+            context: context, crop: cropTask, element: lockedElement, component: componentTask,
+            elements: lockedElements, nearby: lockedNearby, neighborLabels: lockedNeighborLabels, corpus: corpusTask,
+            targets: lockedTargets, extraCrops: extraCropTasks
+        )
+        let element = lockedElement
+        let targets = lockedTargets
         let anchor = (targets?.last?.element ?? element)?.frame.cgRect ?? SelectionOverlay.fallbackRect(around: clickPoint)
         let signals = ModeClassifier.signals(for: context, myApps: preferences.myApps, userTeamIDs: userTeamIDs)
         let store = FileStore(directory: preferences.captureFolderURL, organization: preferences.organization)
         Task {
             do {
-                let image = try await cropTask.value
-                var webSetup: WebBrowser?
-                if let componentTask, element != nil, let browser = WebSourceLocator.browser(bundleId: context.source.app.bundleId) {
-                    let outcome = await WebSourceLocator.answer(of: componentTask, within: WebSourceLocator.commitWait)
-                    if case .found(let info) = outcome { element?.component = info }
-                    if case .failed(let failure) = outcome, failure.needsSetup { webSetup = browser }
-                    lastWebSource = Diagnostics.WebSource(browser: browser.name, result: Self.webSourceResult(outcome, browser: browser), at: Date())
-                }
-                // v0.3 R17: fix or reference, and the project root, from signals; touches the disk.
-                // v0.4 R33: remember HEAD so Verify can diff against it later.
-                let (decision, head) = await Task.detached { () -> (ModeDecision, String?) in
-                    let decision = ModeInference.infer(signals)
-                    return (decision, decision.projectRoot.flatMap(GitFacts.head(at:)))
-                }.value
-                var source = context.source
-                source.projectRoot = decision.projectRoot
-                source.gitCommit = head
                 let now = Date()
-                var capture = Capture(
-                    id: FileStore.makeID(date: now),
-                    createdAt: FileStore.isoTimestamp(date: now),
-                    mode: decision.mode,
-                    image: ImageInfo(path: "", widthPt: image.widthPt, heightPt: image.heightPt, scale: image.scale, crop: Frame(image.crop)),
-                    source: source,
-                    element: element,
-                    note: note,
-                    elements: elements,
-                    nearby: nearby
-                )
-                // v0.8 R58: elements that did not fit the one image get their own, written first so
-                // the sidecar can name them.
-                if targets != nil, !extraCrops.isEmpty {
-                    for (offset, task) in extraCrops.enumerated() {
-                        let extra = try await task.value
-                        let url = try store.writeExtraImage(png: extra.png, capture: capture, index: offset + 2)
-                        targets?[offset + 1].imagePath = url.path(percentEncoded: false)
-                    }
-                    capture.targets = targets
-                } else {
-                    capture.targets = targets
+                let made = try await CaptureMaker.make(locked, note: note, id: FileStore.makeID(date: now), createdAt: now,
+                                                       signals: signals, store: store)
+                var webSetup: WebBrowser?
+                if let web = made.web {
+                    if case .failed(let failure) = web.outcome, failure.needsSetup { webSetup = web.browser }
+                    lastWebSource = Diagnostics.WebSource(browser: web.browser.name, result: Self.webSourceResult(web.outcome, browser: web.browser), at: Date())
                 }
-                // v0.2 R14: text in the image when nothing has an identifier.
-                let hasIdentifier = element?.identifier != nil || (elements?.contains { $0.identifier != nil } ?? false)
-                    || (targets?.contains { $0.element.identifier != nil || $0.element.dom?.id != nil } ?? false)
-                if !hasIdentifier, let lines = try? await TextRecognizer.lines(inPNG: image.png), !lines.isEmpty {
-                    capture.ocr = lines.joined(separator: "\n")
-                }
-                // specs/source-hints.md R157, R163: in a fix capture, look the element's strings up in the
-                // project, which has been read since the click.
-                if decision.mode == .fix, let corpusTask,
-                   let read = await WebSourceLocator.answer(of: corpusTask, within: SourceHints.commitWait), let corpus = read {
-                    let subject = capture
-                    capture = await Task.detached {
-                        SourceHints.annotate(subject, corpus: corpus, neighbors: neighborLabels)
-                    }.value
-                }
-                let written = try store.write(png: image.png, capture: capture)
+                let written = made.capture
                 let markdown = MarkdownBuilder.build(written)
-                PasteboardWriter.write(markdown: markdown, png: image.png)
-                lastCapture = (markdown, image.png, NSPasteboard.general.changeCount)
+                PasteboardWriter.write(markdown: markdown, png: made.png)
+                lastCapture = (markdown, made.png, NSPasteboard.general.changeCount)
                 reset()
                 if let count = targets?.count {
                     toast.show(HudText.plain("Copied · \(count) elements"), near: anchor)
@@ -1669,7 +1662,7 @@ final class AppState {
                 feedback?.play(.landed)
                 // v0.8.1 R63: with the option on, the hint about fetching over MCP stays unspent.
                 if preferences.pastesIntoAgent {
-                    await pasteIntoAgent(near: anchor, markdown: markdown, png: image.png)
+                    await pasteIntoAgent(near: anchor, markdown: markdown, png: made.png)
                 } else {
                     showAgentHintIfNeeded()
                 }

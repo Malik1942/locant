@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "id": "20261217-162030-m2xq",
+  "createdAt": "2026-12-17T16:20:30-08:00",
+  "mode": "fix",
+  "image": {
+    "path": "/Users/malik/Pictures/Locant/locant-calculator-20261217-162030-m2xq.png",
+    "widthPt": 128,
+    "heightPt": 128,
+    "scale": 2
+  },
+  "source": {
+    "app": {
+      "bundleId": "com.apple.calculator",
+      "name": "Calculator"
+    },
+    "window": {
+      "title": "Calculator"
+    },
+    "url": null,
+    "simulator": null
+  },
+  "element": {
+    "role": "button",
+    "rawRole": "AXButton",
+    "label": "8",
+    "identifier": "Eight",
+    "identifierSource": "declared",
+    "value": null,
+    "frame": {
+      "x": 1154,
+      "y": 516,
+      "w": 48,
+      "h": 48
+    },
+    "path": [
+      {
+        "role": "application",
+        "identifier": null
+      },
+      {
+        "role": "window",
+        "identifier": "main"
+      },
+      {
+        "role": "group",
+        "identifier": "CalculatorKeypadView"
+      },
+      {
+        "role": "button",
+        "identifier": "Eight"
+      }
+    ]
+  },
+  "note": "these two should line up",
+  "resolved": false,
+  "ocr": null,
+  "iterations": [],
+  "round": {
+    "id": "20261217-162011-k3f9",
+    "order": 2
+  }
+}

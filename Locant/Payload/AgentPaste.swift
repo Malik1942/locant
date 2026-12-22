@@ -116,31 +116,48 @@ enum AgentPaste {
         focusTook || !areas.contains { $0.isFocused && $0.isCodeEditor }
     }
 
-    /// R83: the apps whose message box drops a half of Return's item, each after a calibration run:
-    /// Cursor, Codex, and Grok Bot on Oct 1, 2026. Claude and Antigravity keep both halves and are not
-    /// listed.
-    static let completingBundleIds: Set<String> = [
-        "com.todesktop.230313mzl4w4u92", // Cursor
-        "com.openai.codex", // Codex, installed as ChatGPT.app
-        "com.anysphere.sand", // Grok Bot
-    ]
-
-    /// R83: whether a key-down is the paste Locant completes: a plain ⌘V, not a repeat, in a listed
-    /// app, while the clipboard still holds the newest capture's item and Locant is doing nothing else.
-    static func completesPaste(
-        enabled: Bool, plainCommandV: Bool, isRepeat: Bool, frontmost: String?,
-        clipboardCount: Int, captureCount: Int?, idle: Bool, inFlight: Bool
-    ) -> Bool {
-        guard enabled, plainCommandV, !isRepeat, idle, !inFlight else { return false }
-        guard let frontmost, completingBundleIds.contains(frontmost) else { return false }
-        return captureCount == clipboardCount
+    /// R83: the frontmost app's focused element, as plain values.
+    struct Focus: Equatable, Sendable {
+        var role: String
+        /// Whether its value can be set: a Mail message being written, not one being read.
+        var isSettable: Bool
+        var width: Double
+        var height: Double
+        var classes: [String]
+        var ancestorClasses: [[String]]
     }
 
-    /// R83: whether the focused element takes an image paste: editable text that is neither a code
-    /// editor nor a terminal pane (xterm's input, as in Cursor's and VS Code's terminal).
-    static func takesImagePaste(editable: Bool, classes: [String], ancestorClasses: [[String]]) -> Bool {
-        editable && !classes.contains("xterm-helper-textarea")
-            && !isCodeEditor(classes: classes, ancestorClasses: ancestorClasses)
+    /// R83: whether the focused element is a message box: a text area (or an editable web page, as Mail's
+    /// message body is) of a visible size, since a canvas catches its keys in a hidden element (Figma's
+    /// is 1 by 1), that is neither a code editor (Monaco, CodeMirror) nor a terminal pane (xterm).
+    static func isMessageBox(_ focus: Focus) -> Bool {
+        guard focus.role == kAXTextAreaRole || (focus.role == "AXWebArea" && focus.isSettable) else { return false }
+        guard focus.width >= 40, focus.height >= 10 else { return false }
+        guard !focus.classes.contains("xterm-helper-textarea"), !focus.classes.contains("cm-content") else { return false }
+        return !isCodeEditor(classes: focus.classes, ancestorClasses: focus.ancestorClasses)
+    }
+
+    /// R83: native apps whose text area is a shell or code, where a paste stays the app's own.
+    private static let leftAlone: Set<String> = [
+        "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "com.cmuxterm.app", "dev.warp.Warp-Stable",
+        "net.kovidgoyal.kitty", "org.alacritty", "com.github.wez.wezterm", "com.apple.dt.Xcode",
+    ]
+
+    static func isLeftAlone(bundleId: String) -> Bool {
+        leftAlone.contains(bundleId) || bundleId.hasPrefix("com.jetbrains.")
+    }
+
+    /// R83: whether a key-down is the paste Locant completes: a plain ⌘V, not a repeat, while the
+    /// clipboard still holds the newest capture's item and Locant is doing nothing else, in an agent app
+    /// or with the caret in a message box. `focus` is asked for last, and not at all in an agent: its
+    /// tree may still be building, and that must not cost it the text.
+    static func completesPaste(
+        enabled: Bool, plainCommandV: Bool, isRepeat: Bool, frontmost: String?,
+        clipboardCount: Int, captureCount: Int?, idle: Bool, inFlight: Bool, focus: () -> Focus?
+    ) -> Bool {
+        guard enabled, plainCommandV, !isRepeat, idle, !inFlight, captureCount == clipboardCount else { return false }
+        guard let frontmost, !isLeftAlone(bundleId: frontmost) else { return false }
+        return isAgent(bundleId: frontmost) || (focus().map(isMessageBox) ?? false)
     }
 }
 
@@ -160,8 +177,6 @@ enum AgentPaster {
     static let settle: Duration = .milliseconds(150)
     /// specs/handoff.md R81: a Space switch took up to about a second on Oct 1, 2026.
     static let comeForwardLimit: Duration = .milliseconds(1500)
-    /// specs/handoff.md R81: between the text's receipt and the image's item.
-    static let stepGap: Duration = .milliseconds(120)
 
     /// `newerCapture` and the clipboard's ownership are asked before every step; `clipboard` was made
     /// right after Return's write. Whenever the hand-off ends with a temporary item of its own on the
@@ -184,7 +199,6 @@ enum AgentPaster {
         guard await reader.focusMessageBox(pid: handoff.app.processIdentifier) else { return .noMessageBox }
         var pasted = false
         for step in AgentPaste.steps {
-            if pasted { try? await Task.sleep(for: stepGap) }
             await waitForKeysUp()
             guard proceed() else { return pasted ? .pasted : .superseded }
             guard await isInFront(handoff, reader: reader) else { return pasted ? .pasted : .didNotComeForward }
@@ -240,7 +254,7 @@ enum AgentPaster {
     }
 
     /// R83: the user's own ⌘V is pasting the text item `clipboard` offered at the key. On its receipt,
-    /// if the caret is in a message box, the image follows with one ⌘V of Locant's; then Return's item
+    /// if the caret is still in a message box, the image follows with one ⌘V of Locant's; then Return's item
     /// goes back. The user's ⌘ may still be down: the posted key carries ⌘ itself, so that is no leak.
     static func addImage(
         after clipboard: HandoffPasteboard, in app: NSRunningApplication, markdown: String, png: Data,
@@ -248,9 +262,8 @@ enum AgentPaster {
     ) async {
         defer { clipboard.restore(markdown: markdown, png: png) }
         guard await clipboard.receipt() else { return }
-        try? await Task.sleep(for: stepGap)
         guard !newerCapture(), clipboard.isOwn, isFrontmost(app), CGPreflightPostEventAccess() else { return }
-        guard await reader.focusTakesImagePaste(pid: app.processIdentifier) else { return }
+        guard await reader.isInMessageBox(pid: app.processIdentifier) else { return }
         guard clipboard.isOwn, isFrontmost(app) else { return }
         clipboard.offer(png, as: .png)
         clipboard.arm()

@@ -9,9 +9,9 @@ struct HelpView: View {
     @Environment(AppState.self) private var state
     @Environment(\.openSettings) private var openSettings
     var close: () -> Void = {}
-    /// R98: the page's own height, measured again with Before & after (specs/first-run.md R143); the Form
+    /// R98: the page's own height, measured again without the top card (specs/whats-new.md R237); the Form
     /// scrolls on a display shorter than that.
-    static let contentHeight: CGFloat = 923
+    static let contentHeight: CGFloat = 812
 
     static func preferredHeight(for screen: NSScreen?) -> CGFloat {
         min(contentHeight, (screen?.visibleFrame.height ?? 900) - 60)
@@ -20,22 +20,8 @@ struct HelpView: View {
     var body: some View {
         let preferences = state.preferences
         VStack(spacing: 0) {
+            // specs/whats-new.md R237: no top card; the title bar names the page and the rows say what Locant does.
             Form {
-                Section {
-                    HStack(alignment: .top, spacing: 12) {
-                        Image(systemName: "hand.point.up.left.fill")
-                            .font(.system(size: 28))
-                            .frame(width: 36)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Point at anything.")
-                                .font(.title3.weight(.semibold))
-                            Text("Locant hands your coding agent the element under your cursor, so it finds the right code.")
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .padding(.vertical, 4)
-                }
                 Section("Point") {
                     // specs/first-run.md R142: both of Point's keys, in the order the menu and the README give them.
                     Row(symbol: "keyboard", title: "Open the overlay", detail: "\(preferences.hotkey.spoken), or click the ball.",
@@ -45,18 +31,26 @@ struct HelpView: View {
                     Row(symbol: "plus.square.on.square", title: "Select more than one", detail: "⇧-click to add elements, from any app.", key: "⇧ click")
                 }
                 Section("The other actions") {
+                    // specs/annotate.md R222: right after Point's rows.
+                    Row(symbol: "plus.bubble", title: "Annotate", detail: "Mark many things, then copy them all.", key: preferences.actionHotkeys["annotate"]?.symbol)
                     Row(symbol: "camera.viewfinder", title: "Snap", detail: "A window, element, or frame as an image.", key: preferences.actionHotkeys["snap"]?.symbol)
                     Row(symbol: "text.viewfinder", title: "Text", detail: "The text in an element or frame.", key: preferences.actionHotkeys["text"]?.symbol)
                     Row(symbol: "eyedropper", title: "Color", detail: "The color under the cursor.", key: preferences.actionHotkeys["color"]?.symbol)
-                    Row(symbol: "person.and.background.dotted", title: "Cut", detail: "The subject without its background.", key: preferences.actionHotkeys["cut"]?.symbol)
                     Row(symbol: "circle.circle", title: "The ring", detail: "Hold the ball, release on an action.", key: nil)
                 }
                 Section("Your agent") {
                     Row(symbol: "terminal", title: "Let your agent fetch captures", detail: "Connect Claude Code, Cursor, or Codex.") {
                         Button("Agents…") { goToSettings(.agents) }
                     }
-                    // specs/first-run.md R143: what Recapture does, before its first toast says so.
-                    Row(symbol: "arrow.triangle.2.circlepath.camera", title: "Before & after", detail: "Run your app after the agent's edit; Locant captures it again.", key: nil)
+                    // specs/first-run.md R143: what Recapture does, before its first toast says so; specs/whats-new.md R237:
+                    // where to see it. The name stays the menu's and the window's until the Library replaces both.
+                    Row(symbol: "arrow.triangle.2.circlepath.camera", title: "Before & after",
+                        detail: "After the agent's edit, Locant captures the element again. Compare the two.") {
+                        Button("Show") {
+                            close()
+                            state.showBeforeAfter()
+                        }
+                    }
                 }
             }
             .formStyle(.grouped)
@@ -89,8 +83,8 @@ struct HelpView: View {
     }
 
     /// Symbol, title, one line beneath, and the key (or a control) on the trailing edge, the way
-    /// Settings lays out a row.
-    fileprivate struct Row<Trailing: View>: View {
+    /// Settings lays out a row. What's New has the same rows (specs/whats-new.md R232).
+    struct Row<Trailing: View>: View {
         let symbol: String
         let title: String
         let detail: String
@@ -103,21 +97,21 @@ struct HelpView: View {
             self.trailing = trailing
         }
 
+        // The symbol and the key or button stand in the middle of the row, beside both lines (specs/whats-new.md R237).
+        // A plain stack: LabeledContent puts its trailing side on the title's baseline.
         var body: some View {
-            LabeledContent {
-                trailing()
-            } label: {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: symbol)
-                        .frame(width: 20)
+            HStack(spacing: 10) {
+                Image(systemName: symbol)
+                    .frame(width: 20)
+                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                    Text(detail)
+                        .font(.footnote)
                         .foregroundStyle(.secondary)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(title)
-                        Text(detail)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
                 }
+                Spacer(minLength: 8)
+                trailing()
             }
         }
     }

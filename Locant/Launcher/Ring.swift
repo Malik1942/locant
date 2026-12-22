@@ -1,18 +1,19 @@
 import AppKit
 
 /// R27, PRD P1.11: four segments unfold from the ball on press-and-hold. Snap ↑, Text →, Color ↓,
-/// Cut ←; release over a segment chooses, release at center cancels. Never opens on hover.
+/// Annotate ← (specs/annotate.md R212, where Cut was); release over a segment chooses, release at center cancels.
+/// Never opens on hover.
 @MainActor
 final class Ring {
     enum Segment: CaseIterable, Equatable {
-        case snap, text, color, cut
+        case snap, text, color, annotate
 
         var symbol: String {
             switch self {
             case .snap: "camera.viewfinder"
             case .text: "text.viewfinder"
             case .color: "eyedropper"
-            case .cut: "person.and.background.dotted"
+            case .annotate: "plus.bubble" // specs/annotate.md R212; text.bubble looked like Text's symbol
             }
         }
 
@@ -21,7 +22,7 @@ final class Ring {
             case .snap: "Snap"
             case .text: "Text"
             case .color: "Color"
-            case .cut: "Cut"
+            case .annotate: "Annotate"
             }
         }
 
@@ -31,11 +32,11 @@ final class Ring {
             case .snap: CGPoint(x: 0, y: 1)
             case .text: CGPoint(x: 1, y: 0)
             case .color: CGPoint(x: 0, y: -1)
-            case .cut: CGPoint(x: -1, y: 0)
+            case .annotate: CGPoint(x: -1, y: 0)
             }
         }
 
-        var acceptsClipboardOnly: Bool { self == .snap || self == .cut }
+        var acceptsClipboardOnly: Bool { self == .snap }
 
         /// The name in `Preferences.hotkeyActions`.
         var actionName: String {
@@ -43,7 +44,7 @@ final class Ring {
             case .snap: "snap"
             case .text: "text"
             case .color: "color"
-            case .cut: "cut"
+            case .annotate: "annotate"
             }
         }
     }
@@ -63,7 +64,7 @@ final class Ring {
     private var labelTask: Task<Void, Never>?
     private(set) var center = CGPoint.zero
     private(set) var hovered: Segment?
-    /// R29: each segment's hotkey, shown beside its name.
+    /// R29: each segment's hotkey, shown under its name.
     var hints: [Segment: String] = [:] {
         didSet { view.setHints(hints) }
     }
@@ -137,7 +138,7 @@ final class Ring {
         if abs(delta.y) >= abs(delta.x) {
             return delta.y > 0 ? .snap : .color
         }
-        return delta.x > 0 ? .text : .cut
+        return delta.x > 0 ? .text : .annotate
     }
 }
 
@@ -148,8 +149,11 @@ final class Ring {
 /// white web page in Dark mode the clear glass left white symbols on white, an empty disc.
 final class RingView: NSView {
     private let wedges = WedgeView()
-    private var icons: [Ring.Segment: NSImageView] = [:]
-    private var labels: [Ring.Segment: NSTextField] = [:]
+    private(set) var icons: [Ring.Segment: NSImageView] = [:]
+    private(set) var labels: [Ring.Segment: NSTextField] = [:]
+    /// R29: the hotkey, on its own line under the name. On the name's line "Annotate  ⌃⌥1" ran past the rim and over
+    /// the center disc (Dec 19), so the symbol, the name, and the hotkey stand one under the other.
+    private(set) var hintLabels: [Ring.Segment: NSTextField] = [:]
     private var badges: [Ring.Segment: NSTextField] = [:]
     private let hand = NSImageView()
 
@@ -187,8 +191,9 @@ final class RingView: NSView {
                 icon.image = image.withSymbolConfiguration(.init(pointSize: 18, weight: .regular))
             }
             icon.contentTintColor = .labelColor
+            // The stack (symbol, name, hotkey) is centered on this point.
             let position = CGPoint(x: center.x + segment.direction.x * Ring.Tokens.iconRadius, y: center.y + segment.direction.y * Ring.Tokens.iconRadius)
-            icon.frame = NSRect(x: position.x - 12, y: position.y - 6, width: 24, height: 24)
+            icon.frame = NSRect(x: position.x - 12, y: position.y + 2, width: 24, height: 24)
             content.addSubview(icon)
             icons[segment] = icon
 
@@ -197,10 +202,19 @@ final class RingView: NSView {
             label.textColor = .secondaryLabelColor
             label.alignment = .center
             label.sizeToFit()
-            label.frame.origin = CGPoint(x: position.x - label.frame.width / 2, y: position.y - 22)
+            label.frame.origin = CGPoint(x: position.x - label.frame.width / 2, y: position.y - 13)
             label.alphaValue = 0
             content.addSubview(label)
             labels[segment] = label
+
+            let hint = NSTextField(labelWithString: "")
+            hint.font = .systemFont(ofSize: 11)
+            hint.textColor = .tertiaryLabelColor
+            hint.alignment = .center
+            hint.alphaValue = 0
+            content.addSubview(hint)
+            hintLabels[segment] = hint
+            Self.place(hint, under: label)
 
             if segment.acceptsClipboardOnly {
                 let badge = NSTextField(labelWithString: "⌘") // v0.9 R78: ⌘ keeps it off disk; ⌥ is the ladder's
@@ -234,7 +248,7 @@ final class RingView: NSView {
     func showLabels(_ visible: Bool) {
         NSAnimationContext.runAnimationGroup { context in
             context.duration = DesignTokens.reveal
-            for label in labels.values { label.animator().alphaValue = visible ? 1 : 0 }
+            for label in Array(labels.values) + Array(hintLabels.values) { label.animator().alphaValue = visible ? 1 : 0 }
         }
     }
 
@@ -242,18 +256,18 @@ final class RingView: NSView {
         for badge in badges.values { badge.alphaValue = visible ? 1 : 0 }
     }
 
-    /// "Snap  ⌃⌥2": the hotkey after the name, smaller and quieter, the label kept centered.
+    /// "⌃⌥2" under "Snap", smaller and quieter; nothing under a name whose hotkey was cleared.
     func setHints(_ hints: [Ring.Segment: String]) {
-        for (segment, label) in labels {
-            let text = NSMutableAttributedString(string: segment.title, attributes: [.font: DesignTokens.sans, .foregroundColor: NSColor.secondaryLabelColor])
-            if let hint = hints[segment] {
-                text.append(NSAttributedString(string: "  " + hint, attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.tertiaryLabelColor]))
-            }
-            let midX = label.frame.midX
-            label.attributedStringValue = text
-            label.sizeToFit()
-            label.frame.origin.x = midX - label.frame.width / 2
+        for (segment, hint) in hintLabels {
+            hint.stringValue = hints[segment] ?? ""
+            if let label = labels[segment] { Self.place(hint, under: label) }
         }
+    }
+
+    /// The hotkey's line, centered under the name.
+    private static func place(_ hint: NSTextField, under label: NSTextField) {
+        hint.sizeToFit()
+        hint.frame.origin = CGPoint(x: label.frame.midX - hint.frame.width / 2, y: label.frame.minY - hint.frame.height + 1)
     }
 
     // MARK: Motion
@@ -300,7 +314,7 @@ final class WedgeView: NSView {
             let base: CGFloat = switch highlighted {
             case .text: -45
             case .snap: 45
-            case .cut: 135
+            case .annotate: 135
             case .color: 225
             }
             let path = NSBezierPath()

@@ -64,4 +64,48 @@ final class FileStoreTests: XCTestCase {
         let decoded = try JSONDecoder().decode(Capture.self, from: json)
         XCTAssertEqual(decoded, written)
     }
+
+    // specs/annotate.md R214, R219: a mark's note changed after it was saved, and a removed mark's files.
+    private func writtenMark(in dir: URL, targets: Bool = false) throws -> Capture {
+        var capture = Capture(
+            id: "20261217-162011-k3f9", createdAt: "2026-12-17T16:20:11-08:00", mode: .fix,
+            image: ImageInfo(path: "", widthPt: 10, heightPt: 10, scale: 2, crop: nil),
+            source: SourceInfo(app: AppInfo(bundleId: "company.thebrowser.dia", name: "Dia"), window: nil, url: nil, simulator: nil),
+            element: nil, note: "first", round: RoundInfo(id: "20261217-162011-k3f9", order: 1)
+        )
+        let store = FileStore(directory: dir)
+        if targets {
+            let extra = try store.writeExtraImage(png: Data([0x89, 0x50]), capture: capture, index: 2)
+            let element = ResolvedElement(role: "button", rawRole: "AXButton", label: nil, identifier: nil, identifierSource: .unknown,
+                                          value: nil, frame: Frame(x: 0, y: 0, w: 1, h: 1), path: [])
+            capture.targets = [CaptureTarget(element: element, app: capture.source.app, window: nil, url: nil),
+                               CaptureTarget(element: element, app: capture.source.app, window: nil, url: nil, imagePath: extra.path(percentEncoded: false))]
+        }
+        return try store.write(png: Data([0x89, 0x50]), capture: capture)
+    }
+
+    func testANewNoteRewritesTheSidecarAndKeepsItsTags() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "LocantTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        var mark = try writtenMark(in: dir)
+        mark.note = "second"
+        try FileStore.rewriteSidecar(of: mark)
+        let json = URL(filePath: mark.image.path).deletingPathExtension().appendingPathExtension("json")
+        XCTAssertEqual(try JSONDecoder().decode(Capture.self, from: Data(contentsOf: json)).note, "second")
+        XCTAssertEqual(try json.resourceValues(forKeys: [.tagNamesKey]).tagNames, ["Locant", "Dia", "fix"])
+    }
+
+    func testTrashTakesEveryFileOfTheCapture() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "LocantTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let mark = try writtenMark(in: dir, targets: true)
+        let png = URL(filePath: mark.image.path)
+        let files = [png, png.deletingPathExtension().appendingPathExtension("json"), URL(filePath: mark.targets![1].imagePath!)]
+        XCTAssertTrue(files.allSatisfy { FileManager.default.fileExists(atPath: $0.path(percentEncoded: false)) })
+        XCTAssertEqual(FileStore.files(of: mark), files)
+        var moved: [URL] = []
+        FileStore.trash(mark) { moved.append($0) } // never the real Trash in a test
+        XCTAssertEqual(moved, files)
+    }
 }
+

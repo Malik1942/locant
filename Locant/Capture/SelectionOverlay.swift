@@ -119,12 +119,12 @@ enum HudText {
 /// points in CG (accessibility) coordinates; draws highlight, label, and the note field.
 /// R22: what the overlay is open for. Point is the default; the one-shot actions reuse the gesture.
 enum OverlayMode: Equatable {
-    case point, snap, text, cut
+    case point, snap, text
 
     var cursor: NSCursor {
         switch self {
         case .point, .text: .pointingHand
-        case .snap, .cut: .crosshair
+        case .snap: .crosshair
         }
     }
 }
@@ -906,7 +906,7 @@ final class NoteFieldView: NSVisualEffectView, NSTextViewDelegate {
     static let maxLines = 8
     private static let buttonSize: CGFloat = 20
 
-    let textView = NSTextView()
+    let textView = NoteTextView()
     private let scroll = NSScrollView()
     private let placeholder = NSTextField(labelWithString: "What should change?")
     private let commitButton = NoteFieldButton(symbol: "return", fill: .controlAccentColor, tint: .white,
@@ -1041,6 +1041,15 @@ final class NoteFieldView: NSVisualEffectView, NSTextViewDelegate {
 
     @objc private func commit() { onCommit?(textView.string) }
     @objc private func cancel() { onCancel?() }
+}
+
+/// AppKit posts text-did-change only once a composed word is chosen. The field follows the letters before that
+/// too: the hint leaves with the first one, and the height grows with them.
+final class NoteTextView: NSTextView {
+    override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+        super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+        delegate?.textDidChange?(Notification(name: NSText.didChangeNotification, object: self))
+    }
 }
 
 /// A 20 pt disc with one symbol and no words: Return in the accent color, Esc in the secondary one.

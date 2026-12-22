@@ -129,7 +129,7 @@ enum Geometry {
     }
 
     /// Topmost normal-layer window under `point`, skipping Locant's own. `windows` is front to back.
-    /// This is what Snap and Cut take on a click, and the crop clamp when no element answered.
+    /// This is what Snap takes on a click, and the crop clamp when no element answered.
     static func windowOwner(at point: CGPoint, windows: [WindowRecord], excludingPID: pid_t) -> WindowRecord? {
         windows.first { $0.layer == 0 && $0.ownerPID != excludingPID && $0.bounds.contains(point) }
     }

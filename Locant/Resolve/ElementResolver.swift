@@ -320,7 +320,7 @@ enum HitRefiner {
     /// The last small element stays selected while the cursor is within this distance of its frame.
     static let stickiness: Double = 12
 
-    /// v0.9 R77: Snap and Cut end their ladder in the window. Empty rungs go; the window (role
+    /// v0.9 R77: Snap ends its ladder in the window. Empty rungs go; the window (role
     /// `window`, the app's name as its label, the window's bounds) is appended unless the top rung
     /// already is the window, and takes the place of a view that fills it. No window (the desktop,
     /// the menu bar, the Dock): the elements alone. No elements (a canvas, Figma): the window alone.
@@ -412,7 +412,7 @@ enum HitRefiner {
     }
 
     /// Xcode 27: Device Hub draws the simulated device beside a sidebar and under a toolbar, where
-    /// Simulator.app's window was the device. On the device, Snap and Cut end in its screen instead:
+    /// Simulator.app's window was the device. On the device, Snap ends in its screen instead:
     /// the rungs inside it, then the screen as the window rung.
     static func endingInScreen(_ levels: [ResolvedElement?], screen: CGRect, appName: String?) -> [ResolvedElement?] {
         let inside = levels.compactMap { $0 }.filter { rung in
@@ -611,7 +611,20 @@ enum HitRefiner {
     /// (the fallback square, `element: null` on click). Ancestors without a usable frame are skipped,
     /// so the chain never ends in a phantom, and rungs that outline the same rectangle are one rung.
     static func selectionLevels(for snapshot: ElementSnapshot, at point: CGPoint) -> [ResolvedElement?] {
-        collapsingSameFrames(ladder(for: snapshot, at: point))
+        collapsingSameFrames(ladder(for: wordsAsButton(snapshot), at: point))
+    }
+
+    /// specs/annotate.md R231: a web text node with no id or class of its own, inside its parent button or link (within
+    /// 1 pt), stands as that button or link: the snapshot re-rooted there, its window and page kept. The text's siblings
+    /// and children are not the parent's, so they go. Anything else is returned as it is.
+    static func wordsAsButton(_ snapshot: ElementSnapshot) -> ElementSnapshot {
+        let text = snapshot.element
+        guard text.role == "AXStaticText", text.isWebNode, text.domHandle == nil,
+              let parent = snapshot.ancestors.first, ["AXButton", "AXLink"].contains(parent.role ?? ""),
+              let inner = text.frame?.cgRect, let outer = parent.frame?.cgRect, outer.insetBy(dx: -1, dy: -1).contains(inner)
+        else { return snapshot }
+        return ElementSnapshot(element: parent, ancestors: Array(snapshot.ancestors.dropFirst()), window: snapshot.window,
+                               url: snapshot.url, fromRecording: snapshot.fromRecording)
     }
 
     /// SwiftUI nests several containers in one frame (three in the Simulator, five in Device Hub), and
@@ -709,7 +722,7 @@ extension HitRefiner {
     ///   accessibility tree reports, since the pointer may be in an element's padding.
     static func selectionLevels(for snapshot: ElementSnapshot?, at point: CGPoint,
                                 shapes: inout some ShapeSource, holding previous: ResolvedElement?) -> [ResolvedElement?] {
-        guard let snapshot else { return [] }
+        guard let snapshot = snapshot.map(wordsAsButton) else { return [] }
         let screen = simulatedScreen(in: snapshot)
         var today = selectionLevels(for: snapshot, at: point)
         for index in today.indices {

@@ -101,6 +101,16 @@ final class TextLineReader {
         return last.lines
     }
 
+    /// specs/capture-shapes.md R135: on Device Hub's screen, `levels` with the line of text under the pointer ahead of
+    /// them, inside an answer that merges its lines, once they are read from `grid`; cut to the answer's tightened
+    /// outline when that is rung 0 (`HitRefiner.addingLine`). Until then, and anywhere else, `levels`.
+    func addingLine(for snapshot: ElementSnapshot, at point: CGPoint, in grid: PixelGrid, ahead levels: [ResolvedElement?]) -> [ResolvedElement?] {
+        guard let area = HitRefiner.textArea(of: snapshot, at: point), let answer = ElementResolver.resolve(snapshot),
+              let lines = lines(in: area, of: grid, label: answer.label) else { return levels }
+        let line = HitRefiner.textRung(lines: lines, at: point, answer: answer, answerFrame: Frame(area))
+        return HitRefiner.addingLine(line, to: levels, answer: answer)
+    }
+
     private func remember(_ lines: [TextLine], in frame: Frame, label: String?) {
         if latest[frame] == nil, latest.count >= Self.cacheLimit { latest.removeAll() }
         latest[frame] = (label, lines)

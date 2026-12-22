@@ -57,9 +57,26 @@ struct CaptureIndex: Sendable {
         return resolved
     }
 
-    /// One line for `list_captures`: id, when, mode, app, the element in the payload's words, note, state.
-    static func summaryLine(_ c: Capture) -> String {
+    /// specs/annotate.md R219: the marks of round `id` among `entries`, in their order.
+    static func marks(ofRound id: String, among entries: [Entry]) -> [Entry] {
+        entries.filter { $0.capture.round?.id == id }.sorted { ($0.capture.round?.order ?? 0) < ($1.capture.round?.order ?? 0) }
+    }
+
+    /// R219: each mark's number among the marks of its round left in `entries`, and how many there are, by capture id.
+    static func places(among entries: [Entry]) -> [String: (number: Int, of: Int)] {
+        var places: [String: (number: Int, of: Int)] = [:]
+        for id in Set(entries.compactMap(\.capture.round?.id)) {
+            let marks = self.marks(ofRound: id, among: entries)
+            for (index, mark) in marks.enumerated() { places[mark.capture.id] = (index + 1, marks.count) }
+        }
+        return places
+    }
+
+    /// One line for `list_captures`: id, when, mode, app, the element in the payload's words, the round and the mark's
+    /// place in it (R219), note, state.
+    static func summaryLine(_ c: Capture, place: (number: Int, of: Int)? = nil) -> String {
         var parts = [c.id, c.createdAt, c.mode.rawValue, c.source.app.name, elementSummary(c)]
+        if let round = c.round, let place { parts.append("round \(round.id), mark \(place.number) of \(place.of)") }
         if !c.note.isEmpty { parts.append("note: \"\(c.note)\"") }
         parts.append(c.resolved ? "resolved" : "unresolved")
         return parts.joined(separator: " · ")

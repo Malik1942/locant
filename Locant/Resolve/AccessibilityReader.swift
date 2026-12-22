@@ -517,14 +517,62 @@ actor AccessibilityReader {
         return false
     }
 
-    /// R83: whether the app's focused element takes an image paste (a message box, not code, not a
-    /// terminal pane). False when nothing can be read.
-    func focusTakesImagePaste(pid: pid_t) -> Bool {
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, 0.25)
-        guard let focused = element(copy(app, kAXFocusedUIElementAttribute)) else { return false }
-        let classes = copy(focused, "AXDOMClassList") as? [String] ?? []
-        return AgentPaste.takesImagePaste(editable: isEditable(focused), classes: classes, ancestorClasses: ancestorClasses(of: focused))
+    /// R83: whether the app's caret is in a message box. False when nothing can be read.
+    func isInMessageBox(pid: pid_t) -> Bool {
+        Self.focus(pid: pid, perMessage: 0.25, limit: .seconds(1)).map(AgentPaste.isMessageBox) ?? false
+    }
+
+    /// R83: an app came forward while the clipboard holds a capture. Its tree is asked for (R169) and its
+    /// focus read once, so the read at the key is quick: the first message to an app took 22 to 85 ms on
+    /// Dec 16, 2026, and every later read under 1 ms.
+    func prepareFocus(pid: pid_t) {
+        warm(pid: pid)
+        _ = Self.focus(pid: pid, perMessage: 0.25, limit: .seconds(1))
+    }
+
+    /// R83: the app's focused element, read on the caller's thread, since the key tap cannot wait for
+    /// this actor. Nil without a focus, in Locant itself, and when any answer is late: a class list that
+    /// did not arrive must not pass a code editor off as a message box.
+    nonisolated static func focus(pid: pid_t, perMessage: Float = 0.1, limit: Duration = .milliseconds(150)) -> AgentPaste.Focus? {
+        guard pid > 0, pid != getpid() else { return nil }
+        let deadline = ContinuousClock.now + limit
+        var late = false
+        func read(_ element: AXUIElement, _ attribute: String) -> CFTypeRef? {
+            guard !late, ContinuousClock.now < deadline else {
+                late = true
+                return nil
+            }
+            AXUIElementSetMessagingTimeout(element, perMessage)
+            var value: CFTypeRef?
+            let error = AXUIElementCopyAttributeValue(element, attribute as CFString, &value)
+            if error == .cannotComplete { late = true }
+            return error == .success ? value : nil
+        }
+        func readElement(_ element: AXUIElement, _ attribute: String) -> AXUIElement? {
+            guard let value = read(element, attribute), CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+            return (value as! AXUIElement)
+        }
+        guard let focused = readElement(AXUIElementCreateApplication(pid), kAXFocusedUIElementAttribute),
+              let role = read(focused, kAXRoleAttribute) as? String else { return nil }
+        var size = CGSize.zero
+        if let value = read(focused, kAXSizeAttribute), CFGetTypeID(value) == AXValueGetTypeID() {
+            AXValueGetValue(value as! AXValue, .cgSize, &size)
+        }
+        var settable = DarwinBoolean(false)
+        if !late { AXUIElementIsAttributeSettable(focused, kAXValueAttribute as CFString, &settable) }
+        let classes = read(focused, "AXDOMClassList") as? [String] ?? []
+        var ancestors: [[String]] = []
+        var current = focused
+        for _ in 0..<4 {
+            guard let parent = readElement(current, kAXParentAttribute) else { break }
+            ancestors.append(read(parent, "AXDOMClassList") as? [String] ?? [])
+            current = parent
+        }
+        guard !late, ContinuousClock.now < deadline else { return nil }
+        return AgentPaste.Focus(
+            role: role, isSettable: settable.boolValue, width: size.width, height: size.height,
+            classes: classes, ancestorClasses: ancestors
+        )
     }
 
     /// Chromium exposes a contenteditable message box as a text area.
