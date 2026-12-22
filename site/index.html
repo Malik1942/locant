@@ -387,7 +387,7 @@
   .stage .ring .seg.snap { top: calc(50% - 54px * var(--b)); }
   .stage .ring .seg.text { left: calc(50% + 54px * var(--b)); }
   .stage .ring .seg.color { top: calc(50% + 54px * var(--b)); }
-  .stage .ring .seg.cut { left: calc(50% - 54px * var(--b)); }
+  .stage .ring .seg.annotate { left: calc(50% - 54px * var(--b)); }
   .stage .ring .glyph { width: calc(24px * var(--b)); height: calc(24px * var(--b)); background: #fff; -webkit-mask: var(--glyph) center / contain no-repeat; mask: var(--glyph) center / contain no-repeat; }
   .stage .ring .seg span { opacity: 0; transition: opacity .2s ease; }
   .stage .ring.labels .seg span { opacity: 1; }
@@ -461,7 +461,7 @@
   .glyph.snap { --glyph: url("assets/glyph-snap.png"); }
   .glyph.text { --glyph: url("assets/glyph-text.png"); }
   .glyph.color { --glyph: url("assets/glyph-color.png"); }
-  .glyph.cut { --glyph: url("assets/glyph-cut.png"); }
+  .glyph.annotate { --glyph: url("assets/glyph-annotate.png"); }
   .action p { font-size: 17px; color: var(--muted); }
 
   .split { display: grid; grid-template-columns: 1.15fr 1fr; gap: 40px; align-items: center; }
@@ -494,6 +494,50 @@
   .ba .facts { display: grid; gap: 4px; padding: 12px 14px 14px; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11.5px; }
   .ba .facts .stat { color: var(--ink); }
   .ba .facts .stat span { white-space: nowrap; }
+
+  /* Annotate (specs/site-annotate.md R246): a page with three marks and the bar, drawn as the app draws them:
+     the overlay's outline, each badge above its mark's top left on the HUD, the bar bottom center while marking */
+  .anno { position: relative; border-radius: 14px; overflow: hidden; background: var(--surface); box-shadow: var(--shadow), 0 0 0 1px var(--hair); }
+  .anno .chrome { height: 30px; background: var(--frame-chrome); border-bottom: 1px solid var(--hair); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding-inline: 10px; }
+  .anno .chrome .dots { display: flex; gap: 6px; }
+  .anno .chrome .dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); opacity: .35; display: block; }
+  .anno .chrome .title { font-weight: 600; color: var(--muted); font-size: 12px; }
+  .anno .page { display: grid; gap: 40px; padding: 42px 34px 78px; }   /* room above each mark for its badge */
+  .anno .h { width: 220px; height: 16px; border-radius: 4px; background: var(--ink); opacity: .8; }
+  .anno .l { height: 8px; border-radius: 4px; background: var(--hair); }
+  .anno .pic { aspect-ratio: 4 / 1; border-radius: 8px; background: var(--frame); }
+  .anno .btns { display: flex; align-items: flex-start; gap: 10px; }
+  .anno .btns i { display: block; width: 92px; height: 28px; border-radius: 980px; }
+  .anno .btns i:first-child { background: var(--accent); }
+  .anno .btns i:last-child { margin-top: 5px; box-shadow: inset 0 0 0 1.5px var(--hair); }
+  .anno .rows { display: grid; gap: 40px; }
+  .anno .row { display: flex; align-items: center; gap: 10px; }
+  .anno .row b { flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--frame); }
+  .anno .row .l { flex: 1; }
+  /* a mark: 2 px of the accent with 6 px corners, a little outside the element */
+  .anno .m { position: relative; justify-self: start; padding: 4px; margin: -6px; border: 2px solid var(--accent); border-radius: 6px; }
+  .anno .m.wide { justify-self: stretch; }
+  .anno .m .n {
+    position: absolute; left: -2px; bottom: calc(100% + 6px); display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 7px;
+    background: rgba(40,40,43,.84); border: 1px solid rgba(255,255,255,.12); border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.28);
+    color: #f5f5f7; font-size: 12px; white-space: nowrap;
+  }
+  .anno .m .n b { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11px; font-weight: 600; }
+  .anno .bar {
+    position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; height: 31px; padding: 4px 4px 4px 12px;
+    background: rgba(40,40,43,.84); border: 1px solid rgba(255,255,255,.12); border-radius: 980px; box-shadow: 0 4px 14px rgba(0,0,0,.28);
+    color: #f5f5f7; font-size: 12px; font-weight: 500; white-space: nowrap;
+  }
+  .anno .bar .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 8px; }
+  .anno .bar span { display: inline-flex; align-items: center; gap: 6px; height: 23px; padding: 0 10px; border-radius: 980px; }
+  .anno .bar .fill { background: rgba(255,255,255,.14); }
+  .anno .bar .key { color: rgba(235,235,245,.6); font-weight: 400; }
+  .anno .bar svg { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .how { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 17px; color: var(--ink); }
+  .how kbd, .split .fine kbd { font: inherit; }
+  .split .fine { margin-top: 18px; }
+  .split .fine a { color: var(--link); text-decoration: none; white-space: nowrap; }
+  .split .fine a:hover { text-decoration: underline; }
 
   .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
   .grid2 .item { display: grid; gap: 6px; align-content: start; padding: 20px; background: var(--surface); border-radius: 16px; box-shadow: 0 0 0 1px var(--hair); }
@@ -601,6 +645,7 @@
   ph.hidden = false;
 })();
 </script>
+<aside class="ph" aria-label="What’s new"><a href="#annotate">New in 1.5.0: Annotate. Mark many things, then copy them all. <span>See how&nbsp;›</span></a></aside>
 <nav class="nav" aria-label="Site">
   <div class="in">
     <a class="brand" href="#top"><span class="mark" aria-hidden="true"></span>Locant</a>
@@ -753,7 +798,7 @@ Library" style="left:70.000%;top:16.000%;width:19.531%;height:65.887%">
       <div class="hud toast">Copied</div>
       <div class="ghost"><i class="lens"></i><i class="tint"></i><i class="rim"></i></div>
       <button class="ball is-hidden" type="button" aria-label="Locant ball: point at an element"><i class="lens"></i><i class="tint"></i><i class="glow"></i><i class="lift"></i><i class="rim"></i><i class="hand"></i><span class="pulse"></span><span class="tip">Click to point</span></button>
-      <div class="ring" aria-hidden="true"><svg viewBox="0 0 184 184" aria-hidden="true"><path class="wedge snap" d="M157.1 26.9 A92 92 0 0 0 26.9 26.9 L74.3 74.3 A25 25 0 0 1 109.7 74.3 Z"/><path class="wedge text" d="M157.1 157.1 A92 92 0 0 0 157.1 26.9 L109.7 74.3 A25 25 0 0 1 109.7 109.7 Z"/><path class="wedge color" d="M26.9 157.1 A92 92 0 0 0 157.1 157.1 L109.7 109.7 A25 25 0 0 1 74.3 109.7 Z"/><path class="wedge cut" d="M26.9 26.9 A92 92 0 0 0 26.9 157.1 L74.3 109.7 A25 25 0 0 1 74.3 74.3 Z"/><g class="sep"><line x1="109.7" y1="74.3" x2="157.1" y2="26.9"/><line x1="74.3" y1="74.3" x2="26.9" y2="26.9"/><line x1="74.3" y1="109.7" x2="26.9" y2="157.1"/><line x1="109.7" y1="109.7" x2="157.1" y2="157.1"/><circle cx="92" cy="92" r="25"/></g></svg><div class="seg snap"><i class="glyph snap"></i><span>Snap</span></div><div class="seg text"><i class="glyph text"></i><span>Text</span></div><div class="seg color"><i class="glyph color"></i><span>Color</span></div><div class="seg cut"><i class="glyph cut"></i><span>Cut</span></div><div class="hand"></div></div>
+      <div class="ring" aria-hidden="true"><svg viewBox="0 0 184 184" aria-hidden="true"><path class="wedge snap" d="M157.1 26.9 A92 92 0 0 0 26.9 26.9 L74.3 74.3 A25 25 0 0 1 109.7 74.3 Z"/><path class="wedge text" d="M157.1 157.1 A92 92 0 0 0 157.1 26.9 L109.7 74.3 A25 25 0 0 1 109.7 109.7 Z"/><path class="wedge color" d="M26.9 157.1 A92 92 0 0 0 157.1 157.1 L109.7 109.7 A25 25 0 0 1 74.3 109.7 Z"/><path class="wedge annotate" d="M26.9 26.9 A92 92 0 0 0 26.9 157.1 L74.3 109.7 A25 25 0 0 1 74.3 74.3 Z"/><g class="sep"><line x1="109.7" y1="74.3" x2="157.1" y2="26.9"/><line x1="74.3" y1="74.3" x2="26.9" y2="26.9"/><line x1="74.3" y1="109.7" x2="26.9" y2="157.1"/><line x1="109.7" y1="109.7" x2="157.1" y2="157.1"/><circle cx="92" cy="92" r="25"/></g></svg><div class="seg snap"><i class="glyph snap"></i><span>Snap</span></div><div class="seg text"><i class="glyph text"></i><span>Text</span></div><div class="seg color"><i class="glyph color"></i><span>Color</span></div><div class="seg annotate"><i class="glyph annotate"></i><span>Annotate</span></div><div class="hand"></div></div>
     </div>
 
     <div class="result" id="result">
@@ -767,6 +812,35 @@ Library" style="left:70.000%;top:16.000%;width:19.531%;height:65.887%">
         </dl>
       </div>
       <details class="raw"><summary>See the full paste</summary><pre id="raw"></pre></details>
+    </div>
+  </section>
+
+  <section class="col" id="annotate">
+    <div class="split">
+      <div class="anno" role="img" aria-label="Annotate on a web page: three marked elements, each with its number and note, and the bar with 3 marks, Copy, and Clear">
+        <div class="chrome"><div class="dots"><i></i><i></i><i></i></div><span class="title">Pricing</span><span></span></div>
+        <div class="page">
+          <div class="m"><span class="n"><b>1</b>make the title bigger</span><div class="h"></div></div>
+          <div class="l" style="width: 82%"></div>
+          <div class="pic"></div>
+          <div class="m"><span class="n"><b>2</b>these two should line up</span><div class="btns"><i></i><i></i></div></div>
+          <div class="rows">
+            <div class="row"><b></b><span class="l" style="flex: 0 0 64%"></span></div>
+            <div class="m wide"><span class="n"><b>3</b>remove this row</span><div class="row"><b></b><span class="l"></span></div></div>
+          </div>
+        </div>
+        <div class="bar"><i class="dot"></i><span>3 marks <svg viewBox="0 0 10 10"><path d="M2 6.5 5 3.5 8 6.5"/></svg></span><span class="fill">Copy <span class="key">⌘↩</span></span><span>Clear</span></div>
+      </div>
+      <div class="sect-head" style="margin: 0;">
+        <h2>Annotate</h2>
+        <p class="lede">Mark many things as you scroll and switch apps, then copy them all at&nbsp;once.</p>
+        <ul class="how">
+          <li><kbd>⌃⌥1</kbd> starts it, or hold the ball and slide left.</li>
+          <li>Click to mark and type a note. Double-click to use the&nbsp;page.</li>
+          <li><kbd>⌘Return</kbd> copies every mark: each element with its note, and one sheet of numbered&nbsp;pictures.</li>
+        </ul>
+        <p class="fine">Also in 1.5.0: pastes keep the note and the image in any agent’s message box. Point is <kbd>⌃⌃</kbd> or a click on the ball. <a href="https://github.com/Malik1942/locant/releases/tag/v1.5.0">All changes&nbsp;›</a></p>
+      </div>
     </div>
   </section>
 
@@ -844,8 +918,8 @@ Library" style="left:70.000%;top:16.000%;width:19.531%;height:65.887%">
         <h3>Color</h3><p>Any pixel, as hex, RGB, HSL, or SwiftUI Color.</p>
       </div>
       <div class="action">
-        <span class="glyph cut" aria-hidden="true"></span>
-        <h3>Cut</h3><p>The subject on a transparent background.</p>
+        <span class="glyph annotate" aria-hidden="true"></span>
+        <h3>Annotate</h3><p>Mark many things, then copy them all.</p>
       </div>
     </div>
   </section>
@@ -1182,7 +1256,7 @@ Library" style="left:70.000%;top:16.000%;width:19.531%;height:65.887%">
   function segmentFor(dx, dy) {
     if (Math.hypot(dx, dy) <= 25 * S) return null;
     if (Math.abs(dy) >= Math.abs(dx)) return dy < 0 ? 'snap' : 'color';
-    return dx > 0 ? 'text' : 'cut';
+    return dx > 0 ? 'text' : 'annotate';
   }
   function ringMove(p) {
     var sg = segmentFor(p.x - ringAt.x, p.y - ringAt.y);
@@ -1192,6 +1266,7 @@ Library" style="left:70.000%;top:16.000%;width:19.531%;height:65.887%">
   function closeRing() { ring.classList.remove('open', 'labels'); ring.querySelectorAll('.wedge').forEach(function (w) { w.classList.remove('on'); }); }
   function ringEnd() {       // pressEnded: the ring closes and the ball keeps its state
     var chosen = seg; closeRing();
+    if (chosen === 'annotate') { annotateSays(); return; }
     if (chosen) { startTool(chosen); return; }
     mode = 'ball'; ball.classList.remove('gone'); setStep(1, AGAIN);
     scheduleDock(); look(bs); cursorMoved(pointerHere());
@@ -1381,9 +1456,17 @@ Library" style="left:70.000%;top:16.000%;width:19.531%;height:65.887%">
     if (window.innerWidth <= 720) setTimeout(function () { result.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 700);   // after the toast
   }
 
-  // ---- the ring's tools, here: Snap and Cut take the window under the cursor, Text copies its words, Color reads the pixel ----
+  // ---- the ring's tools, here: Snap takes the window under the cursor, Text copies its words, Color reads the pixel ----
   var X = touch ? '' : ' Esc cancels.';
-  var TOOL_SAY = { snap: V + ' a window to snap it.' + X, text: V + ' a window to copy its words.' + X, color: V + ' anywhere to copy that color.' + X, cut: V + ' a window to cut out its subject.' + X };
+  var TOOL_SAY = { snap: V + ' a window to snap it.' + X, text: V + ' a window to copy its words.' + X, color: V + ' anywhere to copy that color.' + X };
+  // Annotate runs no round here: the line says what it does and links to its section (specs/site-annotate.md R247)
+  function annotateSays() {
+    mode = 'ball'; ball.classList.remove('gone'); setStep(1);
+    say.textContent = 'Annotate marks many things, then copies them all. ';
+    var a = document.createElement('a'); a.href = '#annotate'; a.className = 'link'; a.textContent = 'See how';
+    say.appendChild(a);
+    scheduleDock(); look(bs); cursorMoved(pointerHere());
+  }
   function startTool(name) {
     mode = 'tool'; tool = name; pointedAt = Date.now(); clearTimeout(dockTimer);
     stage.classList.add(name === 'color' ? 'picking' : name === 'text' ? 'pointing' : 'cross'); setStep(0, TOOL_SAY[name]);
@@ -1436,8 +1519,7 @@ Library" style="left:70.000%;top:16.000%;width:19.531%;height:65.887%">
     else {
       var win = target, html;
       if (tool === 'text') { text = win.dataset.text; var n = text.split('\n').length; html = copiedHtml(n + (n === 1 ? ' line' : ' lines')); }
-      else if (tool === 'snap') { win.classList.remove('flash'); void win.offsetWidth; win.classList.add('flash'); html = '<span>Snapped</span>'; }
-      else html = '<span>Cut</span>';
+      else { win.classList.remove('flash'); void win.offsetWidth; win.classList.add('flash'); html = '<span>Snapped</span>'; }
       flashToast(html, win);
     }
     if (text) { try { navigator.clipboard && navigator.clipboard.writeText(text); } catch (err) {} }
@@ -1476,7 +1558,7 @@ Library" style="left:70.000%;top:16.000%;width:19.531%;height:65.887%">
 // Scroll: each block rises in once as it enters the viewport. Without JS nothing is hidden.
 (function () {
   if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  var els = document.querySelectorAll('section .sect-head, .steps, .scenes, .stage, .result, .tile, .method, .action, .ba, .split .sect-head, .grid2 .item, .with, .end');
+  var els = document.querySelectorAll('section .sect-head, .steps, .scenes, .stage, .result, .tile, .method, .action, .ba, .anno, .split .sect-head, .grid2 .item, .with, .end');
   els.forEach(function (el) { el.classList.add('reveal'); });
   document.querySelectorAll('.tiles, .actions, .grid2').forEach(function (g) { Array.prototype.forEach.call(g.children, function (ch, i) { ch.style.transitionDelay = (i * 70) + 'ms'; }); });
   var io = new IntersectionObserver(function (entries) {
