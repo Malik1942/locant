@@ -239,6 +239,16 @@ text, and Shift sets are not looked for. One walk shows at most one toast, howev
 of one element (R201) are looked for once, as the newest of them, and its after goes into that capture's sidecar: pointed at
 twice, one change was saved twice (review of Dec 21).
 
+**R252. Which copy of the app.** A capture keeps the app's bundle ID, not the process it ran in, and one Mac can run several
+processes under one bundle ID: headless Chrome started by a test runner, an agent's browser tool, or Puppeteer registers as
+Chrome too. When an agent marks a capture done (R203.2), its element is looked for in the process of that bundle ID that owns
+the frontmost ordinary window on screen, layer 0, in the window server's front-to-back order. With none on screen, the first
+process, as before, so the log still says the app has no window on screen. Locant's own process is never one. When the app
+comes forward (R203.3) the process is the one that came forward, as it always was. Found Dec 21, 2026, in the real-screen walk:
+seven headless Chrome processes of other tools, none with a window, were registered under Chrome's bundle ID; Locant took the
+first, logged "No after: the app has no window on screen", and saved nothing for a local page in the Chrome window in front.
+Numbered after `specs/polish-1.6.md` R251.
+
 **R204. Never a wrong picture.** An after is saved only when all of these hold; otherwise nothing is saved, and the log says
 which failed:
 - The app and the page are the capture's (R201's page, and the same host and port).
@@ -316,11 +326,14 @@ Each step is a green build and its own commit or two. A step that overruns takes
 - `ElementRefinder`: no match, one, several, several with a row, a different page; and that nothing nearby is returned.
 - `ImageDiff`: the 2 px rule and two scales. `Lifecycle`: R207. The schema: old sidecars and the new keys decode.
 - `LibraryExport`: size, and that no note text is drawn.
+- `AutoVerify.process(among:windows:)`: of several processes with one bundle ID, the one with the frontmost window on screen;
+  windows of other layers and other apps do not count; with none on screen, the first (R252).
 
 **On the Mac, by hand.** Tell Malik before a run that takes the mouse.
 1. **Malik's folder, read only:** 59 elements plus what is new since Dec 17, and the three joins of R201.
 2. **An agent's change:** point at an element of a local page, have the agent change it and call `resolve_capture` with the
    browser behind another window. One correct version appears, with nothing of the window on top.
+   Once more with headless Chrome running beside it (`--headless=new`, its own profile): the version still appears (R252).
 3. **Nothing saved** for each failure of R204: the element deleted, another page open, a menu over it, an animation running,
    the window minimized.
 4. **The Simulator:** the same as 2 on an iOS app, with R134's tight frame.

@@ -223,6 +223,23 @@ final class AutoVerifyTests: XCTestCase {
         XCTAssertTrue(AutoVerify.nextResolved(marks, running: { _ in false }).captures.isEmpty)
     }
 
+    // specs/library.md R252: headless Chrome of other tools runs under Chrome's bundle ID with no window; the walk of Dec 21
+    // took the first of them and saved nothing for the page in the Chrome window in front.
+    func testAResolveLooksInTheCopyWhoseWindowIsInFront() {
+        func window(_ pid: pid_t, layer: Int = 0) -> Geometry.WindowRecord {
+            Geometry.WindowRecord(ownerPID: pid, layer: layer, bounds: CGRect(x: 0, y: 0, width: 800, height: 600))
+        }
+        let headless: [pid_t] = [101, 102]
+        let shown: pid_t = 300, behind: pid_t = 400, other: pid_t = 900
+        // Front to back: another app, a menu of the shown copy, the shown copy, then a second copy behind it.
+        let windows = [window(other), window(shown, layer: 101), window(shown), window(behind)]
+        XCTAssertEqual(AutoVerify.process(among: headless + [behind, shown], windows: windows), shown)
+        XCTAssertEqual(AutoVerify.process(among: headless + [behind], windows: windows), behind)
+        XCTAssertEqual(AutoVerify.process(among: headless, windows: [window(shown, layer: 101)]), 101,
+                       "with no window on screen the first, so the log can say so")
+        XCTAssertNil(AutoVerify.process(among: [], windows: windows))
+    }
+
     // specs/library.md R203, R206: the captures of one element are looked for once, as the newest of them, against the
     // element's latest version, whichever capture saved it. Pointed at twice, one change used to be saved twice.
     func testOneLookPerElementAgainstItsLatestVersion() {

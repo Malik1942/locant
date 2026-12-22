@@ -773,8 +773,10 @@ final class AppState {
         check {
             let found = await Task.detached { Self.resolvedCaptures(ids, folder: folder) }.value
             let ownPID = self.ownPID
+            // R252: the copy whose window is in front, not the first process under the bundle ID.
             let process = { (bundleId: String) -> pid_t? in
-                NSRunningApplication.runningApplications(withBundleIdentifier: bundleId).first { $0.processIdentifier != ownPID }?.processIdentifier
+                let pids = NSRunningApplication.runningApplications(withBundleIdentifier: bundleId).map(\.processIdentifier).filter { $0 != ownPID }
+                return AutoVerify.process(among: pids, windows: WindowList.onScreen())
             }
             let next = AutoVerify.nextResolved(found.map(\.capture), running: { process($0) != nil })
             guard let bundleId = next.captures.first?.source.app.bundleId, let pid = process(bundleId) else { return }

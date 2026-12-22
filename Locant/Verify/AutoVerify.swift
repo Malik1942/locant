@@ -67,6 +67,13 @@ enum AutoVerify {
         return (captures.filter { $0.source.app.bundleId == app }, others.map(\.id))
     }
 
+    /// specs/library.md R252: of the processes `pids` that run under one bundle ID, the one that owns the frontmost ordinary
+    /// window in `windows` (front to back, as the window server lists them). Headless Chrome of a test runner or an agent's
+    /// tool runs as Chrome too, with no window. With none on screen, the first, so the walk can say the app has no window.
+    static func process(among pids: [pid_t], windows: [Geometry.WindowRecord]) -> pid_t? {
+        windows.first { $0.layer == 0 && pids.contains($0.ownerPID) }?.ownerPID ?? pids.first
+    }
+
     /// One element looked for again: the capture whose element is looked for and whose sidecar its after goes into, and
     /// the picture the new one is compared with.
     struct Look: Sendable, Equatable {
