@@ -28,8 +28,6 @@ on one side, the words on the other (`.split`), the heading first on a phone.
   - ⌃⌥1 starts it, or hold the ball and slide left.
   - Click to mark and type a note. Double-click to use the page.
   - ⌘Return copies every mark: each element with its note, and one sheet of numbered pictures.
-- **Also in 1.5.0,** one fine line under them: Pastes keep the note and the image in any agent's message box. Point is ⌃⌃ or a
-  click on the ball. **All changes ›** (the GitHub release v1.5.0).
 
 **R246. The picture.** Drawn in CSS with the page's tokens, light and dark, as `.ba` is; `role="img"` with a label that says what
 it shows. Not a screenshot and not a recording.
@@ -72,6 +70,16 @@ and chose the hero film's rule (`video.demo`): play once, rest on the finished s
   is pixel for pixel the frame of R246.
 - Also fixed: the bar's styles apply only to its own pieces, so ⌘↩ sits 7 px after Copy as in the app (`AnnotateBar.shortcut`,
   the ⌘ symbol's gap of 7), not 10 px of padding away. The count says "1 mark", "2 marks" as `AnnotateBar.many` does.
+
+**R250. Less small print, and easier to read.** Added Dec 21, 2026, from Malik's capture: the fine line under the three lines ("Also in
+1.5.0: pastes keep the note…, Point is ⌃⌃…, All changes ›") is gone everywhere; a visitor does not need it. On a phone (720 px
+and narrower) the section reads in this order: the heading and its one line, the picture, then the three lines, 14 px apart. Before,
+all the words came first and the picture after them.
+- **The steps have room,** on every width: 28 px below the line above them (10 px before), 16 px between steps (8 px before, about
+  a wrapped line's own leading, so they ran together), and no lone word on a last line (`text-wrap: pretty`). What you press or
+  click starts each step in semibold: ⌃⌥1, Click, Double-click, ⌘Return. The words do not change.
+- **Also gone:** under Works where you work, "In Chrome, Edge, Brave, and Dia, a local React page also gives its component and
+  source line." (Malik, Dec 21). The compare and questions pages still say it.
 
 ## 2. Verification
 
