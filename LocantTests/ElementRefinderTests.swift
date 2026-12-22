@@ -91,6 +91,14 @@ final class ElementRefinderTests: XCTestCase {
         XCTAssertNil(ElementRefinder.match(second, page: nil, among: across), "the row has another length now: no place to trust")
     }
 
+    // The schema says a row has 2 or more, but a sidecar written by hand may not: its element, gone, finds nothing.
+    func testARowOfNoneFindsNothing() {
+        let gone = target("button", label: "Add", row: RowPosition(index: 1, count: 0, axis: .column))
+        XCTAssertNil(ElementRefinder.match(gone, page: nil, among: [snap("AXButton", label: "Delete", x: 0, y: 0)]))
+        let backwards = target("button", label: "Add", row: RowPosition(index: 3, count: 2, axis: .column))
+        XCTAssertNil(ElementRefinder.match(backwards, page: nil, among: [snap("AXButton", label: "Add", x: 0, y: 0), snap("AXButton", label: "Add", x: 0, y: 100)]))
+    }
+
     // MARK: The page (R201, R204)
 
     func testAnotherPageFindsNothing() {

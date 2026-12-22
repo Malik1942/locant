@@ -43,10 +43,11 @@ enum ElementRefinder {
         return nil
     }
 
-    /// The only candidate, or the one at the target's place in its row when the row still has the length it had.
+    /// The only candidate, or the one at the target's place in its row when the row still has the length it had. The
+    /// place is compared, not made a range: a sidecar written by hand with a row of 0 trapped on `1...0` (Dec 21).
     private static func one(of candidates: [ResolvedElement], for target: ResolvedElement) -> ResolvedElement? {
         if candidates.count == 1 { return candidates[0] }
-        guard let row = target.row, row.count == candidates.count, (1...row.count).contains(row.index) else { return nil }
+        guard let row = target.row, row.count == candidates.count, row.index >= 1, row.index <= row.count else { return nil }
         let ordered = candidates.sorted { a, b in
             switch row.axis {
             case .column: (a.frame.y, a.frame.x) < (b.frame.y, b.frame.x)
