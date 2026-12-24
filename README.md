@@ -66,8 +66,9 @@ looks like, before and after.
 
 It is guessing. From a description or a screenshot, an agent searches for code that looks like what you
 mean, and two buttons with the same label, or two copies of a view, look alike. Point at the button with
-Locant and the agent gets that button's identifier, its place in the view tree, and often its source line.
-The table above measures the difference.
+Locant and the agent gets that button's identifier, its place in the view tree, often its source line,
+and, when Locant finds it, the folder the app was built from. The table above measures one such case: two
+copies of the code, one on screen.
 
 ### How do I show Claude Code, Cursor, or Codex which UI element to change?
 
