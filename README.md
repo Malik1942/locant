@@ -60,6 +60,30 @@ The setup, the tasks, and every run are in [the report](docs/video/11-measuremen
 [One night of captures](https://locant.malikzhang.com/oryne/) shows what a real redesign by pointing
 looks like, before and after.
 
+## FAQ
+
+### Why does Claude Code keep editing the wrong button?
+
+It is guessing. From a description or a screenshot, an agent searches for code that looks like what you
+mean, and two buttons with the same label, or two copies of a view, look alike. Point at the button with
+Locant and the agent gets that button's identifier, its place in the view tree, and often its source line.
+The table above measures the difference.
+
+### How do I show Claude Code, Cursor, or Codex which UI element to change?
+
+Press Control twice, click the element, type what should change, and press Return. Then paste into any
+agent, or let Claude Code, Cursor, or Codex [fetch it over MCP](#or-let-the-agent-fetch-it).
+
+### Is there something like Agentation for native Mac apps?
+
+Locant is like Agentation, but for native Mac apps: SwiftUI, AppKit, Electron, and iPhone apps in the iOS
+Simulator. It reads web pages too. [Locant, React Grab, and Agentation compared](https://locant.malikzhang.com/compare/).
+
+### Is there a skill for my agent?
+
+Yes. With Locant installed, `npx skills add Malik1942/locant` adds a skill that reads your latest capture
+when you say "fix what I just pointed at".
+
 ## Install
 
 ```bash
@@ -510,9 +534,12 @@ permissions survive updates.
 <details>
 <summary><b>Prior art</b></summary>
 
-Nothing let a human point at one element in a native Mac app and hand the result to any agent when this
-was written (September 2026), hence this project. Related, and worth your time:
+Locant started in September 2026. Related, and worth your time:
 
+- **Loupe** (open source since February 2026): point at a button, label, or menu in a running Mac app, leave
+  a note, and your agent reads it. The closest to Locant for Mac apps.
+- **Aki** (October 2026): point at anything on your Mac and send it to the right agent session, from a
+  sidebar that also shows your sessions and limits.
 - **Codex Appshots** and **Claude Desktop quick entry**: a whole window to one specific agent. Locant
   captures the element under the cursor and its crop, and puts it on the clipboard for any agent.
 - **EYHN/appshots**: the open-source take on the same window-level idea.
