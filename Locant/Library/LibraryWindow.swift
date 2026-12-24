@@ -96,26 +96,62 @@ final class LibraryModel {
 /// Decoded pictures, made smaller for the list and the strip. Shared, since a version shows in both.
 actor LibraryPictures {
     static let shared = LibraryPictures()
+    /// specs/library.md R257: how many pictures decode at once.
+    static let together = 4
 
     struct Picture: @unchecked Sendable {
         let image: CGImage
     }
 
-    private var small: [String: Picture] = [:]
+    /// A small picture and the full size of the file it came from, in pixels.
+    typealias Small = (picture: Picture, pixels: CGSize)
 
-    /// The picture at `path`, at most 720 pixels on its longer side, and its full size in pixels.
-    func thumbnail(_ path: String) -> (picture: Picture, pixels: CGSize)? {
+    private let make: @Sendable (String) -> Small?
+    private var small: [String: Small] = [:]
+    private var making: [String: Task<Small?, Never>] = [:]
+    private var decoding = 0
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    init(make: @escaping @Sendable (String) -> Small? = LibraryPictures.decode) {
+        self.make = make
+    }
+
+    /// The picture at `path`, at most 720 pixels on its longer side, and its full size in pixels. R257: pictures decode off
+    /// this actor, `together` at a time, so the first screen's arrive together; one asked for again while it decodes waits
+    /// for that decode, and one kept is not decoded again.
+    func thumbnail(_ path: String) async -> Small? {
+        if let kept = small[path] { return kept }
+        if let pending = making[path] { return await pending.value }
+        let pending = Task { await decoded(path) }
+        making[path] = pending
+        let made = await pending.value
+        making[path] = nil
+        if let made { small[path] = made }
+        return made
+    }
+
+    private func decoded(_ path: String) async -> Small? {
+        while decoding >= Self.together { await withCheckedContinuation { waiting.append($0) } }
+        decoding += 1
+        let make = make
+        // ImageIO's decode is long, blocking work: it runs on a GCD thread, not on the cooperative pool.
+        let made = await withCheckedContinuation { (done: CheckedContinuation<Small?, Never>) in
+            DispatchQueue.global(qos: .userInitiated).async { done.resume(returning: make(path)) }
+        }
+        decoding -= 1
+        if !waiting.isEmpty { waiting.removeFirst().resume() }
+        return made
+    }
+
+    nonisolated static func decode(_ path: String) -> Small? {
         guard let source = CGImageSourceCreateWithURL(URL(filePath: path) as CFURL, nil),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = properties[kCGImagePropertyPixelWidth] as? Int, let height = properties[kCGImagePropertyPixelHeight] as? Int
         else { return nil }
-        let pixels = CGSize(width: width, height: height)
-        if let cached = small[path] { return (cached, pixels) }
         let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 720,
                                         kCGImageSourceCreateThumbnailWithTransform: true]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        small[path] = Picture(image: image)
-        return (Picture(image: image), pixels)
+        return (Picture(image: image), CGSize(width: width, height: height))
     }
 
     /// The picture at `path` whole, for the stage.

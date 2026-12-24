@@ -2,8 +2,49 @@ import SwiftUI
 import XCTest
 @testable import Locant
 
-/// specs/library.md R199, R254: how the Library window comes forward. R255: what sets its size.
+/// specs/library.md R199, R254: how the Library window comes forward. R255: what sets its size. R257: how its pictures decode.
 final class LibraryWindowTests: XCTestCase {
+    /// R257: the first screen's pictures decode together, up to four at once and no more. One at a time, its 31 pictures
+    /// took about 0.3 s (Dec 22, 2026).
+    func testPicturesDecodeFourAtOnceAndNoMore() async {
+        let gauge = Gauge()
+        let pictures = LibraryPictures { _ in gauge.decode() }
+        await withTaskGroup(of: Void.self) { group in
+            for i in 0..<12 { group.addTask { _ = await pictures.thumbnail("/pictures/\(i).png") } }
+        }
+        XCTAssertEqual(gauge.decoded, 12)
+        XCTAssertEqual(gauge.most, LibraryPictures.together)
+    }
+
+    /// R257: a picture asked for twice at once decodes once, and asking again once it is kept opens no file.
+    func testAPictureAskedForTwiceDecodesOnce() async {
+        let gauge = Gauge()
+        let pictures = LibraryPictures { _ in gauge.decode() }
+        async let first = pictures.thumbnail("/pictures/a.png")
+        async let second = pictures.thumbnail("/pictures/a.png")
+        let both = await (first, second)
+        XCTAssertNotNil(both.0)
+        XCTAssertNotNil(both.1)
+        let kept = await pictures.thumbnail("/pictures/a.png")
+        XCTAssertNotNil(kept)
+        XCTAssertEqual(gauge.decoded, 1)
+    }
+
+    /// R257: the decode keeps the file's full size and makes the picture at most 720 pixels on its longer side.
+    func testTheDecodeKeepsTheFullSizeAndMakesThePictureSmall() throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: "LocantPicture-\(UUID().uuidString).png")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let context = try XCTUnwrap(CGContext(data: nil, width: 1000, height: 500, bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(file as CFURL, "public.png" as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, try XCTUnwrap(context.makeImage()), nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        let small = try XCTUnwrap(LibraryPictures.decode(file.path))
+        XCTAssertEqual(small.pixels, CGSize(width: 1000, height: 500))
+        XCTAssertEqual(small.picture.image.width, 720)
+        XCTAssertEqual(small.picture.image.height, 360)
+    }
+
     func testAClickInTheMenuActivatesLocantAtOnceAndOnlyAnActiveLocantTakesTheDockStep() {
         // A click in the menu bar menu: Locant is an accessory app and not active.
         XCTAssertEqual(LibraryWindow.activation(regular: false, active: false), .now)
@@ -27,5 +68,22 @@ final class LibraryWindowTests: XCTestCase {
         }
         XCTAssertEqual(minimum.first { $0.firstAttribute == .width }?.constant, LibraryTokens.windowMinimum.width)
         XCTAssertEqual(minimum.first { $0.firstAttribute == .height }?.constant, LibraryTokens.windowMinimum.height)
+    }
+}
+
+/// R257: how many pictures a test decoder is decoding at once, and the most there were. Each decode takes 50 ms.
+private final class Gauge: @unchecked Sendable {
+    private let lock = NSLock()
+    private var now = 0
+    private(set) var most = 0
+    private(set) var decoded = 0
+
+    func decode() -> LibraryPictures.Small? {
+        lock.withLock { now += 1; decoded += 1; most = max(most, now) }
+        Thread.sleep(forTimeInterval: 0.05)
+        lock.withLock { now -= 1 }
+        let context = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        return context?.makeImage().map { (LibraryPictures.Picture(image: $0), CGSize(width: 1, height: 1)) }
     }
 }

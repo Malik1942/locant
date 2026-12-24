@@ -196,6 +196,19 @@ was the same to the byte. With no sizing options the hosting view also sets the 
 window shows, so the window could be dragged down to 302 by 202; the two constraints keep the old minimum, checked by
 dragging the right and bottom edges on the screen.
 
+**R257. The first screen's pictures arrive together.** The small pictures of the list and the strip (`LibraryPictures`) decode
+off the main thread, up to four at a time. A picture asked for again while it decodes is decoded once, and a decoded one is
+kept with its size, so asking for it again opens no file. Four fill the first screen together and bound the memory of large
+pictures decoding at once: a 10-MP capture takes 40 MB while it decodes. Fixed in 1.6.0 before release.
+
+Found Dec 22, 2026: half a second after the window showed, one of R255's runs had blank pictures and another had them filled.
+Every run filled within 5 s; the difference was timing. Timed in the test host with an invisible window on a copy of Malik's
+captures, from the window ordering front: the list appeared at 0.43–0.48 s, 0.25 s of it the sort of `specs/polish-1.6.md`
+R256. Then an actor decoded the pictures one at a time, about 8 ms each, in the order SwiftUI started the tiles, which is not
+the list's (Today's, at the top, came last in one run): the last of the first screen's 31 arrived at 0.81–0.97 s. With R256
+and R257, the list appeared at 0.16–0.18 s and the last picture at 0.39–0.43 s (three runs each). Today's still came last, as
+SwiftUI asks for it last, but inside those 0.4 s.
+
 **R200. Settings › Captures.** No new tab. The first group gets the header "Library", as "Web pages" has one:
 1. **Save to**, **Organize**: as today.
 2. **Save a version when your app changes** (was "Recapture when your app changes", in the second group). Same preference,
@@ -323,7 +336,7 @@ pointing here. The MCP tools' texts do not change further (R219 changed them).
 - **New:** `Locant/Library/ElementIdentity.swift` (R201, R202), `LibraryIndex.swift` (elements and versions from sidecars),
   `LibraryWindow.swift` (the window, R199), `LibraryView.swift` (R189–R191, R194), `ElementPage.swift` (R192),
   `LibraryTokens.swift` (R196, R197), `LibraryExport.swift` (R193), and a test file for the first two and the last;
-  `LibraryWindowTests.swift` for R254 and R255.
+  `LibraryWindowTests.swift` for R254, R255, and R257.
 - **Changed:** `ElementRefinder.swift`, `AutoVerify.swift`, `ImageDiff.swift`, `ScreenCapture.swift` (R203–R206),
   `IterationStore.swift`, `Capture.swift`, `schema/capture.schema.json` (`match`, `devServerRoot`), `Lifecycle.swift` (R207),
   `MCPServer.swift` (R203), `AppState.swift`, `LocantApp.swift`, `SettingsView.swift`, `HelpView.swift`, and R209's documents.
@@ -357,6 +370,8 @@ Each step is a green build and its own commit or two. A step that overruns takes
   Dock step; one that is not active, as after a click in the menu, is activated at once (R254).
 - `LibraryWindow.makeWindow`: the hosting view measures nothing for the window's size, and two constraints on its safe area
   hold `LibraryTokens.windowMinimum` (R255).
+- `LibraryPictures`: up to four pictures decode at once and no more; a picture asked for twice at once decodes once, and a kept
+  one is not decoded again; the decode keeps the file's full size and makes the picture at most 720 pixels long (R257).
 
 **On the Mac, by hand.** Tell Malik before a run that takes the mouse.
 1. **Malik's folder, read only:** 59 elements plus what is new since Dec 17, and the three joins of R201.
@@ -371,8 +386,8 @@ Each step is a green build and its own commit or two. A step that overruns takes
 6. **Open and close:** the three ways in, the Dock icon coming and going, and Point over the open Library.
    From the menu bar with a real click, right after launch and once more, with another app in front: the Library is in
    front at once, with Locant's menus (R254).
-7. **200 captures:** the list opens in under half a second, scrolls without a hitch, and keeps up with the pointer along a
-   row of versions (R255). Dragged by its right and bottom edges, the window stops at 760 by 546 (R255).
+7. **200 captures:** the list opens in under half a second with its pictures (R256, R257), scrolls without a hitch, and keeps
+   up with the pointer along a row of versions (R255). Dragged by its right and bottom edges, the window stops at 760 by 546 (R255).
 
 ## 10. Decided Dec 20, 2026
 

@@ -13,6 +13,7 @@ Every release is a signed, notarized `Locant.dmg` on [GitHub Releases](https://g
 - **An alert can no longer leave the screen unclickable.** If the update alert, or a notice such as "Locant is up to date", opened in the moment a capture was closing, the capture's invisible layer could stay above every window and take every click until the alert was answered. Every alert now closes that layer first, as the screen-capture alert already did. No one has reported meeting it.
 - **Annotate marks carry their page.** A mark on a web page now has the page's address, as a Point capture does, so a mark on your local site is treated as your own work, as Point treats it: your dev server's folder, source lines when they are found, and new versions in the Library. In 1.5.0 marks were saved without it.
 - **The update panel keeps its margins.** While an update downloaded and was checked, the bar and Cancel ran to the panel's right edge.
+- **Agents get your captures sooner.** Each read of the capture folder sorted it with a new date formatter for every comparison: a quarter of a second with 140 captures, and longer as they pile up. `latest_capture`, `get_capture`, and `resolve_capture` read the folder once, and `list_captures` twice. A read of 140 captures now takes under a tenth of a second.
 
 ## 1.5.0 (2026-12-21)
 

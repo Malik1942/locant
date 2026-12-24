@@ -1,13 +1,15 @@
-# Locant: 1.6.0's smaller changes (the update panel, the update button, a browser's closed door, What's New, alerts)
+# Locant: 1.6.0's smaller changes (the update panel, the update button, a browser's closed door, What's New, alerts, reading captures)
 
 **Status:** Spec written Dec 21, 2026. Malik found all three on the day 1.5.0 shipped and chose the wording and the layout the same
-day, from text mockups. They ship with the Library in 1.6.0.
+day, from text mockups. They ship with the Library in 1.6.0. R256 was added Dec 23, 2026, after timing the Library's open on Dec 22;
+Malik approved it the same day.
 
 **Scope of this spec:** the update panel's margins (R239), the update button's name (R240), the row of a browser whose door is closed
-(R241), the words elsewhere (R242), 1.6.0's What's New page (R243), and alerts over a closing overlay (R251).
+(R241), the words elsewhere (R242), 1.6.0's What's New page (R243), alerts over a closing overlay (R251), and reading the capture
+folder in order (R256).
 
 **Out of scope:** what the update check does; any other Settings row; Dia's row, whose door is a launch flag; a button that opens the
-browser's menu for the user.
+browser's menu for the user; keeping the capture folder between reads (R53 still reads it on every call).
 
 Read `docs/CLAUDE.md`, `specs/in-app-update.md` (R177), `specs/settings-cleanup.md` (R96, item 4 of section 1), `specs/web-source.md`
 (R155), and `specs/whats-new.md` (R236). Numbered from R239; `specs/whats-new.md` uses R238.
@@ -60,6 +62,17 @@ until the alert was answered. Found by reading the code on Dec 21, 2026, after M
 that report was not Locant (every click reached Claude's window), and no one has met this one in use. The license reminder (R227)
 already ordered the panels out before `LicensePrompt`'s own alert and still does. Numbered after the site's R244–R250.
 
+**R256. The capture folder is read in order without a formatter per comparison.** `CaptureIndex` (`specs/v0.7.1.md` R53) gives
+the captures newest first: `createdAt`, ties broken by id. It read each date inside the sort's comparison with a new
+`ISO8601DateFormatter`, two for every comparison: about 3,350 formatters for Malik's 141 sidecars, 0.25 s of every read, and it
+grows faster than the folder does. Every MCP read goes through it (`latest_capture`, `get_capture`, and `resolve_capture` once,
+`list_captures` twice), and so do the Library's index and the captures R203 looks for. Each date is now read once, with one
+formatter, before the sort. The order is the same, and nothing else about R53 changes: the folder is still read on every call.
+Found Dec 22, 2026, while timing the Library's open (`specs/library.md` R257): reading the sidecars took 0.26 s, 0.255 s of it
+the formatters; with each date read once, the same order took 5 ms. After the fix, reading the 141 sidecars took 0.016 s (0.09 s
+the first time, before the files were in memory), and the Library's whole index 0.07–0.10 s, from 0.32–0.39 s. Numbered after
+`specs/library.md` R255.
+
 ## 2. Verification
 
 - Test: the panel's bar runs from 20 pt to 340 pt and Cancel ends at 340 pt, in a 360-pt panel (R239). It fails before the fix.
@@ -69,4 +82,6 @@ already ordered the panels out before `LicensePrompt`'s own alert and still does
   closed door beside one that is ready.
 - Test: the app state runs no alert of its own; each goes through the overlay (R251). It reads the source, since showing a real
   overlay and alert in a test would cover the screen of whoever runs it. It fails before the fix, with the four alerts it finds.
+- Test: the captures come newest first, ties broken by id, and each one's date is read once (R256). It fails before the fix, with
+  6,172 reads for 200 captures.
 - The full suite passes.

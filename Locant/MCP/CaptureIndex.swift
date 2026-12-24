@@ -29,11 +29,18 @@ struct CaptureIndex: Sendable {
                   capture.schemaVersion == 1 else { continue }
             found.append(Entry(capture: capture, url: url))
         }
-        return found.sorted { a, b in
-            let (da, db) = (Self.date(a.capture.createdAt), Self.date(b.capture.createdAt))
-            if let da, let db, da != db { return da > db }
-            return a.capture.id > b.capture.id
-        }
+        return Self.newestFirst(found)
+    }
+
+    /// Newest first: `createdAt`, ties broken by id (schema). specs/polish-1.6.md R256: each date is read once, before the
+    /// sort; a new formatter in every comparison made reading 141 sidecars take a quarter of a second.
+    static func newestFirst(_ entries: [Entry], date: (String) -> Date? = ISO8601DateFormatter().date(from:)) -> [Entry] {
+        entries.map { (entry: $0, date: date($0.capture.createdAt)) }
+            .sorted { a, b in
+                if let da = a.date, let db = b.date, da != db { return da > db }
+                return a.entry.capture.id > b.entry.capture.id
+            }
+            .map(\.entry)
     }
 
     func entry(id: String) -> Entry? {
@@ -93,9 +100,5 @@ struct CaptureIndex: Sendable {
         }
         if let elements = c.elements, !elements.isEmpty { return "drawn frame with \(elements.count) elements" }
         return "no element"
-    }
-
-    private static func date(_ iso: String) -> Date? {
-        ISO8601DateFormatter().date(from: iso)
     }
 }
