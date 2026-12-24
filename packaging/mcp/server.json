@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Malik1942/locant",
   "title": "Locant",
-  "description": "Point at any UI element on your Mac; your agent gets its screenshot, details, and your note.",
+  "description": "Point at any Mac or iOS Simulator element; Claude Code, Cursor, or Codex gets it by name.",
   "version": "1.5.0",
   "websiteUrl": "https://locant.malikzhang.com",
   "repository": {
