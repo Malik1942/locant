@@ -20,22 +20,33 @@
   ],
   "groups": [
     {
-      "name": "Glass",
+      "name": "Disc",
       "layers": [
         {
-          "glass": true,
-          "image-name": "disc-light.png",
-          "name": "disc",
-          "opacity": 0.18
+          "glass": false,
+          "image-name-specializations": [
+            {
+              "value": "disc-flat-light.png"
+            },
+            {
+              "appearance": "dark",
+              "value": "disc-flat-dark.png"
+            },
+            {
+              "appearance": "tinted",
+              "value": "disc-flat-tinted.png"
+            }
+          ],
+          "name": "disc"
         }
       ],
       "shadow": {
-        "kind": "neutral",
-        "opacity": 0.35
+        "kind": "none",
+        "opacity": 0.5
       },
       "translucency": {
-        "enabled": true,
-        "value": 0.9
+        "enabled": false,
+        "value": 0.5
       }
     },
     {
