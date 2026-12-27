@@ -808,14 +808,14 @@ final class AnnotateSession {
         }
     }
 
-    /// R214: a saved mark's note changed; its sidecar is written again once the first write is done.
+    /// R214, R258: a saved mark's note changed; it goes into the sidecar once the first write is done.
     private func rewrite(_ mark: AnnotateRound.Mark) {
         guard let item = live[mark.id], let earlier = item.written else { return }
         let note = mark.note
         item.written = Task.detached {
             guard var capture = await earlier.value else { return nil }
             capture.note = note
-            try? FileStore.rewriteSidecar(of: capture)
+            try? FileStore.saveNote(of: capture)
             return capture
         }
     }

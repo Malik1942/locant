@@ -91,13 +91,10 @@ struct FileStore: Sendable {
         return written
     }
 
-    /// specs/annotate.md R214: a mark's note changed after it was written. The sidecar beside the PNG is written again;
-    /// its tags and pin stay (`rewrite`).
-    static func rewriteSidecar(of capture: Capture) throws {
-        let json = URL(filePath: capture.image.path).deletingPathExtension().appendingPathExtension("json")
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        try rewrite(try encoder.encode(capture), at: json)
+    /// specs/annotate.md R214, R258: a mark's note changed after it was written. The note alone goes into the sidecar beside
+    /// the PNG: versions and the resolved flag it has gained since stay, and so do its tags and pin.
+    static func saveNote(of capture: Capture) throws {
+        try IterationStore.setNote(capture.note, in: IterationStore.sidecarURL(forImage: URL(filePath: capture.image.path)))
     }
 
     /// specs/annotate.md R214, R216: a removed or cleared mark's files go to the Trash, where they can still be put back.
@@ -106,11 +103,13 @@ struct FileStore: Sendable {
         for url in files(of: capture) { try? move(url) }
     }
 
-    /// The PNG, the sidecar, and the images of a set's other elements.
+    /// The PNG, the sidecar, the images of a set's other elements, and the versions the sidecar has gained (R258).
     static func files(of capture: Capture) -> [URL] {
         let png = URL(filePath: capture.image.path)
-        let extras = (capture.targets ?? []).compactMap(\.imagePath).map { URL(filePath: $0) }
-        return [png, png.deletingPathExtension().appendingPathExtension("json")] + extras
+        let json = IterationStore.sidecarURL(forImage: png)
+        let extras = (capture.targets ?? []).compactMap(\.imagePath)
+        let versions = ((try? IterationStore.load(json))?.iterations ?? []).map(\.imagePath)
+        return [png, json] + (extras + versions).map { URL(filePath: $0) }
     }
 
     /// Finder tags live in the `com.apple.metadata:_kMDItemUserTags` extended attribute as a binary

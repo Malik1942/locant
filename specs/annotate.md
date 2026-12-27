@@ -332,6 +332,12 @@ mark was a reference capture, with no URL line and never a version. Found Dec 21
 three marks on a page served from 127.0.0.1 came out reference, with no address, beside a Point capture of the same page that was
 fix with its address. Malik's own six marks of Dec 19, in Claude, have none; his 66 Point captures there all have one.
 
+**R258. A changed note changes the note.** With R253 a mark on a local page can get versions, and be marked done by an agent, while
+its round is still there to come back to. Changing its note (R214) wrote the capture over its sidecar as it was when the mark was
+first saved: the versions left the Library, their pictures stayed in the folder with nothing pointing to them, and the capture was
+open again. The note alone now goes into the sidecar as it is on disk. A sidecar that has gone to the Trash since is not written
+again. Remove and Clear take the mark's versions to the Trash with its other files. Found Dec 27, 2026, by reading the code.
+
 ## 4. Cut leaves, and the keys move
 
 **R220. Cut is removed,** not hidden: the action, its ring segment, menu item, hotkey, hint, Help row, overlay mode, and
@@ -402,6 +408,8 @@ byte; old sidecars and `round` decode; `latest_capture` on a round, on a single 
 fresh Mac, a recorded Point key, a recorded ⌃⌥1, and a stored Cut key.
 R253: a mark's context takes its page's address from the clicked element, keeps the window's when the element has none, and a mark
 on a local page is then fix.
+R258: a changed note keeps the versions and the resolved flag the sidecar has gained, brings back no sidecar that is gone, and a
+removed mark's files include its versions.
 
 **On the Mac, by hand.** Tell Malik before a run that takes the mouse.
 1. **A page longer than the window, and a second page,** in Chrome and Dia: five marks, scroll, follow a link with Open, mark again, follow one with a double-click, go back with ⌘[, finish. The numbers return to the right elements and the payload is in order.

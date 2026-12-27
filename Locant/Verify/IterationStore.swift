@@ -15,6 +15,13 @@ enum IterationStore {
         return capture
     }
 
+    /// specs/annotate.md R258: a mark's note, changed after its capture was written.
+    static func setNote(_ note: String, in sidecar: URL) throws {
+        var capture = try load(sidecar)
+        capture.note = note
+        try write(capture, to: sidecar)
+    }
+
     enum Failure: Error, Equatable {
         /// No entry of the sidecar has this after's file: it already left.
         case noEntry(String)
