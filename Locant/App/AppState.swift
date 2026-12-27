@@ -698,6 +698,8 @@ final class AppState {
         /// specs/library.md R206: the element's latest version, which the new picture is compared with (`AutoVerify.looks`).
         var previous: AutoVerify.Version? = nil
         var found: ElementRefinder.Found? = nil
+        /// R260: the copy of the app it was found in.
+        var pid: pid_t = 0
         /// specs/capture-shapes.md R134: Device Hub's simulated screen in the tree the element was found in, if any.
         var screen: CGRect? = nil
         var window: Geometry.WindowRecord? = nil
@@ -749,7 +751,7 @@ final class AppState {
         check {
             let watched = await Task.detached { Self.watchedCaptures(in: bundleId, folder: folder) }.value
             guard !watched.isEmpty else { return }
-            await self.lookAgain(at: watched, pid: pid)
+            await self.lookAgain(at: watched, pids: [pid])
         }
     }
 
@@ -773,21 +775,23 @@ final class AppState {
         check {
             let found = await Task.detached { Self.resolvedCaptures(ids, folder: folder) }.value
             let ownPID = self.ownPID
-            // R252: the copy whose window is in front, not the first process under the bundle ID.
-            let process = { (bundleId: String) -> pid_t? in
+            // R252, R260: the copies with a window, front to back, not the first process under the bundle ID.
+            let processes = { (bundleId: String) -> [pid_t] in
                 let pids = NSRunningApplication.runningApplications(withBundleIdentifier: bundleId).map(\.processIdentifier).filter { $0 != ownPID }
-                return AutoVerify.process(among: pids, windows: WindowList.onScreen())
+                return AutoVerify.processes(among: pids, windows: WindowList.onScreen())
             }
-            let next = AutoVerify.nextResolved(found.map(\.capture), running: { process($0) != nil })
-            guard let bundleId = next.captures.first?.source.app.bundleId, let pid = process(bundleId) else { return }
+            let next = AutoVerify.nextResolved(found.map(\.capture), running: { !processes($0).isEmpty })
+            guard let bundleId = next.captures.first?.source.app.bundleId else { return }
+            let pids = processes(bundleId)
+            guard !pids.isEmpty else { return }
             self.resolvedWhileCollecting = next.waiting + self.resolvedWhileCollecting.filter { !next.waiting.contains($0) }
             let ids = Set(next.captures.map(\.id))
-            await self.lookAgain(at: found.filter { ids.contains($0.capture.id) }, pid: pid)
+            await self.lookAgain(at: found.filter { ids.contains($0.capture.id) }, pids: pids)
         }
     }
 
     /// Part of a check (`check`): once the app has had time to draw, one look per element, then the versions it saves.
-    private func lookAgain(at watched: [Watched], pid: pid_t) async {
+    private func lookAgain(at watched: [Watched], pids: [pid_t]) async {
         try? await Task.sleep(for: AutoVerify.settle)
         guard preferences.collectsIterations, phase == .idle, ScreenCapture.hasPermission() else { return }
         // specs/library.md R203, R206: one look per element, as its newest capture, against its latest version.
@@ -803,12 +807,13 @@ final class AppState {
             return item
         }
         guard !looked.isEmpty else { return }
-        await collectVersions(of: looked, pid: pid)
+        await collectVersions(of: looked, pids: pids)
     }
 
     /// specs/library.md R204–R206: find each element again, picture its window, and save an after for each that looks
     /// different from its last version. Whatever fails saves nothing, and the log says what failed. One toast at most.
-    private func collectVersions(of watched: [Watched], pid: pid_t) async {
+    /// `pids` are the copies of the app to look in, front to back (R260).
+    private func collectVersions(of watched: [Watched], pids: [pid_t]) async {
         var watched = watched
         // R203, R204: one walk of the app's windows per try answers for every capture, until each is found or the tries end.
         let pages = watched.contains { $0.capture.source.url != nil }
@@ -817,17 +822,24 @@ final class AppState {
         })
         var windows: [Geometry.WindowRecord] = []
         for attempt in 0..<ElementRefinder.retries {
-            windows = WindowList.onScreen().filter { $0.ownerPID == pid && $0.layer == 0 }
-            guard let region = windows.dropFirst().reduce(windows.first?.bounds, { $0?.union($1.bounds) }) else {
+            windows = WindowList.onScreen().filter { pids.contains($0.ownerPID) && $0.layer == 0 }
+            guard !windows.isEmpty else {
                 log.notice("No after: the app has no window on screen")
                 return
             }
-            let snapshots = await reader.elements(in: region, pid: pid, pages: pages, domRoles: domRoles)
+            let everyCopy = watched.contains { $0.found == nil && AutoVerify.looksInEveryCopy($0.capture) }
+            var copies: [AutoVerify.Copy] = []
+            for pid in everyCopy ? pids : Array(pids.prefix(1)) {
+                let own = windows.filter { $0.ownerPID == pid }.map(\.bounds)
+                let region = own.dropFirst().reduce(own.first) { $0?.union($1) }
+                let snapshots = if let region { await reader.elements(in: region, pid: pid, pages: pages, domRoles: domRoles) } else { [ElementSnapshot]() }
+                copies.append(AutoVerify.Copy(pid: pid, snapshots: snapshots))
+            }
             for index in watched.indices where watched[index].found == nil {
-                guard let element = watched[index].capture.element,
-                      let found = ElementRefinder.match(element, page: watched[index].capture.source.url, among: snapshots) else { continue }
+                guard let (copy, found) = AutoVerify.find(watched[index].capture, among: copies) else { continue }
                 watched[index].found = found
-                watched[index].screen = snapshots.first { ElementResolver.resolve($0) == found.element }.flatMap(HitRefiner.simulatedScreen(in:))
+                watched[index].pid = copy.pid
+                watched[index].screen = copy.snapshots.first { ElementResolver.resolve($0) == found.element }.flatMap(HitRefiner.simulatedScreen(in:))
             }
             if watched.allSatisfy({ $0.found != nil }) { break }
             if attempt < ElementRefinder.retries - 1 { try? await Task.sleep(for: ElementRefinder.retryInterval) }
@@ -845,7 +857,7 @@ final class AppState {
             let frame = found.element.frame.cgRect
             let center = CGPoint(x: frame.midX, y: frame.midY)
             item.display = SelectionOverlay.displayFrameCG(containing: center)
-            guard let window = windows.first(where: { $0.bounds.contains(center) }) else {
+            guard let window = windows.first(where: { $0.ownerPID == item.pid && $0.bounds.contains(center) }) else {
                 log.notice("No after for \(id, privacy: .public): its window is not on screen")
                 continue
             }
@@ -860,7 +872,7 @@ final class AppState {
                 log.notice("No after for \(id, privacy: .public): its window is covered entirely")
                 continue
             }
-            guard ElementRefinder.lands(on: found.element, chain: await reader.hitChain(at: center, pid: pid)) else {
+            guard ElementRefinder.lands(on: found.element, chain: await reader.hitChain(at: center, pid: item.pid)) else {
                 log.notice("No after for \(id, privacy: .public): something lies over it")
                 continue
             }

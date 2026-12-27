@@ -231,13 +231,46 @@ final class AutoVerifyTests: XCTestCase {
         }
         let headless: [pid_t] = [101, 102]
         let shown: pid_t = 300, behind: pid_t = 400, other: pid_t = 900
-        // Front to back: another app, a menu of the shown copy, the shown copy, then a second copy behind it.
-        let windows = [window(other), window(shown, layer: 101), window(shown), window(behind)]
-        XCTAssertEqual(AutoVerify.process(among: headless + [behind, shown], windows: windows), shown)
-        XCTAssertEqual(AutoVerify.process(among: headless + [behind], windows: windows), behind)
-        XCTAssertEqual(AutoVerify.process(among: headless, windows: [window(shown, layer: 101)]), 101,
+        // Front to back: another app, a menu of the shown copy, the shown copy twice, then a second copy behind it.
+        let windows = [window(other), window(shown, layer: 101), window(shown), window(behind), window(shown)]
+        XCTAssertEqual(AutoVerify.processes(among: headless + [behind, shown], windows: windows), [shown, behind],
+                       "every copy with a window, front to back, once each")
+        XCTAssertEqual(AutoVerify.processes(among: headless + [behind], windows: windows), [behind])
+        XCTAssertEqual(AutoVerify.processes(among: headless, windows: [window(shown, layer: 101)]), [101],
                        "with no window on screen the first, so the log can say so")
-        XCTAssertNil(AutoVerify.process(among: [], windows: windows))
+        XCTAssertEqual(AutoVerify.processes(among: [], windows: windows), [])
+    }
+
+    // specs/library.md R260: an agent's own Chrome, visible and in front, does not have the page; the user's behind it does.
+    func testAPageIsLookedForInEveryCopyOfTheBrowser() {
+        let page = "http://localhost:5173/recipes"
+        var target = capture(bundleId: "com.google.Chrome")
+        target.source.url = page
+        let agents = AutoVerify.Copy(pid: 300, snapshots: [save(at: 10, url: "https://example.com/recipes")])
+        let users = AutoVerify.Copy(pid: 400, snapshots: [save(at: 90, url: page)])
+        let match = AutoVerify.find(target, among: [agents, users])
+        XCTAssertEqual(match?.copy.pid, 400)
+        XCTAssertEqual(match?.found.element.frame.x, 90)
+
+        let both = AutoVerify.Copy(pid: 300, snapshots: [save(at: 10, url: page)])
+        XCTAssertEqual(AutoVerify.find(target, among: [both, users])?.copy.pid, 300, "the front one, when both show the page")
+        XCTAssertNil(AutoVerify.find(target, among: [agents]))
+    }
+
+    // R260, R204: an app has no address to tell its copies apart, and the installed copy behind a Debug build still has the
+    // element as it was before the change. Only the copy in front is looked in.
+    func testAnAppIsLookedForOnlyInTheCopyInFront() {
+        let debug = AutoVerify.Copy(pid: 300, snapshots: [])
+        let installed = AutoVerify.Copy(pid: 400, snapshots: [save(at: 90, url: nil)])
+        XCTAssertNil(AutoVerify.find(capture(), among: [debug, installed]))
+        XCTAssertEqual(AutoVerify.find(capture(), among: [installed, debug])?.copy.pid, 400)
+    }
+
+    private func save(at x: Double, url: String?) -> ElementSnapshot {
+        var snapshot = ElementSnapshot(element: AttributeSet(role: "AXButton", description: "Save", identifier: "save",
+                                                             frame: Frame(x: x, y: 0, w: 60, h: 40), childCount: 0), ancestors: [])
+        snapshot.url = url
+        return snapshot
     }
 
     // specs/library.md R203, R206: the captures of one element are looked for once, as the newest of them, against the

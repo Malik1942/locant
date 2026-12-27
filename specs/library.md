@@ -286,6 +286,15 @@ seven headless Chrome processes of other tools, none with a window, were registe
 first, logged "No after: the app has no window on screen", and saved nothing for a local page in the Chrome window in front.
 Numbered after `specs/polish-1.6.md` R251.
 
+**R260. A page is looked for in every copy of the browser.** R252 looked only in the copy in front, so an agent's own visible
+Chrome, opened over yours to check its work, hid yours, and marking the capture done saved nothing. A capture with a page address
+is now looked for in every copy that has an ordinary window on screen, front to back, on each try; the first copy with the element
+on that page is the one pictured. The address keeps it safe: another copy counts only when it shows the same host, port, and path.
+R205 still holds: a window the agent's covers entirely gets no picture then, and gets one when it next comes forward (R203.3).
+A capture with no address, an app's, is still looked for only in the copy in front. The installed copy behind a Debug build still
+has the element as it was, and would be saved as the newest version (R204). When the app comes forward (R203.3) only the copy that
+came forward is looked in, as before. Found Dec 27, 2026, by reading the code. Numbered after `specs/annotate.md` R259.
+
 **R204. Never a wrong picture.** An after is saved only when all of these hold; otherwise nothing is saved, and the log says
 which failed:
 - The app and the page are the capture's (R201's page, and the same host and port).
@@ -364,8 +373,10 @@ Each step is a green build and its own commit or two. A step that overruns takes
 - `ElementRefinder`: no match, one, several, several with a row, a different page; and that nothing nearby is returned.
 - `ImageDiff`: the 2 px rule and two scales. `Lifecycle`: R207. The schema: old sidecars and the new keys decode.
 - `LibraryExport`: size, and that no note text is drawn.
-- `AutoVerify.process(among:windows:)`: of several processes with one bundle ID, the one with the frontmost window on screen;
+- `AutoVerify.processes(among:windows:)`: of several processes with one bundle ID, those with a window on screen, front to back;
   windows of other layers and other apps do not count; with none on screen, the first (R252).
+- `AutoVerify.find`: a page is found in the copy behind when the one in front shows another page, and in the front one when both
+  show it; an app is never looked for behind the copy in front (R260).
 - `LibraryWindow.activation(regular:active:)`: a regular Locant is activated; an accessory Locant that is active takes the
   Dock step; one that is not active, as after a click in the menu, is activated at once (R254).
 - `LibraryWindow.makeWindow`: the hosting view measures nothing for the window's size, and two constraints on its safe area

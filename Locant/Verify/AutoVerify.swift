@@ -67,11 +67,35 @@ enum AutoVerify {
         return (captures.filter { $0.source.app.bundleId == app }, others.map(\.id))
     }
 
-    /// specs/library.md R252: of the processes `pids` that run under one bundle ID, the one that owns the frontmost ordinary
-    /// window in `windows` (front to back, as the window server lists them). Headless Chrome of a test runner or an agent's
-    /// tool runs as Chrome too, with no window. With none on screen, the first, so the walk can say the app has no window.
-    static func process(among pids: [pid_t], windows: [Geometry.WindowRecord]) -> pid_t? {
-        windows.first { $0.layer == 0 && pids.contains($0.ownerPID) }?.ownerPID ?? pids.first
+    /// One running copy of an app, and the elements in its windows.
+    struct Copy: Sendable {
+        var pid: pid_t
+        var snapshots: [ElementSnapshot]
+    }
+
+    /// specs/library.md R252, R260: of the processes `pids` that run under one bundle ID, those that own an ordinary window
+    /// in `windows`, front to back as the window server lists them. Headless Chrome of a test runner or an agent's tool runs
+    /// as Chrome too, with no window. With none on screen, the first, so the walk can say the app has no window.
+    static func processes(among pids: [pid_t], windows: [Geometry.WindowRecord]) -> [pid_t] {
+        var shown: [pid_t] = []
+        for window in windows where window.layer == 0 && pids.contains(window.ownerPID) && !shown.contains(window.ownerPID) {
+            shown.append(window.ownerPID)
+        }
+        return shown.isEmpty ? Array(pids.prefix(1)) : shown
+    }
+
+    /// specs/library.md R260: whether `capture` is looked for in every copy of its app. A page is, since its address tells
+    /// the copies apart. An app only in the copy in front: the installed one behind a Debug build still has the element as it
+    /// was, and would be saved as the newest version (R204).
+    static func looksInEveryCopy(_ capture: Capture) -> Bool { capture.source.url != nil }
+
+    /// R260: the first of `copies`, front to back, that has the element of `capture` on its page.
+    static func find(_ capture: Capture, among copies: [Copy]) -> (copy: Copy, found: ElementRefinder.Found)? {
+        guard let element = capture.element else { return nil }
+        for copy in looksInEveryCopy(capture) ? copies : Array(copies.prefix(1)) {
+            if let found = ElementRefinder.match(element, page: capture.source.url, among: copy.snapshots) { return (copy, found) }
+        }
+        return nil
     }
 
     /// One element looked for again: the capture whose element is looked for and whose sidecar its after goes into, and
