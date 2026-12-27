@@ -19,11 +19,12 @@ clipboard, "the ball" for the floating disc, "the overlay" for the frozen frame.
 
 ## Icon
 
-`Locant/AppIcon.icon`, an Icon Composer package the system renders on macOS 26; `AppIcon.appiconset` holds the PNG
-fallback for macOS 15. Regeneration tools and the current renders live in `design/icon/`.
+`Locant/AppIcon.icon`, an Icon Composer package: macOS 26 and later draw it live, and Xcode renders the macOS 15 images
+from it. Regeneration tools and the current renders live in `design/icon/`.
 
 - Two elements: a clear glass disc, the ball made solid, and two selection corners with a 10 percent gap.
-- Disc at 62 percent of the canvas, 18 percent opacity, glass layer, soft center glow at 10 percent.
+- Disc at 62 percent of the canvas, 18 percent opacity, soft center glow at 10 percent. The disc is a picture of the
+  glass as macOS 26 draws it, not a live glass layer, so it looks the same on every macOS.
 - Brackets: white at 85 percent, stroke 1.6 percent of the canvas, round caps, arms 17 percent long.
 - Background: the product blue as a gradient, lit from the top. Light `#2A96FF` to `#0060DF`; dark `#1F86F0` to
   `#0A4FBF`. The same blue the overlay draws around an element, so icon, overlay, and site share one color.
