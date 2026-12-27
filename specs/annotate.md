@@ -338,6 +338,12 @@ first saved: the versions left the Library, their pictures stayed in the folder 
 open again. The note alone now goes into the sidecar as it is on disk. A sidecar that has gone to the Trash since is not written
 again. Remove and Clear take the mark's versions to the Trash with its other files. Found Dec 27, 2026, by reading the code.
 
+**R259. A mark has its place in its row.** Point records where an element stands among the siblings that look like it
+(`specs/source-hints.md` R167); a mark did not. Its text had no Position line, a look again could not choose among alike rows
+(`specs/library.md` R204), and two unnamed rows drawn by one source line joined as one element (R201). A mark now takes its place
+the way Point does, with the same limit: only siblings under one parent count, so a button inside each row, the only one in its
+row, has no place, in a mark or in Point. Found Dec 27, 2026, by reading the code.
+
 ## 4. Cut leaves, and the keys move
 
 **R220. Cut is removed,** not hidden: the action, its ring segment, menu item, hotkey, hint, Help row, overlay mode, and
@@ -409,7 +415,7 @@ fresh Mac, a recorded Point key, a recorded ⌃⌥1, and a stored Cut key.
 R253: a mark's context takes its page's address from the clicked element, keeps the window's when the element has none, and a mark
 on a local page is then fix.
 R258: a changed note keeps the versions and the resolved flag the sidecar has gained, brings back no sidecar that is gone, and a
-removed mark's files include its versions.
+removed mark's files include its versions. R259: a mark on the third of three alike rows says so, and one alone has no place.
 
 **On the Mac, by hand.** Tell Malik before a run that takes the mouse.
 1. **A page longer than the window, and a second page,** in Chrome and Dia: five marks, scroll, follow a link with Open, mark again, follow one with a double-click, go back with ⌘[, finish. The numbers return to the right elements and the payload is in order.

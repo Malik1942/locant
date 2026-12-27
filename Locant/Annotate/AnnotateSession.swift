@@ -43,7 +43,10 @@ final class AnnotateSession {
         init(id: UUID, element: ResolvedElement, snapshot: ElementSnapshot?, point: CGPoint, pid: pid_t, windowID: CGWindowID,
              windowTitle: String?, picture: Task<CroppedImage, any Error>, context: Task<CaptureContext?, Never>) {
             self.id = id
-            self.element = element
+            // R259: where it stands among the siblings that look like it (specs/source-hints.md R167), as Point records it.
+            var placed = element
+            placed.row = SourceHints.rowPosition(of: element.frame, rawRole: element.rawRole, among: snapshot?.siblings ?? [])
+            self.element = placed
             self.snapshot = snapshot
             self.point = point
             self.pid = pid
