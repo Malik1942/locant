@@ -67,12 +67,33 @@ Settings button (`gearshape`), which opens Settings (asked for Dec 17).
 - **The rail:** a hairline with a dot per day, newest first; left of it, the date and "9 elements". Today and Yesterday
   are written as words, other days as "Dec 11", with the year when it is not this one.
 - **An element with versions** is one row on the day of its latest version: its name, its page or app, its source line in
-  the mono face, and below, its versions from first to latest, left to right. Each version is its picture, its number,
+  the mono face, its latest note (R262), and below, its versions from first to latest, left to right. Each version is its picture, its number,
   and its time, with the date when it is from another day. A row longer than the window scrolls sideways and opens
   at its latest version.
 - **Elements with one version** of the same day share one line of small pictures after the rows, ending "8 with one
-  version". The line wraps.
+  version". The line wraps. While the pointer is on one of them, its note stands in place of the count (R262).
 - **Clicking** a version opens the element with that version picked; clicking the name picks the latest.
+
+**R261. A small picture shows the element you pointed at, whole.** This replaces "filled and centered", as approved for the
+list's first pictures. A stored picture is the element and up to 40 pt around it, so filling a tile from its middle cut
+elements off. Read on Dec 27, 2026 from Malik's own folder: of 64 versions with a recorded frame, 19 showed the whole element
+and 13 less than half of it. In the list and in the strip (`LibraryIndex.tile`):
+- **The scale** is the largest that keeps the whole element inside the tile with 4 pt to spare on each side, and never larger
+  than the element's own size, unless the stored picture would then not fill the tile; it may then grow until it does.
+- **The place:** the element is centered, moved only so far that the picture still covers the tile. Where the picture is
+  smaller than the tile, it is centered on the surface.
+- **An element that reaches past its picture** counts as the part inside it. A version with no recorded crop or frame, as
+  captures of drawn frames and old ones are, shows its whole picture, centered, never larger than its own size.
+- What sticks out of a tile does not answer the pointer.
+
+**R262. Your notes in the list.** The note is what you said about the element, and it showed only on the element's page.
+- **A row** has its latest note under its name, in the ink color at 13 pt: one line, its line breaks read as spaces, cut at
+  the end of the row. It is part of the name's button. When the note is also the name (R190), it is not repeated.
+- **The line of elements with one version** shows the note of the one under the pointer where "8 with one version" stands, and
+  its name when it has no note. It stays until the pointer is on another or leaves the line, so it does not flicker in the
+  gaps between pictures. Of Malik's 79 elements on Dec 27, 75 had one version, and 72 of those had a note.
+- **The place does not move.** The count or note takes what is left of the last line of pictures, and a line of its own below
+  them when less than 240 pt is left. Its width never depends on its text, so nothing shifts under the pointer.
 
 **R190. Names.** The element's label, else its text, else its identifier, else the first line of its note, else its
 role. Never more than one line.
@@ -373,6 +394,10 @@ Each step is a green build and its own commit or two. A step that overruns takes
 - `ElementRefinder`: no match, one, several, several with a row, a different page; and that nothing nearby is returned.
 - `ImageDiff`: the 2 px rule and two scales. `Lifecycle`: R207. The schema: old sidecars and the new keys decode.
 - `LibraryExport`: size, and that no note text is drawn.
+- `LibraryIndex.tile`: the whole element in the tile for a wide, a tall, a small, and an off-center one; the picture covers the
+  tile where it can; no recorded frame shows the whole picture (R261).
+- `LibraryText.note` and `LibraryText.singles(_:pointed:)`: one line, not the name again, and the name when there is no note;
+  `Flow`: the last item's width does not depend on its text, and it moves to its own line under 240 pt (R262).
 - `AutoVerify.processes(among:windows:)`: of several processes with one bundle ID, those with a window on screen, front to back;
   windows of other layers and other apps do not count; with none on screen, the first (R252).
 - `AutoVerify.find`: a page is found in the copy behind when the one in front shows another page, and in the front one when both
@@ -410,3 +435,8 @@ The Dec 19 review's points that step 1 did not need. Malik took each proposal as
 4. **The blue:** `#0060DF` and, from the icon, `#1F86F0` in dark (R196). R195 says where Annotate stands.
 5. **The kill criterion:** section 0's stays a proposal for Malik to set or drop.
 6. **R199's Dock icon:** tried in a scratch build before step 3.
+
+## 11. Decided Dec 27, 2026
+
+From a critique of the list on Malik's own captures. R261 and R262 were taken. Resting the corners on the latest version when
+nothing is pointed at was not: blue means the one you point at (R196.3).
