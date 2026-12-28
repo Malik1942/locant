@@ -161,6 +161,10 @@ only while it has the focus, and a search stays while an element is open. With n
   gray one passes over the blue one, stops at the first and the last, and never leaves the element: the comparison set up is not
   lost to one press too many. Color says which is which and the place follows it: with the first version picked, the blue one is
   on the left. With two versions there is no third to bring in, so nothing is marked and all is as before.
+  What a click would select shows under the pointer: the same corners at 45%, in the color the click gives, around the side that is
+  not selected (in Slide, while the pointer is on its number and date) and around a version in the strip that is on neither side.
+  Before, neither answered the pointer, and only a tooltip said that a side can be clicked; whole, they would look selected (Malik,
+  Dec 28).
   The Library reads its folder again when Locant saves something, when Library is chosen in the menu, and after ⌫. Both versions and
   the selected side stay: a version is its picture, and its number changes when an earlier one goes. When the blue one goes, the
   next one takes its place, or the last; when the gray one goes, it is the one before the blue again. Until Dec 28 the gray one and
@@ -215,7 +219,8 @@ numbers its marks in Locant Blue.
 
 **R196. The brand is four things Locant already has.**
 1. **The corners.** The app icon's two selection corners, top left and bottom right, mark the version under the pointer,
-   the picked version, and the empty page. Nothing else gets an outline. 20 pt arms, 2.5 pt stroke, 6 pt outside the
+   the picked version, and the empty page. Nothing else gets an outline. On an element's page, where some are selected, the ones
+   under the pointer are pale (R192). 20 pt arms, 2.5 pt stroke, 6 pt outside the
    picture. The bend is the icon's square one, eased a little on both sides: radius 4.5 pt outside, 2 pt inside (Malik,
    Dec 17; an arc that follows the picture's corner was tried and rejected). They move between versions with
    `motion.hover`, so looking through the Library feels like pointing.
@@ -519,6 +524,9 @@ Each step is a green build and its own commit or two. A step that overruns takes
 - `LibraryIndex.part(of:side:line:)`: a picture as far as Slide's line or its own edge, and the line when none of it shows. In the
   window, the corners stand there, also at the ends, and are at the line all the way of a press (R192). `SelectionCorners`: no wider
   than what they are around (R196).
+- Under the pointer, the corners a click gives: pale and in its color, on both sides, zoomed in, on Slide's numbers and dates, and in
+  the strip; whole in the list. They stay through a zoom, and go with another way to compare and another element (R192,
+  R196).
 - `Pick.select`: the selected side moves and the other stays, by the arrows and by the strip; the compared one passes over the
   picked one and stops at the ends; of two versions the picked one moves, also with the other shown in Flip. In the window, a
   click on a side selects it, also zoomed in (R192).

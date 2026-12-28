@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 struct ElementPage: View {
     @Bindable var model: LibraryModel
     @Namespace private var corners
+    @State private var pointer = ListPointer()
 
     var body: some View {
         if let element = model.element, let pick = model.pick {
@@ -78,7 +79,7 @@ struct ElementPage: View {
                     let mark: VersionTile.Mark? = version.number == pick.picked ? .picked : version.number == pick.compared ? .compared : nil
                     VStack(alignment: .leading, spacing: 10) {
                         VersionTile(element: element, version: version, height: LibraryTokens.stripPicture, marked: mark, corners: corners,
-                                    cornersID: mark == .compared ? "compared" : "picked", selecting: pick.showsAll ? nil : pick.side,
+                                    pointer: pointer, selecting: pick.showsAll ? nil : pick.side,
                                     trash: { model.trash(element, version) }) {
                             let number = version.number
                             if NSEvent.modifierFlags.contains(.option) {
@@ -189,6 +190,8 @@ private struct Comparison: View {
     /// Zoomed in, the place that shows: in Side by side, of both.
     @State private var scrolled = CGPoint.zero
     @State private var scroll = ScrollPosition()
+    /// The side the pointer is on. In Slide that is its number and date.
+    @State private var pointed: Int?
     @Namespace private var corners
     @Environment(\.displayScale) private var display
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -270,23 +273,26 @@ private struct Comparison: View {
                                 .clipShape(RoundedRectangle(cornerRadius: LibraryTokens.pictureRadius))
                                 .modifier(Middle(at: $middles[side], in: Self.space))
                                 .overlay(alignment: .topLeading) {
-                                    if marks(shown[side]) {
-                                        mark(shown[side], around: frame(layout[side], scale: scale, scrolled: scrolls ? scrolled : .zero, in: view))
-                                    }
+                                    mark(shown[side], side, around: frame(layout[side], scale: scale, scrolled: scrolls ? scrolled : .zero, in: view))
                                 }
                         }
                     }
                 }
             }
             .overlay { if scrolls { SharedScroll(hidden: fit.hidden, position: $scroll, place: $scrolled) { select(shown[$0]) } } }
+            // Of the two sides and the scroll over them: when a zoom brings that one or takes it away, the pointer stays on its side.
+            .onContinuousHover { phase in
+                if case .active(let at) = phase { point(at.x < view.width + gap / 2 ? 0 : 1, true) } else if let pointed { point(pointed, false) }
+            }
+            .onDisappear { pointed = nil }
             .animation(reduceMotion ? nil : LibraryTokens.hover, value: pick.side)
         } else if model.mode == .slide {
             VStack(spacing: 12) {
                 // As wide as the pictures, or as its two headings over a small element, which stays in the middle.
                 HStack(spacing: 24) {
-                    selectable(shown[0]) { heading(shown[0]) }
+                    selectable(shown[0]) { heading(shown[0]) }.onHover { point(0, $0) }
                     Spacer(minLength: 0)
-                    selectable(shown[1]) { heading(shown[1]) }
+                    selectable(shown[1]) { heading(shown[1]) }.onHover { point(1, $0) }
                 }
                 .frame(minWidth: view.width)
                 .fixedSize(horizontal: true, vertical: false)
@@ -303,10 +309,8 @@ private struct Comparison: View {
                     AtLine(line) { at in
                         ZStack(alignment: .topLeading) {
                             ForEach([0, 1], id: \.self) { side in
-                                if marks(shown[side]) {
-                                    let part = LibraryIndex.part(of: layout[side], side: side, line: cell.width * at / scale)
-                                    mark(shown[side], around: frame(part, scale: scale, scrolled: scrolled, in: view))
-                                }
+                                let part = LibraryIndex.part(of: layout[side], side: side, line: cell.width * at / scale)
+                                mark(shown[side], side, around: frame(part, scale: scale, scrolled: scrolled, in: view))
                             }
                         }
                     }
@@ -339,6 +343,12 @@ private struct Comparison: View {
 
     private func select(_ version: LibraryIndex.Version) { model.updatePick { $0.select(version.number) } }
 
+    /// The pointer can be on the next side before it is told to leave this one.
+    private func point(_ side: Int, _ inside: Bool) {
+        guard inside != (pointed == side) else { return }
+        withAnimation(reduceMotion ? nil : LibraryTokens.hover) { pointed = inside ? side : nil }
+    }
+
     /// R192: a click on a side gives it the arrows, the strip, and ⌫. Two versions have no third to bring in.
     @ViewBuilder
     private func selectable(_ version: LibraryIndex.Version, @ViewBuilder side: () -> some View) -> some View {
@@ -354,11 +364,22 @@ private struct Comparison: View {
 
     private func marks(_ version: LibraryIndex.Version) -> Bool { !pick.showsAll && version.number == pick.selected }
 
-    /// The corners the version has in the strip, in the same color (R196.1).
-    private func mark(_ version: LibraryIndex.Version, around frame: CGRect) -> some View {
+    /// The corners of a side: the ones its version has in the strip, in the same color (R196.1). The side that is not selected has
+    /// them pale while the pointer is on it. Two views, as in the strip: clicked, the pale ones stay as the others come over.
+    @ViewBuilder
+    private func mark(_ version: LibraryIndex.Version, _ side: Int, around frame: CGRect) -> some View {
+        if marks(version) {
+            corners(version, around: frame, pale: false)
+        } else if pointed == side, !pick.showsAll {
+            corners(version, around: frame, pale: true)
+        }
+    }
+
+    private func corners(_ version: LibraryIndex.Version, around frame: CGRect, pale: Bool) -> some View {
         SelectionCorners()
             .stroke(pick.color(of: version.number), style: StrokeStyle(lineWidth: LibraryTokens.cornerStroke, lineCap: .square))
-            .matchedGeometryEffect(id: "selected", in: corners)
+            .opacity(pale ? LibraryTokens.cornerPointed : 1)
+            .matchedGeometryEffect(id: pale ? "pointed" : "selected", in: corners)
             .frame(width: frame.width, height: frame.height)
             .offset(x: frame.minX, y: frame.minY)
             .allowsHitTesting(false)

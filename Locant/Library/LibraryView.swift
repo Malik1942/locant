@@ -392,12 +392,12 @@ struct VersionTile: View {
     let version: LibraryIndex.Version
     /// Its line's height.
     let height: CGFloat
-    /// How the element page marks it. The list marks the one its `pointer` is on.
+    /// How the element page marks it. Without that it has the mark of the one the `pointer` is on.
     var marked: Mark?
     let corners: Namespace.ID
-    var pointer: ListPointer?
-    var cornersID: String = "pointer"
-    /// The element page's selected side: when it becomes this one's, its corners swell and come back (R192).
+    let pointer: ListPointer
+    /// The element page's selected side (R192). A click brings the version to it, and when it becomes this one's, its corners
+    /// swell and come back.
     var selecting: LibraryIndex.Pick.Side?
     let trash: () -> Void
     let action: () -> Void
@@ -414,21 +414,12 @@ struct VersionTile: View {
         .buttonStyle(.plain)
         .modifier(VersionActions(version: version, trash: trash))
         .overlay {
-            if let marked = pointer?.isOn(version.id) == true ? .pointed : marked {
-                SelectionCorners()
-                    .stroke(marked == .compared ? LibraryTokens.secondary : marked == .picked ? LibraryTokens.blue : LibraryTokens.blue,
-                            style: StrokeStyle(lineWidth: LibraryTokens.cornerStroke, lineCap: .square))
-                    .keyframeAnimator(initialValue: CGFloat.zero, trigger: swells) { $0.padding(-$1) } keyframes: { _ in
-                        CubicKeyframe(LibraryTokens.cornerSwell, duration: 0.12)
-                        SpringKeyframe(0, duration: 0.3, spring: SwiftUI.Spring(response: 0.24, dampingRatio: 0.7))
-                    }
-                    .matchedGeometryEffect(id: cornersID, in: corners)
-                    .allowsHitTesting(false)
-            }
+            // Two views: clicked, the ones under the pointer stay there and go out while the picked ones come over.
+            if let marked { mark(marked) } else if pointer.isOn(version.id) { mark(.pointed) }
         }
         .onHover { inside in
             withAnimation(reduceMotion ? nil : LibraryTokens.hover) {
-                if inside { pointer?.enter(version.id) } else { pointer?.leave(version.id) }
+                if inside { pointer.enter(version.id) } else { pointer.leave(version.id) }
             }
         }
         .onChange(of: selecting) {
@@ -439,10 +430,26 @@ struct VersionTile: View {
         .accessibilityAddTraits(marked == .picked ? .isSelected : [])
         .accessibilityValue(marked == .compared ? "Compared" : "")
     }
+
+    /// On the element page the ones under the pointer say what a click gives: pale, and in the color of the selected side.
+    private func mark(_ mark: Mark) -> some View {
+        let promised = mark == .pointed && selecting != nil
+        return SelectionCorners()
+            .stroke(mark == .compared || promised && selecting == .compared ? LibraryTokens.secondary : LibraryTokens.blue,
+                    style: StrokeStyle(lineWidth: LibraryTokens.cornerStroke, lineCap: .square))
+            .opacity(promised ? LibraryTokens.cornerPointed : 1)
+            .keyframeAnimator(initialValue: CGFloat.zero, trigger: swells) { $0.padding(-$1) } keyframes: { _ in
+                CubicKeyframe(LibraryTokens.cornerSwell, duration: 0.12)
+                SpringKeyframe(0, duration: 0.3, spring: SwiftUI.Spring(response: 0.24, dampingRatio: 0.7))
+            }
+            .matchedGeometryEffect(id: mark, in: corners)
+            .allowsHitTesting(false)
+    }
 }
 
-/// R263: which picture of the list the pointer is on. Each picture watches its own place, so the pointer coming onto one
-/// redraws it and the one left behind, and no other: a scroll moves pictures under the pointer many times a second.
+/// R263: which picture of the list, or of the strip, the pointer is on. Each picture watches its own place, so the pointer
+/// coming onto one redraws it and the one left behind, and no other: a scroll moves pictures under the pointer many times a
+/// second.
 @MainActor
 final class ListPointer {
     @MainActor @Observable

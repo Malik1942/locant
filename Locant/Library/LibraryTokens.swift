@@ -24,6 +24,8 @@ enum LibraryTokens {
     static let cornerStroke: CGFloat = 2.5
     /// How far outside the picture the corners stand.
     static let cornerOutset: CGFloat = 6
+    /// How strong they are where a click would put them (R192).
+    static let cornerPointed: Double = 0.45
     /// The bend: 4.5 pt outside and 2 pt inside (Malik, Dec 17), so the stroke's middle bends at 3.25 pt.
     static let cornerBend: CGFloat = 3.25
 
