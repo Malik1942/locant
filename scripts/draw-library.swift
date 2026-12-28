@@ -2,14 +2,27 @@ import AppKit
 import SwiftUI
 
 // Draws the Library in every state it can be in, from a folder of real captures it only reads, and saves each as
-// <light|dark>-<state>.png. The window stays behind the others and takes no clicks. Built by scripts/draw-library.sh.
+// <light|dark>-<state>.png. The window stays behind the others and takes no clicks and no focus. Built by scripts/draw-library.sh.
 @main struct DrawLibrary {
     @MainActor static func main() {
         let arguments = CommandLine.arguments
         let look = arguments[1], out = URL(filePath: arguments[2]), captures = URL(filePath: arguments[3]), nothing = URL(filePath: arguments[4])
         let dark = look == "dark"
         let app = NSApplication.shared
-        app.setActivationPolicy(.accessory)
+        // A program with no bundle starts as one macOS never makes active. It stays so: as an accessory it took the keyboard
+        // from the app in front while it drew (Dec 27, 2026).
+        precondition(app.activationPolicy() == .prohibited)
+        // macOS draws the glass of a window behind others flat, with no shadow and no light on its edge, and nobody uses the
+        // Library that way. These windows say they are in front, and still never take the front from anyone. Three of the
+        // five have no public name: fine for this tool, never for the app.
+        for name in ["isKeyWindow", "isMainWindow", "_hasActiveAppearance", "hasKeyAppearance", "hasMainAppearance"] {
+            guard let method = class_getInstanceMethod(NSWindow.self, NSSelectorFromString(name)) else {
+                print("no \(name): the glass may be drawn as in a window behind")
+                continue
+            }
+            let yes: @convention(block) (NSWindow) -> Bool = { _ in true }
+            method_setImplementation(method, imp_implementationWithBlock(yes))
+        }
 
         func library(_ folder: URL) -> (model: LibraryModel, window: NSWindow) {
             let model = LibraryModel(folder: { folder })
