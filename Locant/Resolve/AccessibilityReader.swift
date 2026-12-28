@@ -689,6 +689,13 @@ actor AccessibilityReader {
                 snapshot.siblings = listed.nodes
             }
         }
+        // specs/claude-simulator.md R270: its siblings are its parent's children, through the neighbor cache.
+        if web {
+            snapshot.streamedScreen = HitRefiner.streamedScreen(for: elementAttributes, siblings: {
+                guard let parent = parents.first, let parentAttributes = ancestors.first else { return [] }
+                return neighborhood(of: parent, attributes: parentAttributes).nodes
+            }, booted: bootedSimulators)
+        }
         // R133: a detached copy of the screen's group, the end of the chain, takes the frame of the real group
         // found from the window and that group's ancestors after it; else its children's union, read under the
         // copy as read, so the neighbor cache entry is the one the siblings and the overlay check use.
@@ -705,6 +712,19 @@ actor AccessibilityReader {
             }
         }
         return (snapshot, parents)
+    }
+
+    private var bootedNames: (stamp: ContinuousClock.Instant, names: [String])?
+    private static let bootedTTL: Duration = .seconds(5)
+
+    /// specs/claude-simulator.md R270: the names of the simulators running now, read from the device set and kept for
+    /// `bootedTTL`: hover asks at each step.
+    private func bootedSimulators() -> [String] {
+        let now = ContinuousClock.now
+        if let bootedNames, now - bootedNames.stamp < Self.bootedTTL { return bootedNames.names }
+        let names = SimulatorApps.booted().map(\.name)
+        bootedNames = (now, names)
+        return names
     }
 
     /// R133: the real screen group a detached copy stands for, with its own ancestors, nearest first.

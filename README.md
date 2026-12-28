@@ -343,6 +343,10 @@ of their structure; there the agent gets the image and your note, and the payloa
   With two apps in one device, the newer one is assumed. The tree is built lazily; Locant retries for up
   to 600 ms before giving up. Xcode 27 shows simulators in Device Hub, which also shows physical devices:
   only a booted simulator there counts as the Simulator, and the app is the one on that device.
+- A simulator in Claude's desktop app is a picture there, and names none of your app's elements. Locant reads
+  its text line by line and finds the buttons, icons, and cards by their edges, so you can point at each. The
+  capture has the words and the frame, no identifier, and is in reference mode. For your identifiers, point at
+  the same screen in Simulator or Device Hub. Android emulators in that pane are not recognized.
 - Web pages and Electron apps: the DOM id and class list come through, and the page URL; a `localhost`
   page is fix mode. Tested in Chromium browsers and Electron; Safari exposes the same attributes but
   has not been exercised.

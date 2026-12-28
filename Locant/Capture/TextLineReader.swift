@@ -17,6 +17,9 @@ final class TextLineReader {
         /// One `.accurate` read in which Vision detects the language among `hanLanguages`: the second read, when no
         /// line of the first matches a part of the label (`lines(for:reading:read:)`). Never chosen from a label.
         case detected
+        /// specs/claude-simulator.md R276: a simulator's picture, read whole, once, as `.detected`. Never chosen from a
+        /// label: the picture has none.
+        case screen
     }
 
     /// The lines in `image`, which shows `frame` in global points, for an element labeled `label`, read as `reading`
@@ -26,7 +29,8 @@ final class TextLineReader {
     /// Rectangles whose lines are kept; past this the cache starts over.
     static let cacheLimit = 32
 
-    /// Lines landed that can change the ladder: two or more, or fewer where two or more were known in the frame.
+    /// Lines landed that can change the ladder: two or more, or fewer where two or more were known in the frame. In a
+    /// simulator's picture (R276), one is enough.
     var onUpdate: (() -> Void)?
 
     /// A rectangle and its pixels: lines read once stand while the pixels inside it do not change, so the
@@ -91,7 +95,19 @@ final class TextLineReader {
     /// they were read for the same element as far as the labels tell (`latest`), or nil. The label also says how
     /// to read them (`reading(for:)`); one that gives no reading gives no lines, and nothing is read.
     func lines(in frame: CGRect, of grid: PixelGrid, label: String? = nil) -> [TextLine]? {
-        guard running, let reading = Self.reading(for: label), let key = key(for: frame, in: grid, reading: reading) else { return nil }
+        guard let reading = Self.reading(for: label) else { return nil }
+        return lines(in: frame, of: grid, label: label, reading: reading)
+    }
+
+    /// specs/claude-simulator.md R276: the lines in the simulator's picture `snapshot` is on, from `grid`; none until they
+    /// are read. nil anywhere else.
+    func screenLines(for snapshot: ElementSnapshot, in grid: PixelGrid) -> [TextLine]? {
+        guard let screen = snapshot.streamedScreen else { return nil }
+        return lines(in: screen.cgRect, of: grid, label: nil, reading: .screen) ?? []
+    }
+
+    private func lines(in frame: CGRect, of grid: PixelGrid, label: String?, reading: Reading) -> [TextLine]? {
+        guard running, let key = key(for: frame, in: grid, reading: reading) else { return nil }
         if let known = cache[key] {
             remember(known, in: key.frame, label: label)
             return known
@@ -164,7 +180,9 @@ final class TextLineReader {
             self.cache[request.key] = landed
             self.remember(landed, in: request.key.frame, label: request.label)
             // One line or none makes no rung (R135), so only a landing that can change the ladder reads the spot again.
-            if landed.count >= 2 || shown >= 2 { self.onUpdate?() }
+            // In a simulator's picture one does: no element behind it says the same (R276).
+            let least = request.key.reading == .screen ? 1 : 2
+            if landed.count >= least || shown >= least { self.onUpdate?() }
             if let next = self.waiting {
                 self.waiting = nil
                 self.read(next)
@@ -200,9 +218,13 @@ final class TextLineReader {
     /// - a line with Han: its lines with Han, and those the first read also found (`textMatches`);
     /// - else the first read's lines. The second read also reads what lies blurred behind Liquid Glass ("A DUTTE"
     ///   and "does" through the tab bar, Oct 27, at confidence 1.00), which the first read does not.
+    ///
+    /// A simulator's picture (`.screen`) has no label to check against: it is read once, and keeps the lines that are
+    /// text (`isText`).
     nonisolated static func lines(for label: String?, reading: Reading,
                                   read: @Sendable (Reading) async throws -> [TextLine]) async throws -> [TextLine] {
         let first = try await read(reading)
+        if reading == .screen { return first.filter(isText) }
         let parts = (label ?? "").components(separatedBy: ", ")
         if first.contains(where: { line in parts.contains { HitRefiner.textMatches($0, line.text) } }) { return first }
         let second = try await read(.detected)
@@ -212,18 +234,24 @@ final class TextLineReader {
         return second.filter { line in holdsHan(line) || first.contains { HitRefiner.textMatches($0.text, line.text) } }
     }
 
+    /// specs/claude-simulator.md R276: Vision reads icons as characters ("つ", "→", "③"). Text has two letters or digits,
+    /// and no kana or Hangul, which no reading is calibrated for.
+    private nonisolated static func isText(_ line: TextLine) -> Bool {
+        reading(for: line.text) != nil && line.text.filter { $0.isLetter || $0.isNumber }.count >= 2
+    }
+
     /// Simplified Chinese first: `.accurate` with en-US first read 周末面条 / 昨天 as "BFE", and 周末面条 / 4 秒前 as
     /// nothing (Oct 26, synthetic renders); language correction made no difference.
     nonisolated static let hanLanguages = ["zh-Hans", "en-US"]
 
     /// Vision's lines in `image`, which shows `frame` in global points, top to bottom then left to right, with
-    /// no language correction: `.latin` at `.fast` in en-US, `.han` at `.accurate` in `hanLanguages`, `.detected`
-    /// at `.accurate` detecting the language among `hanLanguages`.
+    /// no language correction: `.latin` at `.fast` in en-US, `.han` at `.accurate` in `hanLanguages`, `.detected` and
+    /// `.screen` at `.accurate` detecting the language among `hanLanguages`.
     nonisolated static func read(_ image: CGImage, showing frame: CGRect, reading: Reading) throws -> [TextLine] {
         let found = switch reading {
         case .latin: try observations(in: image, level: .fast, languages: ["en-US"])
         case .han: try observations(in: image, level: .accurate, languages: hanLanguages)
-        case .detected: try observations(in: image, level: .accurate, languages: hanLanguages, detectsLanguage: true)
+        case .detected, .screen: try observations(in: image, level: .accurate, languages: hanLanguages, detectsLanguage: true)
         }
         let lines = found.compactMap { observation -> TextLine? in
             guard let text = observation.topCandidates(1).first?.string.trimmingCharacters(in: .whitespaces),

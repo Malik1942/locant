@@ -1151,8 +1151,11 @@ final class AppState {
         sampler.want(bound)
         guard let grid = sampler.image(for: bound) else { return HitRefiner.selectionLevels(for: snapshot, at: point) }
         let started = ContinuousClock.now
+        // specs/claude-simulator.md R272: Point alone starts at the lines and the small things in a simulator's picture,
+        // for the reasons R135 gives below.
+        let lines = action == .point ? textReader.screenLines(for: snapshot, in: grid) : nil
         let (levels, kept) = await ShapeLookup.levels(for: snapshot, at: point, in: grid, bound: bound, memo: shapeMemo,
-                                                      holding: lastHoverElement)
+                                                      holding: lastHoverElement, lines: lines)
         if phase == .hovering { shapeMemo = kept } // a session that ended during the lookup keeps no memo
         #if DEBUG
         NSLog("Locant shapes: %.2f ms", (ContinuousClock.now - started) / .milliseconds(1))
@@ -1164,9 +1167,10 @@ final class AppState {
         return textReader.addingLine(for: snapshot, at: point, in: grid, ahead: levels)
     }
 
-    /// R127's bound: the simulated screen in Device Hub, else the window under the point, else its display.
+    /// R127's bound: the simulated screen in Device Hub, or a simulator's picture (specs/claude-simulator.md R271), else
+    /// the window under the point, else its display.
     private func shapeBound(at point: CGPoint, in snapshot: ElementSnapshot) -> CGRect {
-        HitRefiner.simulatedScreen(in: snapshot)
+        HitRefiner.simulatedScreen(in: snapshot) ?? snapshot.streamedScreen?.cgRect
             ?? Geometry.windowOwner(at: point, windows: windows, excludingPID: ownPID)?.bounds
             ?? SelectionOverlay.displayFrameCG(containing: point)
     }

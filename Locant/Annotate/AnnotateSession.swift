@@ -531,16 +531,17 @@ final class AnnotateSession {
     }
 
     /// Point's ladder with the shapes under the pointer once a sample of their area has landed, and on Device Hub's
-    /// screen the line of text under it (R213). Until then, the ladder without them.
+    /// screen the line of text under it (R213), and what is in a simulator's picture (specs/claude-simulator.md R272).
+    /// Until then, the ladder without them.
     private func shapeLevels(for snapshot: ElementSnapshot?, at point: CGPoint) async -> [ResolvedElement?] {
         guard let snapshot else { return [] }
-        let bound = HitRefiner.simulatedScreen(in: snapshot)
+        let bound = HitRefiner.simulatedScreen(in: snapshot) ?? snapshot.streamedScreen?.cgRect
             ?? Geometry.windowOwner(at: point, windows: windows, excludingPID: ownPID)?.bounds
             ?? SelectionOverlay.displayFrameCG(containing: point)
         sampler.want(bound)
         guard let grid = sampler.image(for: bound) else { return HitRefiner.selectionLevels(for: snapshot, at: point) }
         let (levels, kept) = await ShapeLookup.levels(for: snapshot, at: point, in: grid, bound: bound, memo: shapeMemo,
-                                                      holding: hoverElement)
+                                                      holding: hoverElement, lines: textReader.screenLines(for: snapshot, in: grid))
         guard sampling else { return levels }
         shapeMemo = kept
         return textReader.addingLine(for: snapshot, at: point, in: grid, ahead: levels)

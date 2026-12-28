@@ -91,12 +91,12 @@ enum MarkdownBuilder {
             case ElementResolver.groupRawRole: "controls in one row or column, grouped by Locant, not an accessibility element; frame is their union"
             default: "visual grouping computed by Locant, not an accessibility element; frame approximate"
             }
-            var lines = [
-                "cluster · \(members.count) elements (\(kind))",
-                "Members: " + members.map(memberText).joined(separator: " · "),
-            ]
+            // specs/claude-simulator.md R277: with no members, an icon or a slider's knob, there is nothing to count.
+            let count = members.isEmpty ? "cluster" : "cluster · \(members.count) element\(members.count == 1 ? "" : "s")"
+            var lines = ["\(count) (\(kind))"]
+            if !members.isEmpty { lines.append("Members: " + members.map(memberText).joined(separator: " · ")) }
             let f = element.frame
-            if let hint = element.sourceHint { lines.insert(sourceLine(hint, element: element), at: 2) }
+            if let hint = element.sourceHint { lines.append(sourceLine(hint, element: element)) }
             lines.append("Frame: x=\(number(f.x)) y=\(number(f.y)) w=\(number(f.w)) h=\(number(f.h))")
             if let path { lines.append(path) }
             return lines
@@ -123,13 +123,13 @@ enum MarkdownBuilder {
         // specs/source-hints.md R160: where Locant found the element in the project takes the place of the
         // advice to grep for it.
         if let hint = element.sourceHint {
-            if element.rawRole == ElementResolver.textRawRole { lines.append(Self.textLineNote) }
+            if element.rawRole == ElementResolver.textRawRole { lines.append(textLineNote(element)) }
             lines.append(sourceLine(hint, element: element))
         } else if element.rawRole == ElementResolver.textRawRole {
             // specs/capture-shapes.md R135: a line Locant read inside an element that merges its lines. It is no view
             // of its own, so no identifier can be added to it.
-            lines.append(Self.textLineNote)
-            lines.append(Self.textLineAdvice)
+            lines.append(textLineNote(element))
+            lines.append(textLineAdvice(element))
         } else if element.component?.source != nil {
             // specs/web-source.md R150: the page named the line; no grep advice needed.
         } else if element.identifier == nil, element.dom == nil {
@@ -335,9 +335,17 @@ enum MarkdownBuilder {
     /// How many class names the element line shows before "(+n more)".
     static let classLimit = 6
 
-    /// R135: what a `LocantText` element is, under its head line, and how to find it.
-    static let textLineNote = "Text read from the screen by Locant; not an accessibility element. The element it sits in is the next ⌥ level."
-    static let textLineAdvice = "No identifier. Grep the label text; it is drawn by that element's view, the last step of Path before staticText."
+    /// R135: what a `LocantText` element is, under its head line, and how to find it. In a simulator's picture no
+    /// element around the line is known, and its path is the line alone (specs/claude-simulator.md R277).
+    private static func textLineNote(_ line: ResolvedElement) -> String {
+        "Text read from the screen by Locant; not an accessibility element."
+            + (line.path.count > 1 ? " The element it sits in is the next ⌥ level." : "")
+    }
+
+    private static func textLineAdvice(_ line: ResolvedElement) -> String {
+        "No identifier. Grep the label text"
+            + (line.path.count > 1 ? "; it is drawn by that element's view, the last step of Path before staticText." : ".")
+    }
 
     private static func pathText(_ entry: PathEntry) -> String {
         if let identifier = entry.identifier { return "\(entry.role)#\(identifier)" }
