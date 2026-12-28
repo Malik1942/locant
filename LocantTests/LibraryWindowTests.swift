@@ -209,6 +209,92 @@ final class LibraryWindowTests: XCTestCase {
             }
         }
     }
+
+    // MARK: The two pages (R189, R192)
+
+    /// R189: an element opens over the list, which stays where it was. Built anew each time, it was back at the top: 1155 pt
+    /// of scrolling lost for every element looked at (Dec 28, 2026).
+    @MainActor
+    func testTheListIsWhereItWasAfterAnElement() async throws {
+        let folder = try captures((1...28).map { day in capture("Card \(day)", at: String(format: "2026-11-%02dT09:00:00-08:00", day)) })
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (model, window) = try await library(folder)
+        let list = try XCTUnwrap(scrollers(window).first { overflow($0).height > 400 })
+        list.contentView.scroll(to: NSPoint(x: 0, y: 380))
+        list.reflectScrolledClipView(list.contentView)
+        await settle(window)
+        model.open(model.index.elements[12])
+        await settle(window)
+        model.back()
+        await settle(window)
+        let back = try XCTUnwrap(scrollers(window).first { overflow($0).height > 400 })
+        XCTAssertEqual(back.contentView.bounds.minY, 380, accuracy: 1)
+    }
+
+    /// The Library over `folder`, read and laid out, in a window that is never shown.
+    @MainActor
+    private func library(_ folder: URL) async throws -> (LibraryModel, NSWindow) {
+        let model = LibraryModel(folder: { folder })
+        let window = LibraryWindow.makeWindow(LibraryRoot(model: model, point: {}))
+        model.reload()
+        for _ in 0..<100 where !model.loaded { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertTrue(model.loaded)
+        await settle(window)
+        return (model, window)
+    }
+
+    @MainActor
+    private func settle(_ window: NSWindow) async {
+        for _ in 0..<15 {
+            window.contentView?.layoutSubtreeIfNeeded()
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
+    @MainActor
+    private func scrollers(_ window: NSWindow) -> [NSScrollView] {
+        func inside(_ view: NSView) -> [NSScrollView] { ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(inside) }
+        return window.contentView.map(inside) ?? []
+    }
+
+    /// How much more there is than fits.
+    @MainActor
+    private func overflow(_ scroller: NSScrollView) -> CGSize {
+        let content = scroller.documentView?.frame.size ?? .zero, view = scroller.contentView.bounds.size
+        return CGSize(width: content.width - view.width, height: content.height - view.height)
+    }
+
+    /// A capture of an element of an app, 400 by 300 pt, named by its label.
+    private func capture(_ label: String, at time: String) -> Capture {
+        let id = String(time.prefix(10)), area = Frame(x: 0, y: 0, w: 400, h: 300)
+        return Capture(
+            id: id, createdAt: time, mode: .fix, image: ImageInfo(path: "locant-\(id).png", widthPt: 400, heightPt: 300, scale: 2, crop: area),
+            source: SourceInfo(app: AppInfo(bundleId: "com.example.cards", name: "Cards"), window: nil, url: nil, simulator: nil, projectRoot: nil),
+            element: ResolvedElement(role: "button", rawRole: "AXButton", label: label, identifier: label, identifierSource: .declared, value: nil,
+                                     frame: Frame(x: 40, y: 40, w: 320, h: 220), path: []),
+            note: "rounder"
+        )
+    }
+
+    /// A folder with these captures, each with a picture of its own gray.
+    private func captures(_ captures: [Capture]) throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "LocantLibrary-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for (index, item) in captures.enumerated() {
+            var item = item
+            let picture = folder.appending(path: item.image.path)
+            item.image.path = picture.path(percentEncoded: false)
+            let context = try XCTUnwrap(CGContext(data: nil, width: 800, height: 600, bitsPerComponent: 8, bytesPerRow: 0,
+                                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.setFillColor(CGColor(gray: index.isMultiple(of: 2) ? 0.3 : 0.7, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: 800, height: 600))
+            let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(picture as CFURL, "public.png" as CFString, 1, nil))
+            CGImageDestinationAddImage(destination, try XCTUnwrap(context.makeImage()), nil)
+            XCTAssertTrue(CGImageDestinationFinalize(destination))
+            try JSONEncoder().encode(item).write(to: picture.deletingPathExtension().appendingPathExtension("json"))
+        }
+        return folder
+    }
 }
 
 /// R257: how many pictures a test decoder is decoding at once, and the most there were. Each decode takes 50 ms.

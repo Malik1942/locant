@@ -7,12 +7,9 @@ struct LibraryRoot: View {
     let point: () -> Void
 
     var body: some View {
-        Group {
-            switch model.page {
-            case .list: LibraryList(model: model, point: point)
-            case .element: ElementPage(model: model)
-            }
-        }
+        // Over the list, not beside it in a ZStack: that asked the list for its size at every version picked, 13 ms each.
+        LibraryList(model: model, point: point).modifier(UnderElement(model: model))
+            .overlay { ElementPage(model: model) }
         .frame(minWidth: LibraryTokens.windowMinimum.width, minHeight: LibraryTokens.windowMinimum.height)
         // Both pages place themselves from the window's top edge: the element page's bar sits in the title bar row.
         .ignoresSafeArea(.container, edges: .top)
@@ -20,6 +17,21 @@ struct LibraryRoot: View {
         // R193: ⌘Z puts back what Move to Trash took.
         .background { Button("Undo") { model.undo() }.keyboardShortcut("z").hidden() }
         .foregroundStyle(LibraryTokens.ink)
+    }
+}
+
+/// R189: the list stays under an open element, so it is where it was when you come back. It is not seen there, and takes no
+/// click, key, or VoiceOver. Apart from the root, so that picking a version does not go through the list again.
+private struct UnderElement: ViewModifier {
+    let model: LibraryModel
+
+    func body(content: Content) -> some View {
+        let covered = model.page != .list
+        content
+            .opacity(covered ? 0 : 1)
+            .disabled(covered)
+            .allowsHitTesting(!covered)
+            .accessibilityHidden(covered)
     }
 }
 
