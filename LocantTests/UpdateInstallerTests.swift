@@ -417,15 +417,18 @@ final class UpdateInstallerTests: XCTestCase {
         return folder
     }
 
+    /// `makehybrid` writes the image without mounting it. `hdiutil create -srcfolder` mounts the image to
+    /// fill it, and now and then doesn't let go of it: it fails with "Resource busy" when something else has
+    /// a file open on the volume, or it returns 0 with the image still attached, and the next attach fails.
     private func makeDiskImage(from folder: URL) throws -> URL {
         let dmg = temp.appending(path: "test-\(UUID().uuidString).dmg")
         let process = Process()
         process.executableURL = URL(filePath: "/usr/bin/hdiutil")
-        process.arguments = ["create", "-volname", "LocantTest", "-srcfolder", folder.path(percentEncoded: false),
-                             "-format", "UDZO", "-quiet", dmg.path(percentEncoded: false)]
+        process.arguments = ["makehybrid", "-hfs", "-hfs-volume-name", "LocantTest", "-quiet",
+                             "-o", dmg.path(percentEncoded: false), folder.path(percentEncoded: false)]
         try process.run()
         process.waitUntilExit()
-        XCTAssertEqual(process.terminationStatus, 0, "hdiutil create failed")
+        XCTAssertEqual(process.terminationStatus, 0, "hdiutil makehybrid failed")
         return dmg
     }
 }
