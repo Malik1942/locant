@@ -334,7 +334,9 @@ extension LibraryIndex {
         let picture = version.points(pixels)
         guard picture.width > 0, picture.height > 0 else { return CGRect(origin: .zero, size: tile) }
         let bounds = CGRect(origin: .zero, size: picture)
-        let element = version.elementInPicture.map { $0.intersection(bounds) }.flatMap { $0.width > 0 && $0.height > 0 ? $0 : nil }
+        // A heading a page hides from sight measures 1 by 2 pt; there is nothing to enlarge.
+        let element = version.elementInPicture.map { $0.intersection(bounds) }
+            .flatMap { min($0.width, $0.height) > 0 && max($0.width, $0.height) >= 4 ? $0 : nil }
         let scale = if let element {
             min((tile.width - 2 * LibraryTokens.tileMargin) / element.width, (tile.height - 2 * LibraryTokens.tileMargin) / element.height,
                 max(1, tile.width / picture.width, tile.height / picture.height))

@@ -83,7 +83,8 @@ and 13 less than half of it. In the list and in the strip (`LibraryIndex.tile`):
 - **The place:** the element is centered, moved only so far that the picture still covers the tile. Where the picture is
   smaller than the tile, it is centered on the surface.
 - **An element that reaches past its picture** counts as the part inside it. A version with no recorded crop or frame, as
-  captures of drawn frames and old ones are, shows its whole picture, centered, never larger than its own size.
+  captures of drawn frames and old ones are, shows its whole picture, centered, never larger than its own size. So does an
+  element under 4 pt both ways: a heading that a page hides from sight was recorded as 1 by 2 pt.
 - What sticks out of a tile does not answer the pointer.
 
 **R262. Your notes in the list.** The note is what you said about the element, and it showed only on the element's page.

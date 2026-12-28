@@ -380,6 +380,13 @@ final class LibraryIndexTests: XCTestCase {
         var old = pictured(.zero, element: nil)
         old.crop = nil
         XCTAssertEqual(LibraryIndex.tile(old, pixels: CGSize(width: 100, height: 40), in: row), CGRect(x: 53, y: 34, width: 50, height: 20))
+        // A heading a page hides from sight is 1 by 2 pt: enlarging the picture around it shows nothing.
+        let hidden = CGRect(x: 40, y: 40, width: 1, height: 2)
+        XCTAssertEqual(LibraryIndex.tile(pictured(CGSize(width: 928, height: 361), element: hidden), pixels: CGSize(width: 1856, height: 722), in: single).width,
+                       66, accuracy: 0.001)
+        // A hairline is an element.
+        let line = tiled(CGSize(width: 680, height: 81), element: CGRect(x: 40, y: 40, width: 600, height: 1), in: row)
+        XCTAssertEqual(line.element.width, 148, accuracy: 0.001)
         // A frame outside its crop says nothing about the picture.
         let astray = pictured(CGSize(width: 324, height: 511), element: CGRect(x: 900, y: 900, width: 50, height: 20))
         XCTAssertEqual(LibraryIndex.tile(astray, pixels: CGSize(width: 648, height: 1022), in: single), tall)
