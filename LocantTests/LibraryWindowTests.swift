@@ -4,6 +4,37 @@ import XCTest
 
 /// specs/library.md R199, R254: how the Library window comes forward. R255: what sets its size. R257: how its pictures decode.
 final class LibraryWindowTests: XCTestCase {
+    /// R263: a picture hears of the pointer only when it comes onto that picture or leaves it. When one value for the whole
+    /// list said where it was, every picture was redrawn each time, and scrolling fell to 30 frames a second (Dec 27, 2026).
+    @MainActor
+    func testThePointerTellsOnlyThePictureItComesOntoAndTheOneItLeaves() {
+        let pointer = ListPointer()
+        func watch() -> Told {
+            let told = Told()
+            for version in ["a", "b", "c"] {
+                withObservationTracking { _ = pointer.isOn(version) } onChange: { told.versions.insert(version) }
+            }
+            return told
+        }
+        var told = watch()
+        pointer.enter("a")
+        XCTAssertEqual(told.versions, ["a"])
+        XCTAssertTrue(pointer.isOn("a"))
+        // Onto the next one: SwiftUI may tell it before the one left behind.
+        told = watch()
+        pointer.enter("b")
+        pointer.leave("a")
+        XCTAssertEqual(told.versions, ["a", "b"])
+        XCTAssertFalse(pointer.isOn("a"))
+        XCTAssertTrue(pointer.isOn("b"))
+        told = watch()
+        pointer.leave("b")
+        XCTAssertEqual(told.versions, ["b"])
+        XCTAssertFalse(pointer.isOn("b"))
+    }
+
+    private final class Told: @unchecked Sendable { var versions: Set<String> = [] }
+
     /// R257: the first screen's pictures decode together, up to four at once and no more. One at a time, its 31 pictures
     /// took about 0.3 s (Dec 22, 2026).
     func testPicturesDecodeFourAtOnceAndNoMore() async {

@@ -352,6 +352,51 @@ final class LibraryIndexTests: XCTestCase {
         XCTAssertEqual(try height(nil, count: nil), count, "nor when the count is not repeated")
     }
 
+    /// R263: a new note under the pointer lays out nothing around it. It once laid out its line and the list around the line,
+    /// about 20 ms each time, while the list scrolled (Dec 27, 2026).
+    @MainActor
+    func testANewNoteLaysOutNothingAroundIt() throws {
+        let element = try XCTUnwrap(build([source("20261211-090000-aaaa", at: "2026-12-11T09:00:00-08:00", note: "rounder corners")]).elements.first)
+        let pointer = ListPointer(), last = LastPointed(), measured = Measured.Count()
+        let host = NSHostingView(rootView: Measured(count: measured) {
+            SinglesNote(singles: [element], count: 8, pointer: pointer, last: last)
+        }.frame(width: 400, height: 60))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 60), styleMask: .borderless, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        func settle() {
+            for _ in 0..<5 {
+                RunLoop.main.run(until: .now + 0.02)
+                host.layoutSubtreeIfNeeded()
+            }
+        }
+        settle()
+        XCTAssertGreaterThan(measured.times, 0)
+        measured.times = 0
+        settle()
+        XCTAssertEqual(measured.times, 0, "at rest it lays out nothing")
+        pointer.enter(element.versions[0].id)
+        settle()
+        XCTAssertEqual(last.element, element.id, "the note is the one pointed at")
+        XCTAssertEqual(measured.times, 0)
+    }
+
+    /// Lays its one view out and counts how often it is asked to.
+    private struct Measured: Layout {
+        final class Count: @unchecked Sendable { var times = 0 }
+        let count: Count
+
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            count.times += 1
+            return subviews[0].sizeThatFits(proposal)
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            count.times += 1
+            subviews[0].place(at: bounds.origin, proposal: proposal)
+        }
+    }
+
     func testTheLineOfSinglesSaysTheNoteOfTheOnePointedAt() throws {
         let noted = try XCTUnwrap(build([source("20261211-090000-aaaa", at: "2026-12-11T09:00:00-08:00", note: "rounder\ncorners")]).elements.first)
         let bare = try XCTUnwrap(build([source("20261211-090000-aaaa", at: "2026-12-11T09:00:00-08:00", note: "")]).elements.first)

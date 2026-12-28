@@ -88,7 +88,7 @@ struct ElementPage: View {
                     let mark: VersionTile.Mark? = version.number == pick.picked ? .picked : version.number == pick.compared ? .compared : nil
                     VStack(alignment: .leading, spacing: 10) {
                         VersionTile(element: element, version: version, height: LibraryTokens.stripPicture, marked: mark, corners: corners,
-                                    hovered: .constant(nil), cornersID: mark == .compared ? "compared" : "picked",
+                                    cornersID: mark == .compared ? "compared" : "picked",
                                     trash: { model.trash(element, version) }) {
                             let number = version.number
                             if NSEvent.modifierFlags.contains(.option) {

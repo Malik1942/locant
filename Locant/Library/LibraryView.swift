@@ -29,7 +29,7 @@ struct LibraryList: View {
     @Bindable var model: LibraryModel
     let point: () -> Void
     @Namespace private var corners
-    @State private var hovered: String?
+    @State private var pointer = ListPointer()
     @FocusState private var searching: Bool
 
     var body: some View {
@@ -48,7 +48,7 @@ struct LibraryList: View {
                 ScrollView(.vertical) {
                     LazyVStack(alignment: .leading, spacing: 36) {
                         ForEach(days) { day in
-                            DayView(day: day, model: model, hovered: $hovered, corners: corners)
+                            DayView(day: day, model: model, pointer: pointer, corners: corners)
                         }
                     }
                     .padding(.top, 16)
@@ -104,7 +104,7 @@ private struct RailLine: View {
 private struct DayView: View {
     let day: LibraryIndex.Day
     @Bindable var model: LibraryModel
-    @Binding var hovered: String?
+    let pointer: ListPointer
     let corners: Namespace.ID
 
     var body: some View {
@@ -122,9 +122,9 @@ private struct DayView: View {
                 .padding(.horizontal, (40 - LibraryTokens.railDot) / 2)
             VStack(alignment: .leading, spacing: 28) {
                 ForEach(day.rows) { element in
-                    ElementRow(element: element, rowDay: day.date, model: model, hovered: $hovered, corners: corners)
+                    ElementRow(element: element, rowDay: day.date, model: model, pointer: pointer, corners: corners)
                 }
-                if !day.singles.isEmpty { SinglesLine(singles: day.singles, alone: day.rows.isEmpty, model: model, hovered: $hovered, corners: corners) }
+                if !day.singles.isEmpty { SinglesLine(singles: day.singles, alone: day.rows.isEmpty, model: model, pointer: pointer, corners: corners) }
             }
             .padding(.trailing, 24)
         }
@@ -137,26 +137,56 @@ private struct SinglesLine: View {
     /// The day has no rows: its count stands in the rail, and is not said again.
     let alone: Bool
     @Bindable var model: LibraryModel
-    @Binding var hovered: String?
+    let pointer: ListPointer
     let corners: Namespace.ID
-    /// The one the pointer was on last: its note stays while the pointer crosses the gaps, until it leaves the line.
-    @State private var pointed: String?
+    @State private var last = LastPointed()
 
     var body: some View {
         Flow(spacing: 10, tailSpacing: 20, tailMinimum: LibraryTokens.singlesText) {
             ForEach(singles) { element in
-                VersionTile(element: element, version: element.versions[0], height: LibraryTokens.singlePicture,
-                            marked: hovered == element.versions[0].id ? .pointed : nil, corners: corners,
-                            hovered: $hovered, trash: { model.trash(element, element.versions[0]) }) { model.open(element) }
+                VersionTile(element: element, version: element.versions[0], height: LibraryTokens.singlePicture, corners: corners,
+                            pointer: pointer, trash: { model.trash(element, element.versions[0]) }) { model.open(element) }
                     // A lower one stands in the middle of its line.
                     .frame(height: LibraryTokens.singlePicture)
             }
-            SinglesText(count: alone ? nil : singles.count, pointed: singles.first { $0.id == pointed })
+            SinglesNote(singles: singles, count: alone ? nil : singles.count, pointer: pointer, last: last)
         }
         .contentShape(Rectangle())
-        .onHover { if !$0 { pointed = nil } }
-        .onChange(of: hovered) { _, version in
-            if let element = singles.first(where: { $0.versions[0].id == version }) { pointed = element.id }
+        .onHover { if !$0 { last.element = nil } }
+    }
+}
+
+/// The one of a line the pointer was on last: its note stays while the pointer crosses the gaps, until it leaves the line.
+@MainActor @Observable
+final class LastPointed {
+    var element: String?
+}
+
+/// The words at the end of a line of singles. R263: they lie over a space of a fixed size, and what is in them watches the
+/// pointer, so a new note redraws no picture and lays out neither the line nor the list.
+struct SinglesNote: View {
+    let singles: [LibraryIndex.Element]
+    let count: Int?
+    let pointer: ListPointer
+    let last: LastPointed
+
+    var body: some View {
+        Color.clear
+            .frame(height: LibraryTokens.singlesLine)
+            .overlay(alignment: .leading) { Words(singles: singles, count: count, pointer: pointer, last: last) }
+    }
+
+    private struct Words: View {
+        let singles: [LibraryIndex.Element]
+        let count: Int?
+        let pointer: ListPointer
+        let last: LastPointed
+
+        var body: some View {
+            SinglesText(count: count, pointed: singles.first { $0.id == last.element })
+                .onChange(of: singles.first { pointer.isOn($0.versions[0].id) }?.id) { _, element in
+                    if let element { last.element = element }
+                }
         }
     }
 }
@@ -182,7 +212,7 @@ private struct ElementRow: View {
     let element: LibraryIndex.Element
     let rowDay: Date
     @Bindable var model: LibraryModel
-    @Binding var hovered: String?
+    let pointer: ListPointer
     let corners: Namespace.ID
 
     var body: some View {
@@ -210,16 +240,8 @@ private struct ElementRow: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .bottom, spacing: 0) {
                     ForEach(element.versions) { version in
-                        VStack(alignment: .leading, spacing: 10) {
-                            VersionTile(element: element, version: version, height: LibraryTokens.rowPicture,
-                                        marked: hovered == version.id ? .pointed : nil, corners: corners,
-                                        hovered: $hovered, trash: { model.trash(element, version) }) { model.open(element, version: version.number) }
-                            NumberLine(number: version.number, last: version.number == element.versions.count,
-                                       time: LibraryText.time(version.date, rowDay: rowDay),
-                                       blue: hovered == version.id,
-                                       minimum: LibraryIndex.tileSize(version, height: LibraryTokens.rowPicture).width + 18)
-                        }
-                        .padding(.trailing, 18)
+                        RowVersion(element: element, version: version, rowDay: rowDay, model: model, pointer: pointer, corners: corners)
+                            .padding(.trailing, 18)
                     }
                 }
                 .padding(LibraryTokens.cornerOutset + 2)
@@ -228,6 +250,27 @@ private struct ElementRow: View {
             .defaultScrollAnchor(.leading, for: .alignment)
             .defaultScrollAnchor(.trailing, for: .initialOffset)
             .padding(-(LibraryTokens.cornerOutset + 2))
+        }
+    }
+}
+
+/// A version in its row: its picture, and its number, which is blue while the pointer is on the picture.
+private struct RowVersion: View {
+    let element: LibraryIndex.Element
+    let version: LibraryIndex.Version
+    let rowDay: Date
+    @Bindable var model: LibraryModel
+    let pointer: ListPointer
+    let corners: Namespace.ID
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VersionTile(element: element, version: version, height: LibraryTokens.rowPicture, corners: corners, pointer: pointer,
+                        trash: { model.trash(element, version) }) { model.open(element, version: version.number) }
+            NumberLine(number: version.number, last: version.number == element.versions.count,
+                       time: LibraryText.time(version.date, rowDay: rowDay),
+                       blue: pointer.isOn(version.id),
+                       minimum: LibraryIndex.tileSize(version, height: LibraryTokens.rowPicture).width + 18)
         }
     }
 }
@@ -273,9 +316,10 @@ struct VersionTile: View {
     let version: LibraryIndex.Version
     /// Its line's height.
     let height: CGFloat
-    let marked: Mark?
+    /// How the element page marks it. The list marks the one its `pointer` is on.
+    var marked: Mark?
     let corners: Namespace.ID
-    @Binding var hovered: String?
+    var pointer: ListPointer?
     var cornersID: String = "pointer"
     let trash: () -> Void
     let action: () -> Void
@@ -291,7 +335,7 @@ struct VersionTile: View {
         .buttonStyle(.plain)
         .modifier(VersionActions(version: version, trash: trash))
         .overlay {
-            if let marked {
+            if let marked = pointer?.isOn(version.id) == true ? .pointed : marked {
                 SelectionCorners()
                     .stroke(marked == .compared ? LibraryTokens.secondary : marked == .picked ? LibraryTokens.blue : LibraryTokens.blue,
                             style: StrokeStyle(lineWidth: LibraryTokens.cornerStroke, lineCap: .square))
@@ -301,10 +345,46 @@ struct VersionTile: View {
         }
         .onHover { inside in
             withAnimation(reduceMotion ? nil : LibraryTokens.hover) {
-                if inside { hovered = version.id } else if hovered == version.id { hovered = nil }
+                if inside { pointer?.enter(version.id) } else { pointer?.leave(version.id) }
             }
         }
         .accessibilityLabel(LibraryText.spoken(name: element.name, number: version.number, of: element.versions.count, date: version.date))
+    }
+}
+
+/// R263: which picture of the list the pointer is on. Each picture watches its own place, so the pointer coming onto one
+/// redraws it and the one left behind, and no other: a scroll moves pictures under the pointer many times a second.
+@MainActor
+final class ListPointer {
+    @MainActor @Observable
+    final class Place {
+        fileprivate(set) var pointed = false
+    }
+
+    private var places: [String: Place] = [:]
+    private var version: String?
+
+    func isOn(_ version: String) -> Bool { place(version).pointed }
+
+    func enter(_ version: String) {
+        guard version != self.version else { return }
+        if let left = self.version { place(left).pointed = false }
+        self.version = version
+        place(version).pointed = true
+    }
+
+    /// The pointer can be on the next picture before it is told to leave this one.
+    func leave(_ version: String) {
+        guard version == self.version else { return }
+        self.version = nil
+        place(version).pointed = false
+    }
+
+    private func place(_ version: String) -> Place {
+        if let place = places[version] { return place }
+        let place = Place()
+        places[version] = place
+        return place
     }
 }
 

@@ -256,6 +256,29 @@ the list's (Today's, at the top, came last in one run): the last of the first sc
 and R257, the list appeared at 0.16–0.18 s and the last picture at 0.39–0.43 s (three runs each). Today's still came last, as
 SwiftUI asks for it last, but inside those 0.4 s.
 
+**R263. Light to scroll.** Each picture watches only whether the pointer is on itself (`ListPointer`), and the words at the
+end of a line of singles lie over a space of a fixed size. So when a scroll moves the pictures under a resting pointer, two
+pictures and one line of words are drawn again, and the list is not laid out. Fixed in 1.6.0 before release.
+
+Found Dec 27, 2026, after Malik said that scrolling was still very slow in his daily build. R255 had looked at the pointer and
+the scroll one at a time. Together, one value for the whole list said where the pointer was, so each picture that passed under
+it made SwiftUI build every picture again: 2,703 for 54 changes, down and up his 142 captures. One frame in ten took 48 to
+65 ms, where the display asks for one each 8.3 ms. The words were the second cause: a new note measured its line, and
+with it the list. Timed on a Release build from the display's own frames, with the window behind the others and the pointer
+resting on the pictures, turned on one at a time:
+
+| | Frames a second |
+|---|---|
+| Before | 30 to 37 |
+| Each picture watches itself | 55 to 60 |
+| And the words lay out nothing | 91 to 92 |
+| No pointer on the list, for comparison | 98 to 108 |
+
+Leaving out the corners' spring or their shared geometry did not help. SwiftUI itself asks for the hover again as the list
+scrolls, so the pointer need not move. The frames still over 16.7 ms, about 1 in 100 with no pointer on the list, are new rows
+being built. The Mac was busy with other work during
+all of this (load 5 to 200), which slowed both sides; the pairs were run in turn.
+
 **R200. Settings › Captures.** No new tab. The first group gets the header "Library", as "Web pages" has one:
 1. **Save to**, **Organize**: as today.
 2. **Save a version when your app changes** (was "Recapture when your app changes", in the second group). Same preference,
@@ -436,6 +459,8 @@ Each step is a green build and its own commit or two. A step that overruns takes
   Dock step; one that is not active, as after a click in the menu, is activated at once (R254).
 - `LibraryWindow.makeWindow`: the hosting view measures nothing for the window's size, and two constraints on its safe area
   hold `LibraryTokens.windowMinimum` (R255).
+- `ListPointer`: the pointer coming onto a picture tells that one and the one left behind, and no other. `SinglesNote`: a new
+  note lays out nothing around it (R263).
 - `LibraryPictures`: up to four pictures decode at once and no more; a picture asked for twice at once decodes once, and a kept
   one is not decoded again; the decode keeps the file's full size and makes the picture at most 720 pixels long (R257).
 
@@ -452,7 +477,7 @@ Each step is a green build and its own commit or two. A step that overruns takes
 6. **Open and close:** the three ways in, the Dock icon coming and going, and Point over the open Library.
    From the menu bar with a real click, right after launch and once more, with another app in front: the Library is in
    front at once, with Locant's menus (R254).
-7. **200 captures:** the list opens in under half a second with its pictures (R256, R257), scrolls without a hitch, and keeps
+7. **200 captures:** the list opens in under half a second with its pictures (R256, R257), scrolls without a hitch, also with the pointer resting on the pictures (R263), and keeps
    up with the pointer along a row of versions (R255). Dragged by its right and bottom edges, the window stops at 760 by 546 (R255).
 
 ## 10. Decided Dec 20, 2026
