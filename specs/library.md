@@ -115,8 +115,12 @@ match leaves, and a day with nothing left leaves with it.
   is chosen. The first has none before it: it is compared with the second and stays on the left, so ← from the second moves
   the blue and no picture. Each has its number and its date above it. Both are drawn at one scale with the elements' top left corners
   level, so a change in size shows as one. Side by side, Slide, and Flip are today's three modes, and zoom stays. In
-  Slide each picture shows on its own side of the line, whichever is the narrower. The line is white with a thin dark edge
-  in both appearances, so it shows on any picture: in the ink of the window it was lost on dark ones in light mode and on white ones in dark mode. With
+  Slide each picture shows on its own side of the line, whichever is the narrower. The line is white, 1 pt, with a soft
+  shade on both sides, and goes out toward the ends, the same in both appearances: on a picture of any gray some part of it
+  has WCAG's 3 to 1 for a control. A grip in its middle, 5 by 40 pt, says it can be moved. A press anywhere on the pictures
+  sends the line there on the corners' spring (R196.1); a drag moves it by as much as the pointer, also while it is on its
+  way; and the grip grows to 7 by 48 pt while the pointer is within 14 pt of the line or holds it. With Reduce Motion the
+  line is there at once. With
   one version the stage shows it alone and the modes are hidden.
 - **The strip** holds every version, as in the list, each with its date and time: no day stands beside it here. A click picks one, ⌥-click the one to compare it with; ← and → move the
   picked one.
@@ -383,7 +387,7 @@ pointing here. The MCP tools' texts do not change further (R219 changed them).
 ## 7. Files
 
 - **New:** `Locant/Library/ElementIdentity.swift` (R201, R202), `LibraryIndex.swift` (elements and versions from sidecars),
-  `LibraryWindow.swift` (the window, R199), `LibraryView.swift` (R189–R191, R194), `ElementPage.swift` (R192),
+  `LibraryWindow.swift` (the window, R199), `LibraryView.swift` (R189–R191, R194), `ElementPage.swift` and `Slide.swift` (R192),
   `LibraryTokens.swift` (R196, R197), `LibraryExport.swift` (R193), and a test file for the first two and the last;
   `LibraryWindowTests.swift` for R254, R255, and R257.
 - **Changed:** `ElementRefinder.swift`, `AutoVerify.swift`, `ImageDiff.swift`, `ScreenCapture.swift` (R203–R206),

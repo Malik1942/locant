@@ -76,7 +76,7 @@ final class LibraryWindowTests: XCTestCase {
         func colors(left: CGFloat, right: CGFloat, split: CGFloat) throws -> [String] {
             let pair = SlidePair(left: Color(.sRGB, red: 1, green: 0, blue: 0).frame(width: left, height: 20),
                                  right: Color(.sRGB, red: 0, green: 0, blue: 1).frame(width: right, height: 20),
-                                 cell: CGSize(width: 100, height: 20), split: split)
+                                 cell: CGSize(width: 100, height: 20), line: SlideLine(at: split))
             let drawn = ImageRenderer(content: pair).cgImage
             let image = NSBitmapImageRep(cgImage: try XCTUnwrap(drawn))
             XCTAssertEqual(image.pixelsWide, 100)
@@ -92,8 +92,31 @@ final class LibraryWindowTests: XCTestCase {
         XCTAssertEqual(try colors(left: 100, right: 60, split: 1), ["left", "left", "left", "left"])
     }
 
+    /// R192: a press sends Slide's line to the pointer from where it is drawn, also while it is on its way, and a drag
+    /// moves it by as much as the pointer, on its way or not.
+    func testSlidesLineGoesToThePointerFromWhereItIs() {
+        var line = SlideLine(at: 0.5)
+        line.press(at: 0.9)
+        XCTAssertEqual(line.drawn(gone: 0), 0.5, accuracy: 0.0001, "a press does not jump")
+        XCTAssertEqual(line.drawn(gone: 0.1), 0.6, accuracy: 0.0001)
+        XCTAssertEqual(line.drawn(gone: line.way), 0.9, accuracy: 0.0001)
+
+        line.move(to: 0.8)
+        XCTAssertEqual(line.drawn(gone: 0.1), 0.5, accuracy: 0.0001, "a drag on the way moves it by as much as the pointer")
+        XCTAssertEqual(line.drawn(gone: line.way), 0.8, accuracy: 0.0001)
+
+        line.press(at: 0.2)
+        XCTAssertEqual(line.drawn(gone: 0.1), 0.5, accuracy: 0.0001, "a second press goes on from where the first had come")
+        XCTAssertEqual(line.drawn(gone: line.way), 0.2, accuracy: 0.0001)
+
+        line.move(to: 1.4)
+        XCTAssertEqual(line.drawn(gone: line.way), 1, "it stays on the pictures")
+        line.press(at: -3)
+        XCTAssertEqual(line.drawn(gone: line.way), 0)
+    }
+
     /// R192: Slide's line lies on pictures of any color, so it shows on dark, gray, and white ones in both appearances:
-    /// WCAG's 3 to 1 for a control, wherever between two pixels it is dragged.
+    /// WCAG's 3 to 1 for a control, wherever between two pixels it is dragged. Measured beside the grip, on the line alone.
     @MainActor
     func testSlidesLineShowsOnAnyPicture() throws {
         func luminance(_ color: NSColor) -> Double {
@@ -103,13 +126,13 @@ final class LibraryWindowTests: XCTestCase {
         for scheme in [ColorScheme.light, .dark] {
             for gray in [0, 0.1, 0.3, 0.5, 0.6, 0.7, 0.96, 1] {
                 for split in [0.5, 0.503, 0.507] {
-                    let picture = Color(.sRGB, red: gray, green: gray, blue: gray).frame(width: 100, height: 20)
-                    let renderer = ImageRenderer(content: SlidePair(left: picture, right: picture, cell: CGSize(width: 100, height: 20), split: split)
+                    let picture = Color(.sRGB, red: gray, green: gray, blue: gray).frame(width: 100, height: 200)
+                    let renderer = ImageRenderer(content: SlidePair(left: picture, right: picture, cell: CGSize(width: 100, height: 200), line: SlideLine(at: split))
                         .environment(\.colorScheme, scheme))
                     renderer.scale = 2
                     let drawn = renderer.cgImage
                     let image = NSBitmapImageRep(cgImage: try XCTUnwrap(drawn))
-                    func at(_ x: Int) throws -> Double { luminance(try XCTUnwrap(image.colorAt(x: x, y: 20)?.usingColorSpace(.sRGB))) }
+                    func at(_ x: Int) throws -> Double { luminance(try XCTUnwrap(image.colorAt(x: x, y: 100)?.usingColorSpace(.sRGB))) }
                     let ground = try at(20)
                     let best = try (92...110).map { x in
                         let line = try at(x)

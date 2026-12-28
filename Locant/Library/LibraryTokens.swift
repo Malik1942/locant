@@ -14,9 +14,6 @@ enum LibraryTokens {
     /// The one you point at: the corners and the picked number. The ends of the icon's light and dark gradients, fixed,
     /// never the system accent (Malik, Dec 20). Nothing else in the window is blue.
     static let blue = dynamic(light: 0x0060DF, dark: 0x1F86F0)
-    /// Slide's line and its edge, the same in both appearances: they lie on pictures of any color, not on our ground (R192).
-    static let slideLine = dynamic(light: 0xFFFFFF, dark: 0xFFFFFF)
-    static let slideLineEdge = dynamic(light: 0x1D1D1F, dark: 0x1D1D1F)
 
     // MARK: The corners (R196.1): the icon's two selection corners
 
@@ -68,6 +65,13 @@ enum LibraryTokens {
     static let singlesText: CGFloat = 240
     /// That line's height: a note's, also while the smaller count stands there, so nothing below moves (R262).
     static let singlesLine: CGFloat = 16
+
+    /// Slide's grip, and its size when the pointer is within `slideReach` of the line or holds it (R192).
+    static let slideGrip = CGSize(width: 5, height: 40)
+    static let slideGripGrown = CGSize(width: 7, height: 48)
+    static let slideReach: CGFloat = 14
+    /// How long the line takes to go out at each end.
+    static let slideFade: CGFloat = 28
 
     // MARK: Motion (R196.1: the corners move as the overlay's outline does)
 

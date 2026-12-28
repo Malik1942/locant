@@ -136,7 +136,7 @@ private struct Stage: View {
     let pick: LibraryIndex.Pick
     @Bindable var model: LibraryModel
     @State private var pictures: [String: (image: NSImage, pixels: CGSize)] = [:]
-    @State private var split: CGFloat = 0.5
+    @State private var line = SlideLine()
     @State private var flipped = false
     @State private var pinch: CGFloat = 1
 
@@ -200,12 +200,8 @@ private struct Stage: View {
                 .frame(minWidth: min(cell.width, available.width))
                 .fixedSize(horizontal: true, vertical: false)
                 ScrollView([.horizontal, .vertical]) {
-                    SlidePair(left: placed(shown[0], rect: layout.pictures[0], scale: scale),
-                              right: placed(shown[1], rect: layout.pictures[1], scale: scale), cell: cell, split: split)
-                    .contentShape(Rectangle())
-                    .gesture(DragGesture(minimumDistance: 0).onChanged { value in
-                        split = min(max(value.location.x / max(cell.width, 1), 0), 1)
-                    })
+                    Slide(left: placed(shown[0], rect: layout.pictures[0], scale: scale),
+                          right: placed(shown[1], rect: layout.pictures[1], scale: scale), cell: cell, line: $line)
                 }
                 .frame(maxWidth: min(cell.width, available.width), maxHeight: min(cell.height, available.height))
             }
@@ -255,30 +251,6 @@ private struct Stage: View {
         .background(LibraryTokens.surface)
         .clipShape(RoundedRectangle(cornerRadius: LibraryTokens.pictureRadius))
         .offset(x: rect.minX * scale, y: rect.minY * scale)
-    }
-}
-
-/// R192: Slide's two pictures, each on its own side of the line at `split` of the cell.
-struct SlidePair<Left: View, Right: View>: View {
-    let left: Left
-    let right: Right
-    let cell: CGSize
-    let split: CGFloat
-
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            // Cut by the cell, not by the picture's own size: the narrower one would be cut away from the line.
-            left.frame(width: cell.width, height: cell.height, alignment: .topLeading)
-                .mask(alignment: .leading) { Rectangle().frame(width: cell.width * split) }
-            right.frame(width: cell.width, height: cell.height, alignment: .topLeading)
-                .mask(alignment: .trailing) { Rectangle().frame(width: cell.width * (1 - split)) }
-            // White with a thin dark edge: one of the two shows on any picture.
-            Rectangle().fill(LibraryTokens.slideLine).frame(width: 1.5, height: cell.height)
-                .padding(.horizontal, 0.5)
-                .background(LibraryTokens.slideLineEdge)
-                .offset(x: cell.width * split - 1.25)
-        }
-        .frame(width: cell.width, height: cell.height, alignment: .topLeading)
     }
 }
 
