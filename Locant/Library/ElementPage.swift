@@ -368,7 +368,10 @@ private struct Comparison: View {
     /// them pale while the pointer is on it. Two views, as in the strip: clicked, the pale ones stay as the others come over.
     @ViewBuilder
     private func mark(_ version: LibraryIndex.Version, _ side: Int, around frame: CGRect) -> some View {
-        if marks(version) {
+        if frame.isNull {
+            // Zoomed in, a small picture can be scrolled out whole.
+            EmptyView()
+        } else if marks(version) {
             corners(version, around: frame, pale: false)
         } else if pointed == side, !pick.showsAll {
             corners(version, around: frame, pale: true)

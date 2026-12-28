@@ -657,6 +657,28 @@ final class LibraryWindowTests: XCTestCase {
         }
     }
 
+    /// R192: zoomed in, a small picture can be scrolled out whole. Then it has no corners, not some whose place is no number, and those
+    /// of the other side come and go as always.
+    @MainActor
+    func testAPictureScrolledOutHasNoCorners() async throws {
+        let (model, window) = try await threeCards(last: CGSize(width: 100, height: 60))
+        for mode in [LibraryModel.Mode.sideBySide, .slide] {
+            try await show(model, window, mode)
+            model.zoom = 4
+            func large(_ scroll: NSScrollView) -> Bool { overflow(scroll).width > 20 && overflow(scroll).height > 20 }
+            await still(window) { scrollers(window).contains(where: large) }
+            let scroll = try XCTUnwrap(scrollers(window).first(where: large))
+            scroll.contentView.scroll(to: NSPoint(x: overflow(scroll).width, y: overflow(scroll).height))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            // The small one is the last, the one selected at first.
+            for (number, count) in [(3, 0), (2, 1), (3, 0)] {
+                model.updatePick { $0.select(number) }
+                await still(window) { stageCorners(window).count == count }
+                XCTAssertEqual(stageCorners(window).count, count, "\(mode) \(number)")
+            }
+        }
+    }
+
     /// R196.1: around something narrower than an arm, as the last of a side in Slide, the corners stay in its width.
     @MainActor
     func testTheCornersAreNoWiderThanWhatTheyAreAround() {

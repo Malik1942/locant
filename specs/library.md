@@ -165,6 +165,7 @@ only while it has the focus, and a search stays while an element is open. With n
   not selected (in Slide, while the pointer is on its number and date) and around a version in the strip that is on neither side.
   Before, neither answered the pointer, and only a tooltip said that a side can be clicked; whole, they would look selected (Malik,
   Dec 28).
+  Zoomed in, a picture that is scrolled out whole has no corners.
   The Library reads its folder again when Locant saves something, when Library is chosen in the menu, and after ⌫. Both versions and
   the selected side stay: a version is its picture, and its number changes when an earlier one goes. When the blue one goes, the
   next one takes its place, or the last; when the gray one goes, it is the one before the blue again. Until Dec 28 the gray one and
@@ -525,8 +526,8 @@ Each step is a green build and its own commit or two. A step that overruns takes
   window, the corners stand there, also at the ends, and are at the line all the way of a press (R192). `SelectionCorners`: no wider
   than what they are around (R196).
 - Under the pointer, the corners a click gives: pale and in its color, on both sides, zoomed in, on Slide's numbers and dates, and in
-  the strip; whole in the list. They stay through a zoom, and go with another way to compare and another element (R192,
-  R196).
+  the strip; whole in the list. They stay through a zoom, and go with another way to compare and another element. A picture
+  scrolled out whole has none (R192, R196).
 - `Pick.select`: the selected side moves and the other stays, by the arrows and by the strip; the compared one passes over the
   picked one and stops at the ends; of two versions the picked one moves, also with the other shown in Flip. In the window, a
   click on a side selects it, also zoomed in (R192).
