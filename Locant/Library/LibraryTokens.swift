@@ -53,14 +53,17 @@ enum LibraryTokens {
     static let railWidth: CGFloat = 120
     static let railDot: CGFloat = 7
     static let pictureRadius: CGFloat = 8
-    /// A version in a row of the list (the approved pictures' size).
-    static let rowPicture = CGSize(width: 156, height: 88)
-    /// A version in the element page's strip.
-    static let stripPicture = CGSize(width: 118, height: 54)
-    /// A picture in the line of elements with one version.
-    static let singlePicture = CGSize(width: 66, height: 42)
-    /// The least space a small picture leaves around the element (R261).
-    static let tileMargin: CGFloat = 4
+    /// A small picture's corners: less on a lower one, which would look like a button.
+    static func radius(_ height: CGFloat) -> CGFloat { min(max(height * 0.12, 3), pictureRadius) }
+    /// How tall a small picture is; its width follows its proportions (R261). A version in a row of the list, one in the
+    /// element page's strip, and one in the line of elements with one version.
+    static let rowPicture: CGFloat = 88
+    static let stripPicture: CGFloat = 54
+    static let singlePicture: CGFloat = 42
+    /// The narrowest and the widest small picture, and the lowest a wide one gets, as parts of its line's height (R261).
+    static let tileNarrowest: CGFloat = 0.6
+    static let tileWidest: CGFloat = 2.75
+    static let tileLowest: CGFloat = 0.4
     /// The least width the count or note after those pictures takes; with less left, it gets a line of its own (R262).
     static let singlesText: CGFloat = 240
     /// That line's height: a note's, also while the smaller count stands there, so nothing below moves (R262).
@@ -112,6 +115,21 @@ struct LibraryGlass: ViewModifier {
             content.glassEffect(.regular, in: Capsule())
         } else {
             content.background(HUDMaterial().clipShape(Capsule()))
+        }
+    }
+}
+
+/// R261: a faint line inside a small picture's edge, so a white one ends on the light ground and a black one on the dark.
+struct PictureEdge: ViewModifier {
+    let radius: CGFloat
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            RoundedRectangle(cornerRadius: radius)
+                .strokeBorder(contrast == .increased ? LibraryTokens.ink : scheme == .dark ? .white.opacity(0.16) : .black.opacity(0.08), lineWidth: 0.5)
+                .allowsHitTesting(false)
         }
     }
 }

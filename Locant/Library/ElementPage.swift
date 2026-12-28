@@ -83,11 +83,11 @@ struct ElementPage: View {
     /// R192: the strip holds every version. A click picks one, ⌥-click the one to compare it with.
     private func strip(_ element: LibraryIndex.Element, pick: LibraryIndex.Pick) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: 0) {
+            HStack(alignment: .bottom, spacing: 0) {
                 ForEach(element.versions) { version in
                     let mark: VersionTile.Mark? = version.number == pick.picked ? .picked : version.number == pick.compared ? .compared : nil
                     VStack(alignment: .leading, spacing: 10) {
-                        VersionTile(element: element, version: version, size: LibraryTokens.stripPicture, marked: mark, corners: corners,
+                        VersionTile(element: element, version: version, height: LibraryTokens.stripPicture, marked: mark, corners: corners,
                                     hovered: .constant(nil), cornersID: mark == .compared ? "compared" : "picked",
                                     trash: { model.trash(element, version) }) {
                             let number = version.number
@@ -99,7 +99,8 @@ struct ElementPage: View {
                         }
                         NumberLine(number: version.number, last: version.number == element.versions.count,
                                    time: LibraryText.date(version.date),
-                                   blue: mark == .picked, gray: mark == .compared, width: LibraryTokens.stripPicture.width + 16)
+                                   blue: mark == .picked, gray: mark == .compared,
+                                   minimum: LibraryIndex.tileSize(version, height: LibraryTokens.stripPicture).width + 16)
                     }
                     .padding(.trailing, 16)
                 }

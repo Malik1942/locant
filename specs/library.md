@@ -75,17 +75,17 @@ Settings button (`gearshape`), which opens Settings (asked for Dec 17).
   version". On a day with no rows the rail has said that count, and the line ends with nothing until one is pointed at. The line wraps. While the pointer is on one of them, its note stands in place of the count (R262).
 - **Clicking** a version opens the element with that version picked; clicking the name picks the latest.
 
-**R261. A small picture shows the element you pointed at, whole.** This replaces "filled and centered", as approved for the
-list's first pictures. A stored picture is the element and up to 40 pt around it, so filling a tile from its middle cut
-elements off. Read on Dec 27, 2026 from Malik's own folder: of 64 versions with a recorded frame, 19 showed the whole element
-and 13 less than half of it. In the list and in the strip (`LibraryIndex.tile`):
-- **The scale** is the largest that keeps the whole element inside the tile with 4 pt to spare on each side, and never larger
-  than the element's own size, unless the stored picture would then not fill the tile; it may then grow until it does.
-- **The place:** the element is centered, moved only so far that the picture still covers the tile. Where the picture is
-  smaller than the tile, it is centered on the surface.
-- **An element that reaches past its picture** counts as the part inside it. A version with no recorded crop or frame, as
-  captures of drawn frames and old ones are, shows its whole picture, centered, never larger than its own size. So does an
-  element under 4 pt both ways: a heading that a page hides from sight was recorded as 1 by 2 pt.
+**R261. A small picture has the capture's own proportions.** Every small picture was drawn on a tile of one size, so most
+stood in a frame of empty ground (Malik, Dec 27, on drawings of both). This replaces the tile that enlarged the element
+until it was whole. In the list and in the strip (`LibraryIndex.tileSize`, `LibraryIndex.tile`):
+- **The height** is the line's: 88 pt in a row, 54 in the strip, 42 for elements with one version. **The width** follows the
+  capture, and the picture fills it. The proportions come from the recorded crop, so nothing moves when a picture arrives.
+- **The limits:** no narrower than 0.6 of the height; no wider than 2.75 times the height, where a wider capture is lower
+  instead, down to 0.4 of the height. Past those the picture is cut, at the part farthest from the element. Of the 86
+  versions in Malik's folder on Dec 27, 76 show whole.
+- **The corners** are cut on the picture: 8 pt in a row, about 5 on a small one, 3 at least, so a low picture does not look
+  like a button. A faint 0.5 pt line inside the edge ends a white picture on the light ground and a black one on the dark.
+- **The cost, accepted:** the element is smaller in its picture than it was, and wide pictures wrap sooner.
 - What sticks out of a tile does not answer the pointer.
 
 **R262. Your notes in the list.** The note is what you said about the element, and it showed only on the element's page.
@@ -417,8 +417,8 @@ Each step is a green build and its own commit or two. A step that overruns takes
 - `ElementRefinder`: no match, one, several, several with a row, a different page; and that nothing nearby is returned.
 - `ImageDiff`: the 2 px rule and two scales. `Lifecycle`: R207. The schema: old sidecars and the new keys decode.
 - `LibraryExport`: size, and that no note text is drawn.
-- `LibraryIndex.tile`: the whole element in the tile for a wide, a tall, a small, and an off-center one; the picture covers the
-  tile where it can; no recorded frame shows the whole picture (R261).
+- `LibraryIndex.tileSize` and `LibraryIndex.tile`: the capture's proportions within the limits, never stretched, no ground beside
+  the picture, and the element in sight where the picture is cut; `LibraryTokens.radius`: less on a lower picture (R261).
 - `LibraryText.note` and `LibraryText.singles(_:pointed:)`: one line, not the name again, and the name when there is no note;
   `Flow`: the last item's width does not depend on its text, and it moves to its own line under 240 pt (R262).
 - `LibraryText.heading`: the note leads with the name under it; with no note, or a note that is the name, the name leads alone.
@@ -468,3 +468,5 @@ nothing is pointed at was not: blue means the one you point at (R196.3).
 
 Later that day, on the first build with both: the type was too large and not the brand he likes. Two quieter versions were
 drawn from the code on his own captures, the same sizes in both. He took the one where the note leads (R197, R262).
+
+The same day, on drawings of the list and the element page: the small pictures in their own proportions (R261).

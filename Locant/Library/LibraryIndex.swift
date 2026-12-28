@@ -356,27 +356,33 @@ extension LibraryIndex {
 // MARK: - The small pictures (R261)
 
 extension LibraryIndex {
-    /// Where a version's whole picture is drawn in a small one of `tile`'s size, which cuts off the rest. The element shows
-    /// whole, as large as leaves `tileMargin` around it and at most its own size; a picture that would then not cover the
-    /// tile may grow until it does. `pixels` is the picture's size in pixels.
+    /// The size of a version's small picture in a line `height` tall: the capture's own proportions, so nothing stands
+    /// around it. A very narrow one is not drawn narrower than `tileNarrowest` of the height; a wide one stops at
+    /// `tileWidest` and is lower instead, down to `tileLowest`. `tile` cuts what then does not fit.
+    static func tileSize(_ version: Version, height: CGFloat) -> CGSize {
+        // The proportions come from the recorded crop, so the list has its places before a picture is read. Every capture
+        // records one; a picture without one is cut to 16 by 9.
+        let ratio = version.crop.flatMap { $0.w > 0 && $0.h > 0 ? $0.w / $0.h : nil } ?? 16 / 9
+        let widest = LibraryTokens.tileWidest * height
+        guard ratio * height > widest else {
+            return CGSize(width: (max(ratio, LibraryTokens.tileNarrowest) * height).rounded(), height: height)
+        }
+        return CGSize(width: widest.rounded(), height: max(widest / ratio, LibraryTokens.tileLowest * height).rounded())
+    }
+
+    /// Where a version's whole picture is drawn in a small one of `tile`'s size: it covers the tile, and what is cut off is
+    /// what lies farthest from the element. `pixels` is the picture's size in pixels.
     static func tile(_ version: Version, pixels: CGSize, in tile: CGSize) -> CGRect {
         let picture = version.points(pixels)
         guard picture.width > 0, picture.height > 0 else { return CGRect(origin: .zero, size: tile) }
         let bounds = CGRect(origin: .zero, size: picture)
-        // A heading a page hides from sight measures 1 by 2 pt; there is nothing to enlarge.
-        let element = version.elementInPicture.map { $0.intersection(bounds) }
-            .flatMap { min($0.width, $0.height) > 0 && max($0.width, $0.height) >= 4 ? $0 : nil }
-        let scale = if let element {
-            min((tile.width - 2 * LibraryTokens.tileMargin) / element.width, (tile.height - 2 * LibraryTokens.tileMargin) / element.height,
-                max(1, tile.width / picture.width, tile.height / picture.height))
-        } else {
-            min(tile.width / picture.width, tile.height / picture.height, 1)
-        }
-        /// Centered on the element as far as the picture covers the tile; a picture smaller than the tile is centered itself.
+        let scale = max(tile.width / picture.width, tile.height / picture.height)
+        // A frame that is not in its picture says nothing about it.
+        let element = version.elementInPicture?.intersection(bounds) ?? bounds
+        let middle = element.isEmpty ? bounds : element
         func origin(_ tile: CGFloat, _ picture: CGFloat, _ middle: CGFloat) -> CGFloat {
-            picture * scale <= tile ? (tile - picture * scale) / 2 : min(max(tile / 2 - middle * scale, tile - picture * scale), 0)
+            min(max(tile / 2 - middle * scale, tile - picture * scale), 0)
         }
-        let middle = element ?? bounds
         return CGRect(x: origin(tile.width, picture.width, middle.midX), y: origin(tile.height, picture.height, middle.midY),
                       width: picture.width * scale, height: picture.height * scale)
     }

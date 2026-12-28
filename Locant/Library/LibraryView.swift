@@ -145,9 +145,11 @@ private struct SinglesLine: View {
     var body: some View {
         Flow(spacing: 10, tailSpacing: 20, tailMinimum: LibraryTokens.singlesText) {
             ForEach(singles) { element in
-                VersionTile(element: element, version: element.versions[0], size: LibraryTokens.singlePicture,
+                VersionTile(element: element, version: element.versions[0], height: LibraryTokens.singlePicture,
                             marked: hovered == element.versions[0].id ? .pointed : nil, corners: corners,
                             hovered: $hovered, trash: { model.trash(element, element.versions[0]) }) { model.open(element) }
+                    // A lower one stands in the middle of its line.
+                    .frame(height: LibraryTokens.singlePicture)
             }
             SinglesText(count: alone ? nil : singles.count, pointed: singles.first { $0.id == pointed })
         }
@@ -206,15 +208,16 @@ private struct ElementRow: View {
             }
             .buttonStyle(.plain)
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 0) {
+                HStack(alignment: .bottom, spacing: 0) {
                     ForEach(element.versions) { version in
                         VStack(alignment: .leading, spacing: 10) {
-                            VersionTile(element: element, version: version, size: LibraryTokens.rowPicture,
+                            VersionTile(element: element, version: version, height: LibraryTokens.rowPicture,
                                         marked: hovered == version.id ? .pointed : nil, corners: corners,
                                         hovered: $hovered, trash: { model.trash(element, version) }) { model.open(element, version: version.number) }
                             NumberLine(number: version.number, last: version.number == element.versions.count,
                                        time: LibraryText.time(version.date, rowDay: rowDay),
-                                       blue: hovered == version.id, width: LibraryTokens.rowPicture.width + 18)
+                                       blue: hovered == version.id,
+                                       minimum: LibraryIndex.tileSize(version, height: LibraryTokens.rowPicture).width + 18)
                         }
                         .padding(.trailing, 18)
                     }
@@ -236,23 +239,29 @@ struct NumberLine: View {
     let time: String
     var blue: Bool = false
     var gray: Bool = false
-    let width: CGFloat
+    /// Its picture's width and the gap after it; a time wider than that makes room for itself.
+    let minimum: CGFloat
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                Text("\(number)")
-                    .font(LibraryTokens.lead)
-                    .foregroundStyle(blue ? LibraryTokens.blue : gray ? LibraryTokens.secondary : LibraryTokens.ink)
-                if !last {
+            digits.foregroundStyle(blue ? LibraryTokens.blue : gray ? LibraryTokens.secondary : LibraryTokens.ink)
+            Text(time).font(LibraryTokens.small).foregroundStyle(LibraryTokens.secondary).fixedSize()
+        }
+        .frame(minWidth: minimum, alignment: .leading)
+        .overlay(alignment: .topLeading) {
+            if !last {
+                HStack(spacing: 8) {
+                    digits.hidden()
                     Rectangle().fill(contrast == .increased ? LibraryTokens.ink : LibraryTokens.hairline).frame(height: 1)
                 }
             }
-            Text(time).font(LibraryTokens.small).foregroundStyle(LibraryTokens.secondary)
         }
         .monospacedDigit()
-        .frame(width: width, alignment: .leading)
+    }
+
+    private var digits: some View {
+        Text("\(number)").font(LibraryTokens.lead)
     }
 }
 
@@ -262,7 +271,8 @@ struct VersionTile: View {
 
     let element: LibraryIndex.Element
     let version: LibraryIndex.Version
-    let size: CGSize
+    /// Its line's height.
+    let height: CGFloat
     let marked: Mark?
     let corners: Namespace.ID
     @Binding var hovered: String?
@@ -273,8 +283,10 @@ struct VersionTile: View {
 
     var body: some View {
         Button(action: action) {
+            let size = LibraryIndex.tileSize(version, height: height), radius = LibraryTokens.radius(size.height)
             VersionPicture(version: version, size: size)
-                .clipShape(RoundedRectangle(cornerRadius: LibraryTokens.pictureRadius))
+                .clipShape(RoundedRectangle(cornerRadius: radius))
+                .modifier(PictureEdge(radius: radius))
         }
         .buttonStyle(.plain)
         .modifier(VersionActions(version: version, trash: trash))
@@ -316,7 +328,7 @@ struct VersionActions: ViewModifier {
     }
 }
 
-/// R261: a version's picture on the surface, placed so that its element shows whole; decoded off the main thread and kept small.
+/// R261: a version's picture, filling `size`; decoded off the main thread and kept small. The surface stands there until then.
 struct VersionPicture: View {
     let version: LibraryIndex.Version
     let size: CGSize

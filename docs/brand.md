@@ -23,6 +23,8 @@ carries it with four things Locant already has (below). Everything Point draws s
 - **Locant Blue means the one you point at.** `#0060DF` light, `#1F86F0` dark, for the corners and the numbers only; the
   compared version is the secondary color. Fixed, not the system accent. `#0A84FF` is the site's and is not used in the app.
 - **The ball's glass** under the controls: `NSGlassEffectView` on macOS 26, `.hudWindow` on macOS 15.
+- **Pictures** fill their place in their own proportions. Corners are 8 pt, and less on a picture under 67 pt tall: 12 percent
+  of its height, 3 pt at least.
 - **The rest is the site's**: ground, surface, ink, secondary, and hairline below, light and dark; the system face, small:
   22 pt at 600 and `-0.022em` for the title and the stage numbers, 13 pt, medium where it leads, and 11 pt in the secondary
   color for the rest; SF Mono 11 for source lines; tabular figures. Your own words lead; a name read from the page stands
