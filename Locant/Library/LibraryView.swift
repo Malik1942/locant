@@ -88,37 +88,42 @@ struct LibraryList: View {
                 .frame(width: LibraryTokens.listLeading - leading - gap, alignment: .leading)
             ProjectFilter(model: model)
             Spacer(minLength: 16)
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(LibraryTokens.secondary)
-                TextField("Search", text: $model.query)
-                    .textFieldStyle(.plain)
-                    .focused($searching)
-                    .onExitCommand { model.query = ""; searching = false }
-                // R191: Esc clears it only while it has the focus, and a search stays while an element is open.
-                if !model.query.isEmpty {
-                    Button { model.query = "" } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(LibraryTokens.secondary)
-                            .frame(width: 20, height: LibraryTokens.control)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.trailing, -4)
-                    .help("Clear")
-                    .accessibilityLabel("Clear search")
-                }
-            }
-            .padding(.horizontal, 14)
-            .frame(minWidth: 150, maxWidth: 260, minHeight: LibraryTokens.control, maxHeight: LibraryTokens.control)
-            .libraryGlass()
-            // R191: ⌘F.
-            .background { Button("Search") { searching = true }.keyboardShortcut("f").hidden() }
+            // With no captures there is nothing to search, as there is nothing to filter.
+            if !(model.loaded && model.index.elements.isEmpty) { search }
             SettingsButton()
         }
         .padding(.leading, leading)
         .padding(.trailing, 24)
         .padding(.top, LibraryTokens.titleBar)
         .padding(.bottom, 12)
+    }
+
+    private var search: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(LibraryTokens.secondary)
+            TextField("Search", text: $model.query)
+                .textFieldStyle(.plain)
+                .focused($searching)
+                .onExitCommand { model.query = ""; searching = false }
+            // R191: Esc clears it only while it has the focus, and a search stays while an element is open.
+            if !model.query.isEmpty {
+                Button { model.query = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(LibraryTokens.secondary)
+                        .frame(width: 20, height: LibraryTokens.control)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, -4)
+                .help("Clear")
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(minWidth: 150, maxWidth: 260, minHeight: LibraryTokens.control, maxHeight: LibraryTokens.control)
+        .libraryGlass()
+        // R191: ⌘F.
+        .background { Button("Search") { searching = true }.keyboardShortcut("f").hidden() }
     }
 }
 

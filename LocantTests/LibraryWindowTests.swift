@@ -505,6 +505,18 @@ final class LibraryWindowTests: XCTestCase {
         }
     }
 
+    /// R191: with no captures there is nothing to search, as there is nothing to filter.
+    @MainActor
+    func testAnEmptyLibraryHasNoSearch() async throws {
+        func fields(_ view: NSView) -> Int { (view is NSTextField ? 1 : 0) + view.subviews.map(fields).reduce(0, +) }
+        for (shown, count) in [([], 0), ([capture("Card", at: "2026-11-01T09:00:00-08:00")], 1)] {
+            let folder = try captures(shown)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let (_, window) = try await library(folder)
+            XCTAssertEqual(fields(try XCTUnwrap(window.contentView)), count)
+        }
+    }
+
     /// The Library over `folder`, read and laid out, in a window that is never shown.
     @MainActor
     private func library(_ folder: URL) async throws -> (LibraryModel, NSWindow) {
