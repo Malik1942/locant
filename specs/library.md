@@ -110,10 +110,12 @@ match leaves, and a day with nothing left leaves with it.
 **R192. The element page.**
 - **Top:** Library (back), ‹ and › to the next element in the list's order, Export, and Settings (R188).
 - **The stage** compares two versions. The picked one is on the right. The one before it is on the left until another
-  is chosen. Each has its number and its date above it. Both are drawn at one scale with the elements' top left corners
-  level, so a change in size shows as one. Side by side, Slide, and Flip are today's three modes, and zoom stays. With
+  is chosen. The first has none before it: it is compared with the second and stays on the left, so ← from the second moves
+  the blue and no picture. Each has its number and its date above it. Both are drawn at one scale with the elements' top left corners
+  level, so a change in size shows as one. Side by side, Slide, and Flip are today's three modes, and zoom stays. In
+  Slide each picture shows on its own side of the line, whichever is the narrower. With
   one version the stage shows it alone and the modes are hidden.
-- **The strip** holds every version, as in the list. A click picks the right one, ⌥-click the left one; ← and → move the
+- **The strip** holds every version, as in the list. A click picks one, ⌥-click the one to compare it with; ← and → move the
   picked one.
 - **The info column,** 288 pt: the name, "6 versions", First, Latest, Source (a click opens the file where it is; one that opening would run, such as an app, an executable, or a script, is shown in Finder instead), and,
   when the version recorded one, its code change ("3 files, +12 −4"); web captures record none today. Below, the notes, newest

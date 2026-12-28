@@ -69,6 +69,28 @@ final class LibraryWindowTests: XCTestCase {
         XCTAssertEqual(minimum.first { $0.firstAttribute == .width }?.constant, LibraryTokens.windowMinimum.width)
         XCTAssertEqual(minimum.first { $0.firstAttribute == .height }?.constant, LibraryTokens.windowMinimum.height)
     }
+
+    /// R192: in Slide the two pictures meet at the line, whichever is the narrower, and each shows on its own side only.
+    @MainActor
+    func testSlideShowsEachPictureOnItsOwnSideOfTheLine() throws {
+        func colors(left: CGFloat, right: CGFloat, split: CGFloat) throws -> [String] {
+            let pair = SlidePair(left: Color(.sRGB, red: 1, green: 0, blue: 0).frame(width: left, height: 20),
+                                 right: Color(.sRGB, red: 0, green: 0, blue: 1).frame(width: right, height: 20),
+                                 cell: CGSize(width: 100, height: 20), split: split)
+            let drawn = ImageRenderer(content: pair).cgImage
+            let image = NSBitmapImageRep(cgImage: try XCTUnwrap(drawn))
+            XCTAssertEqual(image.pixelsWide, 100)
+            return try [10, 45, 55, 90].map { x in
+                let color = try XCTUnwrap(image.colorAt(x: x, y: 10)?.usingColorSpace(.sRGB))
+                return color.alphaComponent < 0.5 ? "none" : color.redComponent > 0.5 ? "left" : "right"
+            }
+        }
+        XCTAssertEqual(try colors(left: 100, right: 100, split: 0.5), ["left", "left", "right", "right"])
+        XCTAssertEqual(try colors(left: 100, right: 60, split: 0.5), ["left", "left", "right", "none"])
+        XCTAssertEqual(try colors(left: 60, right: 100, split: 0.5), ["left", "left", "right", "right"])
+        XCTAssertEqual(try colors(left: 100, right: 60, split: 0), ["right", "right", "right", "none"])
+        XCTAssertEqual(try colors(left: 100, right: 60, split: 1), ["left", "left", "left", "left"])
+    }
 }
 
 /// R257: how many pictures a test decoder is decoding at once, and the most there were. Each decode takes 50 ms.

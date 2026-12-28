@@ -359,8 +359,23 @@ final class LibraryIndexTests: XCTestCase {
         XCTAssertEqual(pick.compared, 2, "a chosen one stays")
         pick.move(by: 9)
         XCTAssertEqual(pick.picked, 6, "the strip ends")
-        XCTAssertNil(LibraryIndex.Pick(picked: 1, count: 6).compared, "the first has none before it")
-        XCTAssertNil(LibraryIndex.Pick(picked: 1, count: 1).compared)
+        XCTAssertNil(LibraryIndex.Pick(picked: 1, count: 1).compared, "one version alone")
+    }
+
+    /// The first has none before it, so it is compared with the second. It stays on the left: ← from the second moves the blue
+    /// and leaves both pictures where they are.
+    func testTheFirstIsComparedWithTheSecondAndStaysOnTheLeft() {
+        var pick = LibraryIndex.Pick(picked: 2, count: 4)
+        XCTAssertEqual(pick.sides, [1, 2])
+        pick.move(by: -1)
+        XCTAssertEqual(pick.picked, 1)
+        XCTAssertEqual(pick.compared, 2)
+        XCTAssertEqual(pick.sides, [1, 2])
+        pick.compare(4)
+        XCTAssertEqual(pick.sides, [1, 4])
+        pick.pick(3)
+        XCTAssertEqual(pick.sides, [2, 3])
+        XCTAssertEqual(LibraryIndex.Pick(picked: 1, count: 1).sides, [1])
     }
 
     func testPickingTheComparedOneSwapsNothingAway() {

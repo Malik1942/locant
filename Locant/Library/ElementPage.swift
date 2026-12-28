@@ -57,10 +57,7 @@ struct ElementPage: View {
     private func exportMenu(_ element: LibraryIndex.Element) -> some View {
         Menu {
             if let pick = model.pick {
-                Button("This Comparison…") {
-                    let numbers = [pick.compared, pick.picked].compactMap { $0 }
-                    model.export(element, numbers.map { element.versions[$0 - 1] })
-                }
+                Button("This Comparison…") { model.export(element, pick.sides.map { element.versions[$0 - 1] }) }
             }
             Button("All Versions…") { model.export(element, element.versions) }
         } label: {
@@ -84,7 +81,7 @@ struct ElementPage: View {
         .accessibilityLabel(label)
     }
 
-    /// R192: the strip holds every version. A click picks the right one, ⌥-click the left one.
+    /// R192: the strip holds every version. A click picks one, ⌥-click the one to compare it with.
     private func strip(_ element: LibraryIndex.Element, pick: LibraryIndex.Pick) -> some View {
         let lastDay = Calendar.current.startOfDay(for: element.latest)
         return ScrollView(.horizontal, showsIndicators: false) {
@@ -145,12 +142,11 @@ private struct Stage: View {
     @State private var flipped = false
     @State private var pinch: CGFloat = 1
 
-    private var right: LibraryIndex.Version { element.versions[pick.picked - 1] }
-    private var left: LibraryIndex.Version? { pick.compared.map { element.versions[$0 - 1] } }
+    /// The versions on the stage, left to right.
+    private var shown: [LibraryIndex.Version] { pick.sides.map { element.versions[$0 - 1] } }
 
     var body: some View {
         GeometryReader { geometry in
-            let shown = [left, right].compactMap { $0 }
             let ready = shown.allSatisfy { pictures[$0.imagePath] != nil }
             ZStack {
                 if ready {
@@ -164,8 +160,8 @@ private struct Stage: View {
                 pinch = 1
             })
         }
-        .task(id: [left?.imagePath, right.imagePath].compactMap { $0 }) {
-            for version in [left, right].compactMap({ $0 }) where pictures[version.imagePath] == nil {
+        .task(id: shown.map(\.imagePath)) {
+            for version in shown where pictures[version.imagePath] == nil {
                 if let loaded = await LibraryPictures.shared.full(version.imagePath) {
                     pictures[version.imagePath] = (NSImage(cgImage: loaded.picture.image, size: .zero), loaded.pixels)
                 }
@@ -187,28 +183,23 @@ private struct Stage: View {
         let scale = max(fit, 0.05) * model.zoom * pinch
         let cell = CGSize(width: layout.cell.width * scale, height: layout.cell.height * scale)
         if shown.count == 1 {
-            column(shown[0], rect: layout.pictures[0], scale: scale, cell: cell, blue: true)
+            column(shown[0], rect: layout.pictures[0], scale: scale, cell: cell)
         } else if sideBySide {
             HStack(alignment: .center, spacing: gap) {
-                column(shown[0], rect: layout.pictures[0], scale: scale, cell: cell, blue: false)
-                column(shown[1], rect: layout.pictures[1], scale: scale, cell: cell, blue: true)
+                column(shown[0], rect: layout.pictures[0], scale: scale, cell: cell)
+                column(shown[1], rect: layout.pictures[1], scale: scale, cell: cell)
             }
         } else if model.mode == .slide {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    heading(shown[0], blue: false)
+                    heading(shown[0])
                     Spacer()
-                    heading(shown[1], blue: true)
+                    heading(shown[1])
                 }
                 .frame(width: min(cell.width, available.width))
                 ScrollView([.horizontal, .vertical]) {
-                    ZStack(alignment: .topLeading) {
-                        placed(shown[0], rect: layout.pictures[0], scale: scale)
-                        placed(shown[1], rect: layout.pictures[1], scale: scale)
-                            .mask(alignment: .trailing) { Rectangle().frame(width: cell.width * (1 - split)) }
-                        Rectangle().fill(LibraryTokens.ink).frame(width: 1.5, height: cell.height).offset(x: cell.width * split - 0.75)
-                    }
-                    .frame(width: cell.width, height: cell.height, alignment: .topLeading)
+                    SlidePair(left: placed(shown[0], rect: layout.pictures[0], scale: scale),
+                              right: placed(shown[1], rect: layout.pictures[1], scale: scale), cell: cell, split: split)
                     .contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance: 0).onChanged { value in
                         split = min(max(value.location.x / max(cell.width, 1), 0), 1)
@@ -217,17 +208,17 @@ private struct Stage: View {
                 .frame(maxWidth: min(cell.width, available.width), maxHeight: min(cell.height, available.height))
             }
         } else {
-            let showing = flipped ? shown[0] : shown[1]
-            let rect = flipped ? layout.pictures[0] : layout.pictures[1]
-            column(showing, rect: rect, scale: scale, cell: cell, blue: !flipped)
+            // The picked one first; a click shows the other.
+            let showing = (shown[0].number == pick.picked) != flipped ? 0 : 1
+            column(shown[showing], rect: layout.pictures[showing], scale: scale, cell: cell)
                 .onTapGesture { flipped.toggle() }
                 .help("Click to flip")
         }
     }
 
-    private func column(_ version: LibraryIndex.Version, rect: CGRect, scale: CGFloat, cell: CGSize, blue: Bool) -> some View {
+    private func column(_ version: LibraryIndex.Version, rect: CGRect, scale: CGFloat, cell: CGSize) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            heading(version, blue: blue)
+            heading(version)
             ScrollView([.horizontal, .vertical]) {
                 placed(version, rect: rect, scale: scale)
                     .frame(width: cell.width, height: cell.height, alignment: .topLeading)
@@ -237,12 +228,12 @@ private struct Stage: View {
         }
     }
 
-    private func heading(_ version: LibraryIndex.Version, blue: Bool) -> some View {
+    private func heading(_ version: LibraryIndex.Version) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text("\(version.number)")
                 .font(LibraryTokens.display(LibraryTokens.title))
                 .tracking(LibraryTokens.tracking(LibraryTokens.title))
-                .foregroundStyle(blue ? LibraryTokens.blue : LibraryTokens.secondary)
+                .foregroundStyle(version.number == pick.picked ? LibraryTokens.blue : LibraryTokens.secondary)
             Text(LibraryText.date(version.date)).font(LibraryTokens.small).foregroundStyle(LibraryTokens.secondary)
         }
         .monospacedDigit()
@@ -261,6 +252,26 @@ private struct Stage: View {
         .background(LibraryTokens.surface)
         .clipShape(RoundedRectangle(cornerRadius: LibraryTokens.pictureRadius))
         .offset(x: rect.minX * scale, y: rect.minY * scale)
+    }
+}
+
+/// R192: Slide's two pictures, each on its own side of the line at `split` of the cell.
+struct SlidePair<Left: View, Right: View>: View {
+    let left: Left
+    let right: Right
+    let cell: CGSize
+    let split: CGFloat
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            // Cut by the cell, not by the picture's own size: the narrower one would be cut away from the line.
+            left.frame(width: cell.width, height: cell.height, alignment: .topLeading)
+                .mask(alignment: .leading) { Rectangle().frame(width: cell.width * split) }
+            right.frame(width: cell.width, height: cell.height, alignment: .topLeading)
+                .mask(alignment: .trailing) { Rectangle().frame(width: cell.width * (1 - split)) }
+            Rectangle().fill(LibraryTokens.ink).frame(width: 1.5, height: cell.height).offset(x: cell.width * split - 0.75)
+        }
+        .frame(width: cell.width, height: cell.height, alignment: .topLeading)
     }
 }
 

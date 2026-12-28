@@ -277,7 +277,7 @@ extension LibraryIndex {
 
 extension LibraryIndex {
     /// R192: which two versions the stage compares, by number. The picked one is on the right; the one before it is on the
-    /// left until another is chosen.
+    /// left until another is chosen. The first has none before it: it is compared with the second, and stays on the left.
     struct Pick: Equatable {
         private(set) var picked: Int
         private var chosen: Int?
@@ -288,10 +288,16 @@ extension LibraryIndex {
             self.picked = min(max(picked, 1), self.count)
         }
 
-        /// The left one: the chosen one, else the one before the picked one; none for the first.
+        /// The one the picked one is compared with: the chosen one, else the one before it, and for the first the second.
         var compared: Int? {
             if let chosen, chosen != picked { return chosen }
-            return picked > 1 ? picked - 1 : nil
+            return picked > 1 ? picked - 1 : count > 1 ? 2 : nil
+        }
+
+        /// The versions on the stage, left to right.
+        var sides: [Int] {
+            guard let compared else { return [picked] }
+            return picked == 1 ? [picked, compared] : [compared, picked]
         }
 
         /// A click in the strip.
