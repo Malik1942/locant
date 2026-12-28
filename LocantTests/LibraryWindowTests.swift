@@ -505,6 +505,23 @@ final class LibraryWindowTests: XCTestCase {
         }
     }
 
+    /// R192: in Slide the picture stays in the middle under two headings that are wider than it. It hung on the left one, 20 to 62 pt
+    /// off the middle in 7 of Malik's 11 pairs (Dec 28, 2026).
+    @MainActor
+    func testASmallPictureIsInTheMiddleOfSlide() async throws {
+        let small = CGSize(width: 120, height: 110)
+        let folder = try captures([capture("Icon", at: "2026-11-01T09:00:00-08:00", size: small), capture("Icon", at: "2026-11-02T09:00:00-08:00", size: small)])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (model, window) = try await library(folder)
+        model.mode = .slide
+        model.open(try XCTUnwrap(model.index.elements.first))
+        await settle(window)
+        let stage = LibraryTokens.windowSize.width - LibraryTokens.infoColumn
+        let picture = try XCTUnwrap(scrollers(window).map { $0.convert($0.bounds, to: nil) }.first { $0.minX > 1 && $0.maxX < stage })
+        XCTAssertLessThan(picture.width, 200)
+        XCTAssertEqual(picture.midX, stage / 2, accuracy: 1)
+    }
+
     /// R191: with no captures there is nothing to search, as there is nothing to filter.
     @MainActor
     func testAnEmptyLibraryHasNoSearch() async throws {

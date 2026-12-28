@@ -282,8 +282,8 @@ private struct Comparison: View {
             .overlay { if scrolls { SharedScroll(hidden: fit.hidden, position: $scroll, place: $scrolled) { select(shown[$0]) } } }
             .animation(reduceMotion ? nil : LibraryTokens.hover, value: pick.side)
         } else if model.mode == .slide {
-            VStack(alignment: .leading, spacing: 12) {
-                // As wide as the pictures, or as its two headings over a small element.
+            VStack(spacing: 12) {
+                // As wide as the pictures, or as its two headings over a small element, which stays in the middle.
                 HStack(spacing: 24) {
                     selectable(shown[0]) { heading(shown[0]) }
                     Spacer(minLength: 0)

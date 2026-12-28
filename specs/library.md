@@ -135,7 +135,8 @@ only while it has the focus, and a search stays while an element is open. With n
   Paging Malik's elements it was empty after 9 steps of 24, for 19 to 60 ms, and with → held a third of the time; now after none
   of them, and the element's own picture is there 97% of the time. Paging through all 79 left 557 MB in memory, now 247 (Dec 28).
   Side by side, Slide, and Flip are today's three modes. Side by side comes first; after that the page opens in the mode used last, also after Locant quits. In
-  Slide each picture shows on its own side of the line, whichever is the narrower. The line is white, 1 pt, with a soft
+  Slide each picture shows on its own side of the line, whichever is the narrower. The pictures stay in the middle of the stage,
+  also under two headings that are wider than they are. The line is white, 1 pt, with a soft
   shade on both sides, and goes out toward the ends, the same in both appearances: on a picture of any gray some part of it
   has WCAG's 3 to 1 for a control. A grip in its middle, 5 by 40 pt, says it can be moved. A press anywhere on the pictures
   sends the line there on the corners' spring (R196.1); a drag moves it by as much as the pointer, also while it is on its
