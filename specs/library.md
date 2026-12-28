@@ -88,7 +88,8 @@ until it was whole. In the list and in the strip (`LibraryIndex.tileSize`, `Libr
   instead, down to 0.4 of the height. Past those the picture is cut, at the part farthest from the element. Of the 86
   versions in Malik's folder on Dec 27, 76 show whole.
 - **The corners** are cut on the picture: 8 pt in a row, about 5 on a small one, 3 at least, so a low picture does not look
-  like a button. A faint 0.5 pt line inside the edge ends a white picture on the light ground and a black one on the dark.
+  like a button. A faint 0.5 pt line inside the edge ends a white picture on the light ground and a black one on the dark. The
+  stage's pictures have the same line since Dec 28: on the light ground 55 of Malik's 86 ran into it on three sides or more.
 - **The cost, accepted:** the element is smaller in its picture than it was, and wide pictures wrap sooner.
 - What sticks out of a tile does not answer the pointer.
 

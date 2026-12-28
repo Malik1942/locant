@@ -150,7 +150,7 @@ struct ChosenCapsule: View {
     }
 }
 
-/// R261: a faint line inside a small picture's edge, so a white one ends on the light ground and a black one on the dark.
+/// R261: a faint line inside a picture's edge, so a white one ends on the light ground and a black one on the dark.
 struct PictureEdge: ViewModifier {
     let radius: CGFloat
     @Environment(\.colorScheme) private var scheme

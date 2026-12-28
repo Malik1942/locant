@@ -309,6 +309,7 @@ private struct Stage: View {
         .frame(width: rect.width * scale, height: rect.height * scale)
         .background(LibraryTokens.surface)
         .clipShape(RoundedRectangle(cornerRadius: LibraryTokens.pictureRadius))
+        .modifier(PictureEdge(radius: LibraryTokens.pictureRadius))
         .offset(x: rect.minX * scale, y: rect.minY * scale)
     }
 }
