@@ -184,7 +184,8 @@ only while it has the focus, and a search stays while an element is open. With n
   ground, at twice the size. Over an element narrower than its number and date, the column is as wide as those. It carries no Locant name or mark, and no notes: it goes into someone's own work.
   The button says "Export" with no ellipsis: it opens a menu. Its two items, which ask where to save, have one (Malik,
   Dec 27: the ellipsis read as a word cut off). With one version, or two, both items are the same picture: there is no menu, and
-  Export asks where to save at once. One version alone has its date over it and no number, as on its page.
+  Export asks where to save at once. One version alone has its date over it and no number, as on its page. The picked version's
+  number is blue and the others are gray. Until Dec 28 the blue one was the last, also with the first version picked.
 - A version dragged out of the window is its PNG file.
 - A version's context menu: Copy Image, Show in Finder, Move to Trash. ⌫ is Move to Trash for the selected version, with undo. An after
   goes alone, and its entry, found by its picture's file and not its place, leaves the sidecar; a second ⌫ before the
@@ -221,7 +222,8 @@ numbers its marks in Locant Blue.
    icon's light gradient that Annotate's sheet already uses, and `#1F86F0` in dark, the light end of the icon's dark gradient
    (Malik, Dec 20). They read at 5.16:1 on the light ground and 5.62:1 on the surface, and at 5.73:1 on the dark ground and
    4.64:1 on the dark surface. `#0A84FF`, used nowhere in the app, is not added. It is fixed, not the system accent. The
-   compared version is the secondary color. Nothing else in the window is blue.
+   compared version is the secondary color. Nothing else in the window is blue. One rule gives a version's number its color
+   wherever it stands on its page: over the picture, in the strip, and beside a note.
 4. **The ball's glass.** Controls float on the ball's material: `NSGlassEffectView` on macOS 26, `.hudWindow` on macOS 15.
    The two that hold a choice, the project filter and the ways to compare, stand on a track of their own instead, with the
    choice raised on it (Malik, Dec 27): as glass they were 1.03 to 1 on the light ground, and read as loose words.

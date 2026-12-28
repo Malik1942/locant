@@ -346,7 +346,7 @@ private struct RowVersion: View {
                         trash: { model.trash(element, version) }) { model.open(element, version: version.number) }
             NumberLine(number: version.number, last: version.number == element.versions.count,
                        time: LibraryText.time(version.date, rowDay: rowDay),
-                       blue: pointer.isOn(version.id),
+                       color: pointer.isOn(version.id) ? LibraryTokens.blue : LibraryTokens.ink,
                        minimum: LibraryIndex.tileSize(version, height: LibraryTokens.rowPicture).width + 18)
         }
     }
@@ -357,15 +357,14 @@ struct NumberLine: View {
     let number: Int
     let last: Bool
     let time: String
-    var blue: Bool = false
-    var gray: Bool = false
+    var color = LibraryTokens.ink
     /// Its picture's width and the gap after it; a time wider than that makes room for itself.
     let minimum: CGFloat
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            digits.foregroundStyle(blue ? LibraryTokens.blue : gray ? LibraryTokens.secondary : LibraryTokens.ink)
+            digits.foregroundStyle(color)
             Text(time).font(LibraryTokens.small).foregroundStyle(LibraryTokens.secondary).fixedSize()
         }
         .frame(minWidth: minimum, alignment: .leading)

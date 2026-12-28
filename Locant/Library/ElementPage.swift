@@ -88,8 +88,7 @@ struct ElementPage: View {
                             }
                         }
                         NumberLine(number: version.number, last: version.number == element.versions.count,
-                                   time: LibraryText.date(version.date),
-                                   blue: mark == .picked, gray: mark == .compared,
+                                   time: LibraryText.date(version.date), color: pick.color(of: version.number),
                                    minimum: LibraryIndex.tileSize(version, height: LibraryTokens.stripPicture).width + 16)
                     }
                     .padding(.trailing, 16)
@@ -344,8 +343,7 @@ private struct Comparison: View {
     /// The corners the version has in the strip, in the same color (R196.1).
     private func mark(_ version: LibraryIndex.Version, around frame: CGRect) -> some View {
         SelectionCorners()
-            .stroke(version.number == pick.picked ? LibraryTokens.blue : LibraryTokens.secondary,
-                    style: StrokeStyle(lineWidth: LibraryTokens.cornerStroke, lineCap: .square))
+            .stroke(pick.color(of: version.number), style: StrokeStyle(lineWidth: LibraryTokens.cornerStroke, lineCap: .square))
             .matchedGeometryEffect(id: "selected", in: corners)
             .frame(width: frame.width, height: frame.height)
             .offset(x: frame.minX, y: frame.minY)
@@ -364,7 +362,7 @@ private struct Comparison: View {
                 Text("\(version.number)")
                     .font(LibraryTokens.display(LibraryTokens.title))
                     .tracking(LibraryTokens.tracking(LibraryTokens.title))
-                    .foregroundStyle(version.number == pick.picked ? LibraryTokens.blue : LibraryTokens.secondary)
+                    .foregroundStyle(pick.color(of: version.number))
             }
             Text(LibraryText.date(version.date)).font(LibraryTokens.small)
                 .foregroundStyle(marks(version) ? LibraryTokens.ink : LibraryTokens.secondary)
@@ -565,7 +563,7 @@ private struct InfoColumn: View {
                                 if facts.versions {
                                     Text("\(note.version)")
                                         .font(LibraryTokens.lead)
-                                        .foregroundStyle(note.version == pick.picked ? LibraryTokens.blue : LibraryTokens.ink)
+                                        .foregroundStyle(pick.color(of: note.version))
                                         .frame(minWidth: 12, alignment: .leading)
                                 }
                                 VStack(alignment: .leading, spacing: 4) {

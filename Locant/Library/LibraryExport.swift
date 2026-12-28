@@ -41,12 +41,12 @@ enum LibraryExport {
         return (number + width(label.date, dateSize, .regular)).rounded(.up)
     }
 
-    /// The PNG, or nil when it could not be drawn.
+    /// The PNG, or nil when it could not be drawn. The number of the `picked` version is blue, as on the page (R196.3).
     @MainActor
-    static func png(_ versions: [(version: LibraryIndex.Version, image: CGImage)], dark: Bool) -> Data? {
+    static func png(_ versions: [(version: LibraryIndex.Version, image: CGImage)], picked: Int?, dark: Bool) -> Data? {
         let labels = labels(versions.map(\.version))
         let placed = layout(versions.map { ($0.version, CGSize(width: $0.image.width, height: $0.image.height)) }, labels: labels)
-        let view = ExportView(versions: versions, labels: labels, placed: placed)
+        let view = ExportView(versions: versions, picked: picked, labels: labels, placed: placed)
             .environment(\.colorScheme, dark ? .dark : .light)
         let renderer = ImageRenderer(content: view)
         renderer.scale = 2
@@ -56,8 +56,8 @@ enum LibraryExport {
 
     /// Asks where to save, then writes the PNG there.
     @MainActor
-    static func save(_ versions: [(version: LibraryIndex.Version, image: CGImage)], name: String, dark: Bool, in window: NSWindow?) {
-        guard let data = png(versions, dark: dark) else { return }
+    static func save(_ versions: [(version: LibraryIndex.Version, image: CGImage)], picked: Int?, name: String, dark: Bool, in window: NSWindow?) {
+        guard let data = png(versions, picked: picked, dark: dark) else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.png]
         panel.nameFieldStringValue = "\(name).png"
@@ -71,6 +71,7 @@ enum LibraryExport {
 
 private struct ExportView: View {
     let versions: [(version: LibraryIndex.Version, image: CGImage)]
+    let picked: Int?
     let labels: [LibraryExport.Label]
     let placed: LibraryExport.Layout
 
@@ -83,7 +84,7 @@ private struct ExportView: View {
                             Text(number)
                                 .font(LibraryTokens.display(LibraryExport.numberSize))
                                 .tracking(LibraryTokens.tracking(LibraryExport.numberSize))
-                                .foregroundStyle(index == versions.count - 1 ? LibraryTokens.blue : LibraryTokens.secondary)
+                                .foregroundStyle(versions[index].version.number == picked ? LibraryTokens.blue : LibraryTokens.secondary)
                         }
                         Text(labels[index].date).font(.system(size: LibraryExport.dateSize)).foregroundStyle(LibraryTokens.secondary)
                     }

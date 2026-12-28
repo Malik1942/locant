@@ -656,6 +656,15 @@ final class LibraryIndexTests: XCTestCase {
                                                cell: CGSize(width: 200, height: 40), in: stage, display: 1), 1)
     }
 
+    /// R196.3: a version's number has one color everywhere on its page: blue when it is the picked one, gray when it is the one
+    /// compared with. Beside a note the compared one's was in the ink.
+    @MainActor
+    func testANumberHasOneColorEverywhere() {
+        let blue = LibraryTokens.blue, gray = LibraryTokens.secondary, ink = LibraryTokens.ink
+        XCTAssertEqual((1...5).map { LibraryIndex.Pick(picked: 4, count: 5).color(of: $0) }, [ink, ink, gray, blue, ink])
+        XCTAssertEqual((1...2).map { LibraryIndex.Pick(picked: 1, count: 2).color(of: $0) }, [blue, gray])
+    }
+
     /// R192: a zoom keeps what is in the middle there, or what is under the fingers of a pinch, as far as the picture goes.
     func testAZoomKeepsWhatIsUnderThePoint() {
         let room = CGSize(width: 800, height: 500)

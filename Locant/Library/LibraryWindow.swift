@@ -361,7 +361,7 @@ final class LibraryWindow: NSObject, NSWindowDelegate {
 
     /// Export: the PNG of `versions`, saved where the person says.
     private func export(_ versions: [LibraryIndex.Version], of element: LibraryIndex.Element) {
-        let dark = window?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let dark = window?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua, picked = model.pick?.picked
         Task { [weak self] in
             var pictures: [(version: LibraryIndex.Version, image: CGImage)] = []
             for version in versions {
@@ -369,7 +369,7 @@ final class LibraryWindow: NSObject, NSWindowDelegate {
                 pictures.append((version, loaded.picture.image))
             }
             let numbers = versions.count > 1 ? " " + versions.map { "\($0.number)" }.joined(separator: "-") : ""
-            LibraryExport.save(pictures, name: element.name + numbers, dark: dark, in: self?.window)
+            LibraryExport.save(pictures, picked: picked, name: element.name + numbers, dark: dark, in: self?.window)
         }
     }
 

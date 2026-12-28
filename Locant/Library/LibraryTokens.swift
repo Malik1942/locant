@@ -184,3 +184,11 @@ extension View {
     /// A menu whose label is drawn as given, in the ink of the buttons beside it; the borderless style draws it grayer.
     func libraryMenu() -> some View { menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize() }
 }
+
+extension LibraryIndex.Pick {
+    /// R196.3: the color of a version's number, the same wherever it stands on the element's page: blue is the picked one, gray the
+    /// one compared with it.
+    func color(of number: Int) -> Color {
+        number == picked ? LibraryTokens.blue : number == compared ? LibraryTokens.secondary : LibraryTokens.ink
+    }
+}

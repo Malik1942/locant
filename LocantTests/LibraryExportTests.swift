@@ -32,13 +32,32 @@ final class LibraryExportTests: XCTestCase {
     func testThePictureIsTwiceTheSizeAndCarriesNoNote() throws {
         let a = version(1, crop: Frame(x: 0, y: 0, w: 50, h: 20), frame: Frame(x: 0, y: 0, w: 50, h: 20))
         let b = version(2, crop: Frame(x: 0, y: 0, w: 50, h: 20), frame: Frame(x: 0, y: 0, w: 50, h: 20))
-        let png = try XCTUnwrap(LibraryExport.png([(a, image(width: 100, height: 40)), (b, image(width: 100, height: 40))], dark: false))
+        let png = try XCTUnwrap(LibraryExport.png([(a, image(width: 100, height: 40)), (b, image(width: 100, height: 40))], picked: 2, dark: false))
         let decoded = try XCTUnwrap(ImageDiff.image(fromPNG: png))
         let size = LibraryExport.layout([(a, CGSize(width: 100, height: 40)), (b, CGSize(width: 100, height: 40))], labels: LibraryExport.labels([a, b])).size
         XCTAssertEqual(decoded.width, Int(size.width * 2))
         XCTAssertEqual(decoded.height, Int(size.height * 2))
         // The only words drawn are each version's number and date: the export takes no element, so no note or name can reach it.
         XCTAssertEqual(LibraryExport.labels([a, b], calendar: Calendar.current).map(\.date).count, 2)
+    }
+
+    /// R196.3: the blue number is the picked version's, as on the page. It was the last one's: with version 1 picked, the page has a
+    /// blue 1 and a gray 2, and the file had them the other way round.
+    func testTheBlueNumberIsThePickedOnes() throws {
+        let pair = [1, 2].map { (version($0, crop: Frame(x: 0, y: 0, w: 50, h: 20), frame: Frame(x: 0, y: 0, w: 50, h: 20)), image(width: 100, height: 40)) }
+        for picked in [1, 2] {
+            let drawn = try XCTUnwrap(ImageDiff.image(fromPNG: try XCTUnwrap(LibraryExport.png(pair, picked: picked, dark: false))))
+            let context = try XCTUnwrap(CGContext(data: nil, width: drawn.width, height: drawn.height, bitsPerComponent: 8, bytesPerRow: drawn.width * 4,
+                                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(drawn, in: CGRect(x: 0, y: 0, width: drawn.width, height: drawn.height))
+            let pixels = try XCTUnwrap(context.data).bindMemory(to: UInt8.self, capacity: drawn.width * drawn.height * 4)
+            // The pictures are red, and all other words gray.
+            var blue = [false, false]
+            for pixel in 0..<drawn.width * drawn.height where pixels[pixel * 4] < 60 && pixels[pixel * 4 + 2] > 180 {
+                blue[pixel % drawn.width < drawn.width / 2 ? 0 : 1] = true
+            }
+            XCTAssertEqual(blue, [picked == 1, picked == 2], "picked \(picked)")
+        }
     }
 
     /// One version is not one of several: its picture has its date and no number, as on the page (R192).

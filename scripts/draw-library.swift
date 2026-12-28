@@ -113,7 +113,7 @@ import SwiftUI
             let pair = most.versions.suffix(2).compactMap { version in
                 Pictures.image(at: version.imagePath).map { (version: version, image: $0) }
             }
-            try? LibraryExport.png(pair, dark: dark)?.write(to: out.appending(path: "\(look)-export.png"))
+            try? LibraryExport.png(pair, picked: most.versions.count, dark: dark)?.write(to: out.appending(path: "\(look)-export.png"))
             window.setContentSize(NSSize(width: 760, height: 480))
             await save(window, "narrow")
             exit(0)
