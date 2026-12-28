@@ -231,6 +231,46 @@ final class LibraryWindowTests: XCTestCase {
         XCTAssertEqual(back.contentView.bounds.minY, 380, accuracy: 1)
     }
 
+    /// R189: after paging far down, the list shows the element seen last; while that one is in view, the list stays.
+    @MainActor
+    func testTheListFollowsTheElementSeenLast() async throws {
+        let folder = try captures((1...28).map { day in capture("Card \(day)", at: String(format: "2026-11-%02dT09:00:00-08:00", day)) })
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (model, window) = try await library(folder)
+        let list = try XCTUnwrap(scrollers(window).first { overflow($0).height > 400 })
+        // One element a day, so the days are all as high: 16 pt above them, 40 below, 36 between.
+        let day = (try XCTUnwrap(list.documentView).frame.height - 56 - 27 * 36) / 28
+        func span(_ index: Int) -> ClosedRange<CGFloat> { let top = 16 + CGFloat(index) * (day + 36); return top...(top + day) }
+
+        model.open(model.index.elements[0])
+        await settle(window)
+        model.open(id: model.place?.next)
+        await settle(window)
+        model.back()
+        await settle(window)
+        XCTAssertEqual(list.contentView.bounds.minY, 0, accuracy: 1, "the second is in view already")
+
+        model.open(model.index.elements[1])
+        for _ in 2...20 {
+            await settle(window, times: 3)
+            model.open(id: model.place?.next)
+        }
+        await settle(window)
+        model.back()
+        await settle(window)
+        XCTAssertLessThanOrEqual(list.contentView.bounds.minY, span(20).lowerBound)
+        XCTAssertGreaterThanOrEqual(list.contentView.bounds.maxY, span(20).upperBound + 20, "not on the window's edge")
+
+        // From one end of the list to the other at once, as when a new capture moves the open element to today.
+        model.open(id: model.index.elements[20].id)
+        await settle(window)
+        model.open(id: model.index.elements[0].id)
+        await settle(window)
+        model.back()
+        await settle(window)
+        XCTAssertLessThanOrEqual(list.contentView.bounds.minY, span(0).lowerBound)
+    }
+
     /// R192: another element opens at its own size, not at the zoom left by the one before it.
     @MainActor
     func testTheZoomIsForOneElement() throws {
@@ -278,8 +318,8 @@ final class LibraryWindowTests: XCTestCase {
     }
 
     @MainActor
-    private func settle(_ window: NSWindow) async {
-        for _ in 0..<15 {
+    private func settle(_ window: NSWindow, times: Int = 15) async {
+        for _ in 0..<times {
             window.contentView?.layoutSubtreeIfNeeded()
             try? await Task.sleep(for: .milliseconds(20))
         }
@@ -299,8 +339,8 @@ final class LibraryWindowTests: XCTestCase {
     }
 
     /// A capture of an element of an app, 400 by 300 pt, named by its label.
-    private func capture(_ label: String, at time: String) -> Capture {
-        let id = String(time.prefix(10)), area = Frame(x: 0, y: 0, w: 400, h: 300)
+    private func capture(_ label: String, at time: String, id: String? = nil) -> Capture {
+        let id = id ?? String(time.prefix(10)), area = Frame(x: 0, y: 0, w: 400, h: 300)
         return Capture(
             id: id, createdAt: time, mode: .fix, image: ImageInfo(path: "locant-\(id).png", widthPt: 400, heightPt: 300, scale: 2, crop: area),
             source: SourceInfo(app: AppInfo(bundleId: "com.example.cards", name: "Cards"), window: nil, url: nil, simulator: nil, projectRoot: nil),

@@ -42,6 +42,7 @@ struct LibraryList: View {
     let point: () -> Void
     @Namespace private var corners
     @State private var pointer = ListPointer()
+    @State private var built = BuiltDays()
     @FocusState private var searching: Bool
 
     var body: some View {
@@ -57,15 +58,20 @@ struct LibraryList: View {
                 Text("No matches").foregroundStyle(LibraryTokens.secondary)
                 Spacer()
             } else {
-                ScrollView(.vertical) {
-                    LazyVStack(alignment: .leading, spacing: 36) {
-                        ForEach(days) { day in
-                            DayView(day: day, model: model, pointer: pointer, corners: corners)
+                ScrollViewReader { list in
+                    ScrollView(.vertical) {
+                        LazyVStack(alignment: .leading, spacing: 36) {
+                            ForEach(days) { day in
+                                DayView(day: day, model: model, pointer: pointer, corners: corners)
+                                    .onAppear { built.days.insert(day.id) }
+                                    .onDisappear { built.days.remove(day.id) }
+                            }
                         }
+                        .padding(.top, 16)
+                        .padding(.bottom, 40)
+                        .background(alignment: .topLeading) { RailLine() }
                     }
-                    .padding(.top, 16)
-                    .padding(.bottom, 40)
-                    .background(alignment: .topLeading) { RailLine() }
+                    .background { FollowElement(model: model, list: list, built: built) }
                 }
             }
         }
@@ -116,6 +122,42 @@ struct LibraryList: View {
     }
 }
 
+/// The days the list has built: it knows where an element is only in these.
+@MainActor
+private final class BuiltDays {
+    var days: Set<Date> = []
+}
+
+/// R189: under the element page the list follows the elements paged there, by as little as shows the open one whole. Apart
+/// from the list, so that picking a version does not go through it again.
+private struct FollowElement: View {
+    let model: LibraryModel
+    let list: ScrollViewProxy
+    let built: BuiltDays
+
+    var body: some View {
+        Color.clear.onChange(of: model.element?.id) { before, now in
+            // The one opened from the list was pointed at there.
+            guard before != nil, let now else { return }
+            guard let day = model.days.first(where: { ($0.rows + $0.singles).contains { $0.id == now } })?.id else { return }
+            if built.days.contains(day) {
+                list.scrollTo(Shown(element: now))
+            } else {
+                list.scrollTo(day)
+                Task { list.scrollTo(Shown(element: now)) }
+            }
+        }
+    }
+}
+
+/// What the list shows of an element it scrolls to: its picture or row and some ground around it, so it does not stand on the
+/// window's edge.
+private struct Shown: Hashable {
+    let element: String
+
+    static func area(_ element: String) -> some View { Color.clear.id(Shown(element: element)).padding(-24) }
+}
+
 /// R189: the rail's hairline, behind the dots.
 private struct RailLine: View {
     @Environment(\.colorSchemeContrast) private var contrast
@@ -151,6 +193,7 @@ private struct DayView: View {
             VStack(alignment: .leading, spacing: 28) {
                 ForEach(day.rows) { element in
                     ElementRow(element: element, rowDay: day.date, model: model, pointer: pointer, corners: corners)
+                        .background { Shown.area(element.id) }
                 }
                 if !day.singles.isEmpty { SinglesLine(singles: day.singles, alone: day.rows.isEmpty, model: model, pointer: pointer, corners: corners) }
             }
@@ -176,6 +219,7 @@ private struct SinglesLine: View {
                             pointer: pointer, trash: { model.trash(element, element.versions[0]) }) { model.open(element) }
                     // A lower one stands in the middle of its line.
                     .frame(height: LibraryTokens.singlePicture)
+                    .background { Shown.area(element.id) }
             }
             SinglesNote(singles: singles, count: alone ? nil : singles.count, pointer: pointer, last: last)
         }

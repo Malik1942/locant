@@ -76,6 +76,8 @@ Settings button (`gearshape`), which opens Settings (asked for Dec 17).
 - **Clicking** a version opens the element with that version picked; clicking the name picks the latest.
 - **Coming back** from an element, the list is where it was, its rows too: it stays under the element page, unseen, and takes no
   click or key there. Built anew each time, it opened at the top: 1155 pt of scrolling lost for each element looked at (Dec 28).
+  When you paged on from there, the list follows, by as little as shows the element seen last; while that one is in view, the
+  list stays (Dec 28, Malik: he had to look for it).
 
 **R261. A small picture has the capture's own proportions.** Every small picture was drawn on a tile of one size, so most
 stood in a frame of empty ground (Malik, Dec 27, on drawings of both). This replaces the tile that enlarged the element
