@@ -26,9 +26,18 @@ enum LibraryTokens {
 
     // MARK: Type (R197)
 
-    /// The site's display weight and tracking, for the page title and the stage numbers.
+    /// The page title and the stage numbers, in `display`.
+    static let title: CGFloat = 22
+    /// The element's name on its page, in `display`.
+    static let elementName: CGFloat = 15
+    /// The site's display weight and tracking.
     static func display(_ size: CGFloat) -> Font { .system(size: size, weight: .semibold) }
     static func tracking(_ size: CGFloat) -> CGFloat { -0.022 * size }
+    /// What you read: notes, and the controls. Medium where it leads: a row's first line, days, version numbers.
+    static let body = Font.system(size: 13)
+    static let lead = Font.system(size: 13, weight: .medium)
+    /// The rest, in the secondary color: names under a note, pages, counts, dates, and times.
+    static let small = Font.system(size: 11)
     /// Source lines only.
     static let mono = Font.system(size: 11, design: .monospaced)
 
@@ -42,6 +51,7 @@ enum LibraryTokens {
     /// The info column hides below this window width.
     static let infoColumnMinimumWindow: CGFloat = 960
     static let railWidth: CGFloat = 120
+    static let railDot: CGFloat = 7
     static let pictureRadius: CGFloat = 8
     /// A version in a row of the list (the approved pictures' size).
     static let rowPicture = CGSize(width: 156, height: 88)
@@ -53,6 +63,8 @@ enum LibraryTokens {
     static let tileMargin: CGFloat = 4
     /// The least width the count or note after those pictures takes; with less left, it gets a line of its own (R262).
     static let singlesText: CGFloat = 240
+    /// That line's height: a note's, also while the smaller count stands there, so nothing below moves (R262).
+    static let singlesLine: CGFloat = 16
 
     // MARK: Motion (R196.1: the corners move as the overlay's outline does)
 

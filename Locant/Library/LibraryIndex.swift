@@ -440,6 +440,11 @@ enum LibraryText {
         return line == element.name ? nil : line
     }
 
+    /// R262: a row's first line, and the name under it: your note leads, and the name does when there is none.
+    static func heading(of element: LibraryIndex.Element) -> (lead: String, name: String?) {
+        note(of: element).map { ($0, element.name) } ?? (element.name, nil)
+    }
+
     /// R262: what the line of elements with one version ends with: their count, or what the one pointed at has to say.
     static func singles(_ count: Int, pointed: LibraryIndex.Element?) -> String {
         guard let pointed else { return singles(count) }

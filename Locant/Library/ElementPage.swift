@@ -240,10 +240,10 @@ private struct Stage: View {
     private func heading(_ version: LibraryIndex.Version, blue: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text("\(version.number)")
-                .font(LibraryTokens.display(34))
-                .tracking(LibraryTokens.tracking(34))
+                .font(LibraryTokens.display(LibraryTokens.title))
+                .tracking(LibraryTokens.tracking(LibraryTokens.title))
                 .foregroundStyle(blue ? LibraryTokens.blue : LibraryTokens.secondary)
-            Text(LibraryText.date(version.date)).font(.system(size: 14)).foregroundStyle(LibraryTokens.secondary)
+            Text(LibraryText.date(version.date)).font(LibraryTokens.small).foregroundStyle(LibraryTokens.secondary)
         }
         .monospacedDigit()
         .accessibilityElement(children: .combine)
@@ -305,8 +305,8 @@ private struct InfoColumn: View {
     private var content: some View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(element.name)
-                    .font(LibraryTokens.display(22))
-                    .tracking(LibraryTokens.tracking(22))
+                    .font(LibraryTokens.display(LibraryTokens.elementName))
+                    .tracking(LibraryTokens.tracking(LibraryTokens.elementName))
                     .lineLimit(2)
                 Text(LibraryText.versions(element.versions.count))
                     .foregroundStyle(LibraryTokens.secondary)
@@ -333,11 +333,11 @@ private struct InfoColumn: View {
                             if offset > 0 { hairline.padding(.vertical, 14) }
                             HStack(alignment: .firstTextBaseline, spacing: 12) {
                                 Text("\(note.version)")
-                                    .fontWeight(.semibold)
+                                    .font(LibraryTokens.lead)
                                     .foregroundStyle(note.version == pick.picked ? LibraryTokens.blue : LibraryTokens.ink)
                                     .frame(minWidth: 12, alignment: .leading)
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(LibraryText.date(note.date)).foregroundStyle(LibraryTokens.secondary)
+                                    Text(LibraryText.date(note.date)).font(LibraryTokens.small).foregroundStyle(LibraryTokens.secondary)
                                     Text(note.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                                 }
                             }
@@ -346,7 +346,7 @@ private struct InfoColumn: View {
                     }
                 }
             }
-            .font(.system(size: 13))
+            .font(LibraryTokens.body)
             .padding(.horizontal, 22)
             .padding(.top, LibraryTokens.titleBar)
             .padding(.bottom, 24)

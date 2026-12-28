@@ -62,8 +62,8 @@ struct LibraryList: View {
     private var top: some View {
         HStack(spacing: 16) {
             Text("Library")
-                .font(LibraryTokens.display(34))
-                .tracking(LibraryTokens.tracking(34))
+                .font(LibraryTokens.display(LibraryTokens.title))
+                .tracking(LibraryTokens.tracking(LibraryTokens.title))
                 .padding(.trailing, 8)
             ProjectFilter(model: model)
             Spacer(minLength: 16)
@@ -110,16 +110,16 @@ private struct DayView: View {
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .trailing, spacing: 2) {
-                Text(LibraryText.day(day.date)).font(.system(size: 15, weight: .semibold))
-                Text(LibraryText.elements(day.count)).font(.system(size: 13)).foregroundStyle(LibraryTokens.secondary)
+                Text(LibraryText.day(day.date)).font(LibraryTokens.lead)
+                Text(LibraryText.elements(day.count)).font(LibraryTokens.small).foregroundStyle(LibraryTokens.secondary)
             }
             .monospacedDigit()
             .frame(width: LibraryTokens.railWidth, alignment: .trailing)
             Circle()
                 .fill(LibraryTokens.ink)
-                .frame(width: 9, height: 9)
-                .padding(.top, 6)
-                .padding(.horizontal, 15.5)
+                .frame(width: LibraryTokens.railDot, height: LibraryTokens.railDot)
+                .padding(.top, 4.5)
+                .padding(.horizontal, (40 - LibraryTokens.railDot) / 2)
             VStack(alignment: .leading, spacing: 28) {
                 ForEach(day.rows) { element in
                     ElementRow(element: element, rowDay: day.date, model: model, hovered: $hovered, corners: corners)
@@ -147,19 +147,29 @@ private struct SinglesLine: View {
                             marked: hovered == element.versions[0].id ? .pointed : nil, corners: corners,
                             hovered: $hovered, trash: { model.trash(element, element.versions[0]) }) { model.open(element) }
             }
-            let element = singles.first { $0.id == pointed }
-            Text(LibraryText.singles(singles.count, pointed: element))
-                .font(.system(size: 13))
-                .foregroundStyle(element == nil ? LibraryTokens.secondary : LibraryTokens.ink)
-                .lineLimit(1)
-                // The corners move; the words change at once.
-                .transaction { $0.animation = nil }
+            SinglesText(count: singles.count, pointed: singles.first { $0.id == pointed })
         }
         .contentShape(Rectangle())
         .onHover { if !$0 { pointed = nil } }
         .onChange(of: hovered) { _, version in
             if let element = singles.first(where: { $0.versions[0].id == version }) { pointed = element.id }
         }
+    }
+}
+
+/// R262: the count, or what the element pointed at has to say.
+struct SinglesText: View {
+    let count: Int
+    let pointed: LibraryIndex.Element?
+
+    var body: some View {
+        Text(LibraryText.singles(count, pointed: pointed))
+            .font(pointed == nil ? LibraryTokens.small : LibraryTokens.body)
+            .foregroundStyle(pointed == nil ? LibraryTokens.secondary : LibraryTokens.ink)
+            .lineLimit(1)
+            .frame(height: LibraryTokens.singlesLine)
+            // The corners move; the words change at once.
+            .transaction { $0.animation = nil }
     }
 }
 
@@ -175,16 +185,22 @@ private struct ElementRow: View {
         VStack(alignment: .leading, spacing: 12) {
             Button { model.open(element) } label: {
                 VStack(alignment: .leading, spacing: 4) {
+                    // R262: what you said about it leads.
+                    let heading = LibraryText.heading(of: element)
+                    if heading.name != nil { Text(heading.lead).font(LibraryTokens.lead) }
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text(element.name).font(.system(size: 17, weight: .semibold)).lineLimit(1)
-                        Text(element.page).font(.system(size: 13)).foregroundStyle(LibraryTokens.secondary).lineLimit(1)
+                        if let name = heading.name {
+                            Text(name).font(LibraryTokens.small).foregroundStyle(LibraryTokens.secondary)
+                        } else {
+                            Text(heading.lead).font(LibraryTokens.lead)
+                        }
+                        Text(element.page).font(LibraryTokens.small).foregroundStyle(LibraryTokens.secondary)
                         if let line = element.sourceLine {
-                            Text(line).font(LibraryTokens.mono).foregroundStyle(LibraryTokens.secondary).lineLimit(1)
+                            Text(line).font(LibraryTokens.mono).foregroundStyle(LibraryTokens.secondary)
                         }
                     }
-                    // R262: what you said about it.
-                    if let note = LibraryText.note(of: element) { Text(note).font(.system(size: 13)).lineLimit(1) }
                 }
+                .lineLimit(1)
             }
             .buttonStyle(.plain)
             ScrollView(.horizontal, showsIndicators: false) {
@@ -225,13 +241,13 @@ struct NumberLine: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 Text("\(number)")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(LibraryTokens.lead)
                     .foregroundStyle(blue ? LibraryTokens.blue : gray ? LibraryTokens.secondary : LibraryTokens.ink)
                 if !last {
                     Rectangle().fill(contrast == .increased ? LibraryTokens.ink : LibraryTokens.hairline).frame(height: 1)
                 }
             }
-            Text(time).font(.system(size: 13)).foregroundStyle(LibraryTokens.secondary)
+            Text(time).font(LibraryTokens.small).foregroundStyle(LibraryTokens.secondary)
         }
         .monospacedDigit()
         .frame(width: width, alignment: .leading)
@@ -395,8 +411,8 @@ private struct LibraryEmpty: View {
                 }
                 .padding(.bottom, 8)
             Text("Point, don\u{2019}t describe.")
-                .font(LibraryTokens.display(22))
-                .tracking(LibraryTokens.tracking(22))
+                .font(LibraryTokens.display(LibraryTokens.title))
+                .tracking(LibraryTokens.tracking(LibraryTokens.title))
             Text("Elements you point at in apps you build appear here, with every version Locant saves.")
                 .foregroundStyle(LibraryTokens.secondary)
             Button("Point", action: point)

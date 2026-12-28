@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Locant
 
@@ -279,6 +280,37 @@ final class LibraryIndexTests: XCTestCase {
         let named = try XCTUnwrap(build([source("20261211-090000-aaaa", at: "2026-12-11T09:00:00-08:00", element: bare, note: "delete this")]).elements.first)
         XCTAssertEqual(named.name, "delete this")
         XCTAssertNil(LibraryText.note(of: named))
+    }
+
+    func testARowLeadsWithTheNoteAndTheNameStandsUnderIt() throws {
+        func heading(_ element: ResolvedElement, note: String) throws -> (lead: String, name: String?) {
+            let sources = [source("20261211-090000-aaaa", at: "2026-12-11T09:00:00-08:00", element: element, note: note)]
+            return LibraryText.heading(of: try XCTUnwrap(build(sources).elements.first))
+        }
+        let noted = try heading(self.element(), note: "rounder\ncorners")
+        XCTAssertEqual(noted.lead, "rounder corners")
+        XCTAssertEqual(noted.name, "Save")
+        let quiet = try heading(self.element(), note: "")
+        XCTAssertEqual(quiet.lead, "Save", "with no note, the name leads")
+        XCTAssertNil(quiet.name)
+        let named = try heading(self.element(label: nil, identifier: nil), note: "delete this")
+        XCTAssertEqual(named.lead, "delete this")
+        XCTAssertNil(named.name, "a note that is the name is not repeated")
+    }
+
+    /// The count is smaller than a note. The line must stay as tall, or everything below it moves under the pointer.
+    @MainActor
+    func testTheLineOfSinglesIsAsTallWithACountAsWithANote() throws {
+        func height(_ note: String?) throws -> CGFloat {
+            let pointed = try note.map { note in
+                try XCTUnwrap(build([source("20261211-090000-aaaa", at: "2026-12-11T09:00:00-08:00", note: note)]).elements.first)
+            }
+            return NSHostingView(rootView: SinglesText(count: 8, pointed: pointed).fixedSize()).fittingSize.height
+        }
+        let count = try height(nil)
+        XCTAssertGreaterThan(count, 0)
+        XCTAssertEqual(try height("rounder corners"), count)
+        XCTAssertEqual(try height("这两个数字还是很confusing，简化"), count)
     }
 
     func testTheLineOfSinglesSaysTheNoteOfTheOnePointedAt() throws {
