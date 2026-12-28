@@ -82,6 +82,19 @@ import SwiftUI
                 model.open(uneven)
                 await save(window, "uneven-slide")
             }
+            // The lightest picture: what is drawn over the pictures has to show there too.
+            func brightness(_ element: LibraryIndex.Element) -> CGFloat {
+                guard let last = element.versions.last, let image = Pictures.image(at: last.imagePath) else { return 0 }
+                var pixel = [UInt8](repeating: 0, count: 1)
+                CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 1, space: CGColorSpaceCreateDeviceGray(),
+                          bitmapInfo: CGImageAlphaInfo.none.rawValue)?.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+                return CGFloat(pixel[0])
+            }
+            if let lightest = elements.filter({ $0.versions.count > 1 }).max(by: { brightness($0) < brightness($1) }) {
+                model.mode = .slide
+                model.open(lightest)
+                await save(window, "lightest-slide")
+            }
             model.mode = .sideBySide
             model.open(most)
             let pair = most.versions.suffix(2).compactMap { version in
