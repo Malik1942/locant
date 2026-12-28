@@ -66,9 +66,9 @@ Settings button (`gearshape`), which opens Settings (asked for Dec 17).
 **R189. The list.**
 - **The rail:** a hairline with a dot per day, newest first; left of it, the date and "9 elements". Today and Yesterday
   are written as words, other days as "Dec 11", with the year when it is not this one.
-- **An element with versions** is one row on the day of its latest version: its name, its page or app, its source line in
-  the mono face, its latest note (R262), and below, its versions from first to latest, left to right. Each version is its picture, its number,
-  and its time, with the date when it is from another day. A row longer than the window scrolls sideways and opens
+- **An element with versions** is one row on the day of its latest version: its latest note, and under it its name, its page
+  or app, and its source line in the mono face (R262); below, its versions from first to latest, left to right. Each version
+  is its picture, its number, and its time, with the date when it is from another day. A row longer than the window scrolls sideways and opens
   at its latest version.
 - **Elements with one version** of the same day share one line of small pictures after the rows, ending "8 with one
   version". The line wraps. While the pointer is on one of them, its note stands in place of the count (R262).
@@ -88,13 +88,17 @@ and 13 less than half of it. In the list and in the strip (`LibraryIndex.tile`):
 - What sticks out of a tile does not answer the pointer.
 
 **R262. Your notes in the list.** The note is what you said about the element, and it showed only on the element's page.
-- **A row** has its latest note under its name, in the ink color at 13 pt: one line, its line breaks read as spaces, cut at
-  the end of the row. It is part of the name's button. When the note is also the name (R190), it is not repeated.
+- **A row** leads with its latest note, in the ink color: one line, its line breaks read as spaces, cut at the end of the
+  row. Under it, small and in the secondary color, stand the name, the page, and the source line. Both lines are one button.
+  With no note, or when the note is also the name (R190), the name leads and the page and the source line follow it on the
+  same line. This replaces the note under the name (Malik, Dec 27): most names come from the page's own code, and the
+  loudest words in the list should be yours.
 - **The line of elements with one version** shows the note of the one under the pointer where "8 with one version" stands, and
   its name when it has no note. It stays until the pointer is on another or leaves the line, so it does not flicker in the
   gaps between pictures. Of Malik's 79 elements on Dec 27, 75 had one version, and 72 of those had a note.
 - **The place does not move.** The count or note takes what is left of the last line of pictures, and a line of its own below
-  them when less than 240 pt is left. Its width never depends on its text, so nothing shifts under the pointer.
+  them when less than 240 pt is left. Its width never depends on its text, and its height is the note's whichever stands
+  there, so nothing shifts under the pointer.
 
 **R190. Names.** The element's label, else its text, else its identifier, else the first line of its note, else its
 role. Never more than one line.
@@ -148,8 +152,8 @@ numbers its marks in Locant Blue.
    Dec 17; an arc that follows the picture's corner was tried and rejected). They move between versions with
    `motion.hover`, so looking through the Library feels like pointing.
 2. **The numbers.** A locant is the number that says which position. Versions are numbered from 1, and a hairline joins
-   each number to the next. Numbers replace "before" and "after", and A and B. They are large on the stage and stand
-   beside each note, so "go back to 4" means one thing.
+   each number to the next. Numbers replace "before" and "after", and A and B. They are the size of the page title on the
+   stage and stand beside each note, so "go back to 4" means one thing.
 3. **Locant Blue means the one you point at.** One blue for the corners and the numbers: `#0060DF` in light, the end of the
    icon's light gradient that Annotate's sheet already uses, and `#1F86F0` in dark, the light end of the icon's dark gradient
    (Malik, Dec 20). They read at 5.16:1 on the light ground and 5.62:1 on the surface, and at 5.73:1 on the dark ground and
@@ -159,8 +163,11 @@ numbers its marks in Locant Blue.
 
 **R197. The rest stays quiet, because the pictures are the content.**
 - Ground, surface, ink, secondary, and hairline are the site's values in `docs/brand.md`, light and dark.
-- The system face, at the site's 600 weight and `-0.022em` for the page title and the stage numbers; SF Mono 11 for source
-  lines only; tabular figures.
+- The system face, in four sizes. 22 pt at the site's 600 weight and `-0.022em` for the page title and the stage numbers; 15 pt,
+  the same way, for the element's name on its page; 13 pt for what you read, medium where it leads (a row's first line, days,
+  version numbers); 11 pt in the secondary color for the rest (names under a note, pages, counts, dates, and times). It was
+  34, 22, 17, 15, 14, and 13, mostly semibold: too large, and not Locant's quiet (Malik, Dec 27). SF Mono 11 for source lines
+  only; tabular figures.
 - No logo, gradient, illustration, or custom font in the window, and no tint behind a picture: it would change how the
   picture's own colors look.
 - With Reduce Motion the corners appear without moving. With Increase Contrast hairlines use the ink color. VoiceOver reads
@@ -399,6 +406,8 @@ Each step is a green build and its own commit or two. A step that overruns takes
   tile where it can; no recorded frame shows the whole picture (R261).
 - `LibraryText.note` and `LibraryText.singles(_:pointed:)`: one line, not the name again, and the name when there is no note;
   `Flow`: the last item's width does not depend on its text, and it moves to its own line under 240 pt (R262).
+- `LibraryText.heading`: the note leads with the name under it; with no note, or a note that is the name, the name leads alone.
+  `SinglesText`: as tall with a count as with a note, in English and in Chinese (R262).
 - `AutoVerify.processes(among:windows:)`: of several processes with one bundle ID, those with a window on screen, front to back;
   windows of other layers and other apps do not count; with none on screen, the first (R252).
 - `AutoVerify.find`: a page is found in the copy behind when the one in front shows another page, and in the front one when both
@@ -441,3 +450,6 @@ The Dec 19 review's points that step 1 did not need. Malik took each proposal as
 
 From a critique of the list on Malik's own captures. R261 and R262 were taken. Resting the corners on the latest version when
 nothing is pointed at was not: blue means the one you point at (R196.3).
+
+Later that day, on the first build with both: the type was too large and not the brand he likes. Two quieter versions were
+drawn from the code on his own captures, the same sizes in both. He took the one where the note leads (R197, R262).
