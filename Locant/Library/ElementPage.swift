@@ -37,7 +37,7 @@ struct ElementPage: View {
             Button("Library") { model.back() }
                 .buttonStyle(.plain)
                 .padding(.horizontal, 16)
-                .frame(height: 32)
+                .frame(height: LibraryTokens.control)
                 .libraryGlass()
             HStack(spacing: 0) {
                 arrow("chevron.left", label: "Previous element", to: model.neighbor(-1))
@@ -63,7 +63,7 @@ struct ElementPage: View {
         } label: {
             Text("Export")
                 .padding(.horizontal, 16)
-                .frame(height: 32)
+                .frame(height: LibraryTokens.control)
                 .contentShape(Capsule())
         }
         .libraryMenu()
@@ -72,7 +72,7 @@ struct ElementPage: View {
 
     private func arrow(_ symbol: String, label: String, to element: LibraryIndex.Element?) -> some View {
         Button { if let element { model.open(element) } } label: {
-            Image(systemName: symbol).frame(width: 34, height: 32).contentShape(Rectangle())
+            Image(systemName: symbol).frame(width: 34, height: LibraryTokens.control).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(element == nil)
@@ -266,7 +266,7 @@ private struct ModePicker: View {
                     Text(item.rawValue)
                         .fontWeight(mode == item ? .semibold : .regular)
                         .padding(.horizontal, 14)
-                        .frame(height: 28)
+                        .frame(height: LibraryTokens.choice)
                         .background { if mode == item { ChosenCapsule() } }
                         .contentShape(Capsule())
                 }

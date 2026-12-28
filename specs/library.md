@@ -178,6 +178,7 @@ numbers its marks in Locant Blue.
 4. **The ball's glass.** Controls float on the ball's material: `NSGlassEffectView` on macOS 26, `.hudWindow` on macOS 15.
    The two that hold a choice, the project filter and the ways to compare, stand on a track of their own instead, with the
    choice raised on it (Malik, Dec 27): as glass they were 1.03 to 1 on the light ground, and read as loose words.
+   Every control of the top row is 34 pt high, as the track is; the glass ones were 32 (Malik, Dec 27).
 
 **R197. The rest stays quiet, because the pictures are the content.**
 - Ground, surface, ink, secondary, and hairline are the site's values in `docs/brand.md`, light and dark.

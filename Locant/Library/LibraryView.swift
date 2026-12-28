@@ -75,7 +75,7 @@ struct LibraryList: View {
                     .onExitCommand { model.query = ""; searching = false }
             }
             .padding(.horizontal, 14)
-            .frame(minWidth: 150, maxWidth: 260, minHeight: 32, maxHeight: 32)
+            .frame(minWidth: 150, maxWidth: 260, minHeight: LibraryTokens.control, maxHeight: LibraryTokens.control)
             .libraryGlass()
             // R191: ⌘F.
             .background { Button("Search") { searching = true }.keyboardShortcut("f").hidden() }
@@ -480,7 +480,7 @@ private struct ProjectFilter: View {
             if menu { Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)) }
         }
         .padding(.horizontal, 14)
-        .frame(height: 28)
+        .frame(height: LibraryTokens.choice)
         .background { if selected { ChosenCapsule() } }
         .contentShape(Capsule())
     }
@@ -494,7 +494,7 @@ struct SettingsButton: View {
         Button { openSettings() } label: {
             Image(systemName: "gearshape")
                 .font(.system(size: 15))
-                .frame(width: 32, height: 32)
+                .frame(width: LibraryTokens.control, height: LibraryTokens.control)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -525,7 +525,7 @@ private struct LibraryEmpty: View {
             Button("Point", action: point)
                 .buttonStyle(.plain)
                 .padding(.horizontal, 18)
-                .frame(height: 32)
+                .frame(height: LibraryTokens.control)
                 .libraryGlass()
                 .padding(.top, 4)
             Spacer()

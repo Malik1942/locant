@@ -50,6 +50,10 @@ enum LibraryTokens {
     static let windowMinimum = NSSize(width: 760, height: 480)
     /// The unified title bar's height: the element page's top bar fills it, beside the traffic lights.
     static let titleBar: CGFloat = 52
+    /// Every control of the window's top row is as tall as a `ChoiceTrack`: a choice and the track's edge around it.
+    static let control: CGFloat = 34
+    static let trackEdge: CGFloat = 3
+    static let choice: CGFloat = control - 2 * trackEdge
     static let infoColumn: CGFloat = 288
     /// The info column hides below this window width.
     static let infoColumnMinimumWindow: CGFloat = 960
@@ -126,7 +130,7 @@ struct LibraryGlass: ViewModifier {
 /// and its choices read as loose words.
 struct ChoiceTrack: ViewModifier {
     func body(content: Content) -> some View {
-        content.padding(3).background(LibraryTokens.track, in: Capsule())
+        content.padding(LibraryTokens.trackEdge).background(LibraryTokens.track, in: Capsule())
     }
 }
 
