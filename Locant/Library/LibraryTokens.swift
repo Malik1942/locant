@@ -14,6 +14,9 @@ enum LibraryTokens {
     /// The one you point at: the corners and the picked number. The ends of the icon's light and dark gradients, fixed,
     /// never the system accent (Malik, Dec 20). Nothing else in the window is blue.
     static let blue = dynamic(light: 0x0060DF, dark: 0x1F86F0)
+    /// Slide's line and its edge, the same in both appearances: they lie on pictures of any color, not on our ground (R192).
+    static let slideLine = dynamic(light: 0xFFFFFF, dark: 0xFFFFFF)
+    static let slideLineEdge = dynamic(light: 0x1D1D1F, dark: 0x1D1D1F)
 
     // MARK: The corners (R196.1): the icon's two selection corners
 

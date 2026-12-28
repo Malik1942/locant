@@ -272,7 +272,11 @@ struct SlidePair<Left: View, Right: View>: View {
                 .mask(alignment: .leading) { Rectangle().frame(width: cell.width * split) }
             right.frame(width: cell.width, height: cell.height, alignment: .topLeading)
                 .mask(alignment: .trailing) { Rectangle().frame(width: cell.width * (1 - split)) }
-            Rectangle().fill(LibraryTokens.ink).frame(width: 1.5, height: cell.height).offset(x: cell.width * split - 0.75)
+            // White with a thin dark edge: one of the two shows on any picture.
+            Rectangle().fill(LibraryTokens.slideLine).frame(width: 1.5, height: cell.height)
+                .padding(.horizontal, 0.5)
+                .background(LibraryTokens.slideLineEdge)
+                .offset(x: cell.width * split - 1.25)
         }
         .frame(width: cell.width, height: cell.height, alignment: .topLeading)
     }

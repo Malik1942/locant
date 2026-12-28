@@ -91,6 +91,35 @@ final class LibraryWindowTests: XCTestCase {
         XCTAssertEqual(try colors(left: 100, right: 60, split: 0), ["right", "right", "right", "none"])
         XCTAssertEqual(try colors(left: 100, right: 60, split: 1), ["left", "left", "left", "left"])
     }
+
+    /// R192: Slide's line lies on pictures of any color, so it shows on dark, gray, and white ones in both appearances:
+    /// WCAG's 3 to 1 for a control, wherever between two pixels it is dragged.
+    @MainActor
+    func testSlidesLineShowsOnAnyPicture() throws {
+        func luminance(_ color: NSColor) -> Double {
+            func part(_ v: CGFloat) -> Double { v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+            return 0.2126 * part(color.redComponent) + 0.7152 * part(color.greenComponent) + 0.0722 * part(color.blueComponent)
+        }
+        for scheme in [ColorScheme.light, .dark] {
+            for gray in [0, 0.1, 0.3, 0.5, 0.6, 0.7, 0.96, 1] {
+                for split in [0.5, 0.503, 0.507] {
+                    let picture = Color(.sRGB, red: gray, green: gray, blue: gray).frame(width: 100, height: 20)
+                    let renderer = ImageRenderer(content: SlidePair(left: picture, right: picture, cell: CGSize(width: 100, height: 20), split: split)
+                        .environment(\.colorScheme, scheme))
+                    renderer.scale = 2
+                    let drawn = renderer.cgImage
+                    let image = NSBitmapImageRep(cgImage: try XCTUnwrap(drawn))
+                    func at(_ x: Int) throws -> Double { luminance(try XCTUnwrap(image.colorAt(x: x, y: 20)?.usingColorSpace(.sRGB))) }
+                    let ground = try at(20)
+                    let best = try (92...110).map { x in
+                        let line = try at(x)
+                        return (max(line, ground) + 0.05) / (min(line, ground) + 0.05)
+                    }.max() ?? 1
+                    XCTAssertGreaterThanOrEqual(best, 3, "\(scheme), a picture of gray \(gray), split \(split)")
+                }
+            }
+        }
+    }
 }
 
 /// R257: how many pictures a test decoder is decoding at once, and the most there were. Each decode takes 50 ms.

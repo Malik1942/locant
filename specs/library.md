@@ -115,7 +115,8 @@ match leaves, and a day with nothing left leaves with it.
   is chosen. The first has none before it: it is compared with the second and stays on the left, so ← from the second moves
   the blue and no picture. Each has its number and its date above it. Both are drawn at one scale with the elements' top left corners
   level, so a change in size shows as one. Side by side, Slide, and Flip are today's three modes, and zoom stays. In
-  Slide each picture shows on its own side of the line, whichever is the narrower. With
+  Slide each picture shows on its own side of the line, whichever is the narrower. The line is white with a thin dark edge
+  in both appearances, so it shows on any picture: in the ink of the window it was lost on dark ones in light mode and on white ones in dark mode. With
   one version the stage shows it alone and the modes are hidden.
 - **The strip** holds every version, as in the list, each with its date and time: no day stands beside it here. A click picks one, ⌥-click the one to compare it with; ← and → move the
   picked one.
