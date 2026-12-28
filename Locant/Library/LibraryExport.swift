@@ -9,24 +9,42 @@ enum LibraryExport {
     /// The number and date above each picture.
     static let heading: CGFloat = 48
 
-    /// The picture's size in points, the one cell every version is drawn in (the stage's, R192), and each version's place.
-    static func layout(_ versions: [(version: LibraryIndex.Version, pixels: CGSize)]) -> (size: CGSize, cell: CGSize, pictures: [CGRect]) {
+    typealias Label = (number: String, date: String)
+    typealias Layout = (size: CGSize, column: CGFloat, cell: CGSize, pictures: [CGRect])
+
+    /// The picture's size in points, the width of each version's column, the one cell every version is drawn in (the
+    /// stage's, R192), and each version's place. A column is as wide as its cell or, over a small element, as the widest
+    /// number and date.
+    static func layout(_ versions: [(version: LibraryIndex.Version, pixels: CGSize)], labels: [Label]) -> Layout {
         let stage = LibraryIndex.stage(versions)
         let count = CGFloat(versions.count)
-        let size = CGSize(width: margin * 2 + stage.cell.width * count + gap * max(count - 1, 0), height: margin * 2 + heading + stage.cell.height)
-        return (size, stage.cell, stage.pictures)
+        let column = max(stage.cell.width, labels.map(headingWidth).max() ?? 0)
+        let size = CGSize(width: margin * 2 + column * count + gap * max(count - 1, 0), height: margin * 2 + heading + stage.cell.height)
+        return (size, column, stage.cell, stage.pictures)
     }
 
     /// The only words drawn: each version's number and date.
-    static func labels(_ versions: [LibraryIndex.Version], calendar: Calendar = .current) -> [(number: String, date: String)] {
-        versions.map { ("\($0.number)", LibraryText.date($0.date, calendar: calendar)) }
+    static func labels(_ versions: [LibraryIndex.Version], now: Date = .now, calendar: Calendar = .current, locale: Locale = .current) -> [Label] {
+        versions.map { ("\($0.number)", LibraryText.date($0.date, now: now, calendar: calendar, locale: locale)) }
+    }
+
+    /// The heading's sizes: the number's and the date's.
+    static let numberSize: CGFloat = 28, dateSize: CGFloat = 13, headingGap: CGFloat = 10
+
+    /// How wide a version's number and date are on one line.
+    static func headingWidth(_ label: Label) -> CGFloat {
+        func width(_ text: String, _ size: CGFloat, _ weight: NSFont.Weight) -> CGFloat {
+            (text as NSString).size(withAttributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: size, weight: weight)]).width
+        }
+        return (width(label.number, numberSize, .semibold) + headingGap + width(label.date, dateSize, .regular)).rounded(.up)
     }
 
     /// The PNG, or nil when it could not be drawn.
     @MainActor
     static func png(_ versions: [(version: LibraryIndex.Version, image: CGImage)], dark: Bool) -> Data? {
-        let placed = layout(versions.map { ($0.version, CGSize(width: $0.image.width, height: $0.image.height)) })
-        let view = ExportView(versions: versions, labels: labels(versions.map(\.version)), placed: placed)
+        let labels = labels(versions.map(\.version))
+        let placed = layout(versions.map { ($0.version, CGSize(width: $0.image.width, height: $0.image.height)) }, labels: labels)
+        let view = ExportView(versions: versions, labels: labels, placed: placed)
             .environment(\.colorScheme, dark ? .dark : .light)
         let renderer = ImageRenderer(content: view)
         renderer.scale = 2
@@ -51,21 +69,22 @@ enum LibraryExport {
 
 private struct ExportView: View {
     let versions: [(version: LibraryIndex.Version, image: CGImage)]
-    let labels: [(number: String, date: String)]
-    let placed: (size: CGSize, cell: CGSize, pictures: [CGRect])
+    let labels: [LibraryExport.Label]
+    let placed: LibraryExport.Layout
 
     var body: some View {
         HStack(alignment: .top, spacing: LibraryExport.gap) {
             ForEach(versions.indices, id: \.self) { index in
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    HStack(alignment: .firstTextBaseline, spacing: LibraryExport.headingGap) {
                         Text(labels[index].number)
-                            .font(LibraryTokens.display(28))
-                            .tracking(LibraryTokens.tracking(28))
+                            .font(LibraryTokens.display(LibraryExport.numberSize))
+                            .tracking(LibraryTokens.tracking(LibraryExport.numberSize))
                             .foregroundStyle(index == versions.count - 1 ? LibraryTokens.blue : LibraryTokens.secondary)
-                        Text(labels[index].date).font(.system(size: 13)).foregroundStyle(LibraryTokens.secondary)
+                        Text(labels[index].date).font(.system(size: LibraryExport.dateSize)).foregroundStyle(LibraryTokens.secondary)
                     }
                     .monospacedDigit()
+                    .lineLimit(1)
                     .frame(height: LibraryExport.heading, alignment: .topLeading)
                     ZStack(alignment: .topLeading) {
                         let rect = placed.pictures[index]
@@ -79,6 +98,7 @@ private struct ExportView: View {
                     }
                     .frame(width: placed.cell.width, height: placed.cell.height, alignment: .topLeading)
                 }
+                .frame(width: placed.column, alignment: .leading)
             }
         }
         .padding(LibraryExport.margin)

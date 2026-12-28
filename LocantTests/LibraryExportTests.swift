@@ -21,7 +21,7 @@ final class LibraryExportTests: XCTestCase {
     func testTheLayoutPutsEachVersionUnderItsNumberAndDate() {
         let a = version(3, crop: Frame(x: 0, y: 0, w: 200, h: 100), frame: Frame(x: 20, y: 10, w: 80, h: 30))
         let b = version(5, crop: Frame(x: 0, y: 0, w: 160, h: 120), frame: Frame(x: 5, y: 30, w: 120, h: 30))
-        let layout = LibraryExport.layout([(a, CGSize(width: 400, height: 200)), (b, CGSize(width: 320, height: 240))])
+        let layout = LibraryExport.layout([(a, CGSize(width: 400, height: 200)), (b, CGSize(width: 320, height: 240))], labels: LibraryExport.labels([a, b]))
         // One cell per version, side by side, each as wide as the stage's cell, with a heading above.
         XCTAssertEqual(layout.cell, CGSize(width: 200, height: 120))
         XCTAssertEqual(layout.size, CGSize(width: LibraryExport.margin * 2 + 200 * 2 + LibraryExport.gap,
@@ -34,10 +34,25 @@ final class LibraryExportTests: XCTestCase {
         let b = version(2, crop: Frame(x: 0, y: 0, w: 50, h: 20), frame: Frame(x: 0, y: 0, w: 50, h: 20))
         let png = try XCTUnwrap(LibraryExport.png([(a, image(width: 100, height: 40)), (b, image(width: 100, height: 40))], dark: false))
         let decoded = try XCTUnwrap(ImageDiff.image(fromPNG: png))
-        let size = LibraryExport.layout([(a, CGSize(width: 100, height: 40)), (b, CGSize(width: 100, height: 40))]).size
+        let size = LibraryExport.layout([(a, CGSize(width: 100, height: 40)), (b, CGSize(width: 100, height: 40))], labels: LibraryExport.labels([a, b])).size
         XCTAssertEqual(decoded.width, Int(size.width * 2))
         XCTAssertEqual(decoded.height, Int(size.height * 2))
         // The only words drawn are each version's number and date: the export takes no element, so no note or name can reach it.
         XCTAssertEqual(LibraryExport.labels([a, b], calendar: Calendar.current).map(\.date).count, 2)
+    }
+
+    /// A small element's cell is narrower than its number and date, which then ran into the next one's.
+    func testANarrowElementsColumnsAreAsWideAsTheirHeadings() throws {
+        let a = version(1, crop: Frame(x: 0, y: 0, w: 50, h: 20), frame: Frame(x: 0, y: 0, w: 50, h: 20))
+        let b = version(2, crop: Frame(x: 0, y: 0, w: 50, h: 20), frame: Frame(x: 0, y: 0, w: 50, h: 20))
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2027-01-11T09:00:00-08:00")), locale = Locale(identifier: "en_US")
+        let labels = LibraryExport.labels([a, b], now: now, locale: locale)
+        XCTAssertTrue(labels[0].date.contains("2026"))
+        let layout = LibraryExport.layout([(a, CGSize(width: 100, height: 40)), (b, CGSize(width: 100, height: 40))], labels: labels)
+        let widest = labels.map(LibraryExport.headingWidth).max()!
+        XCTAssertGreaterThan(widest, 150)
+        XCTAssertEqual(layout.column, widest)
+        XCTAssertEqual(layout.cell.width, 50, "the pictures keep their size")
+        XCTAssertEqual(layout.size.width, LibraryExport.margin * 2 + widest * 2 + LibraryExport.gap)
     }
 }

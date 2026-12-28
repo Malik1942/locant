@@ -250,16 +250,38 @@ final class LibraryIndexTests: XCTestCase {
         XCTAssertEqual(LibraryText.singles(8), "8 with one version")
     }
 
+    private let twelve = Locale(identifier: "en_US"), twentyFour = Locale(identifier: "en_GB")
+
     func testAVersionFromAnotherDayCarriesItsDate() {
-        let rowDay = date("2026-12-11T00:00:00-08:00")
-        XCTAssertEqual(LibraryText.time(date("2026-11-23T04:29:00-08:00"), rowDay: rowDay, calendar: pacific), "Nov 23, 04:29")
-        XCTAssertEqual(LibraryText.time(date("2026-12-11T01:22:00-08:00"), rowDay: rowDay, calendar: pacific), "01:22")
-        XCTAssertEqual(LibraryText.date(date("2026-12-11T02:11:00-08:00"), calendar: pacific), "Dec 11, 02:11")
+        let rowDay = date("2026-12-11T00:00:00-08:00"), now = date("2026-12-27T12:00:00-08:00")
+        XCTAssertEqual(LibraryText.time(date("2026-11-23T04:29:00-08:00"), rowDay: rowDay, now: now, calendar: pacific, locale: twentyFour), "Nov 23, 04:29")
+        XCTAssertEqual(LibraryText.time(date("2026-12-11T01:22:00-08:00"), rowDay: rowDay, now: now, calendar: pacific, locale: twentyFour), "01:22")
+        XCTAssertEqual(LibraryText.date(date("2026-12-11T02:11:00-08:00"), now: now, calendar: pacific, locale: twentyFour), "Dec 11, 02:11")
+    }
+
+    /// R189: times follow the Mac's 12 or 24-hour setting; the words around them stay English.
+    func testTimesFollowTheMacsHours() {
+        let rowDay = date("2026-12-11T00:00:00-08:00"), now = date("2026-12-27T12:00:00-08:00"), night = date("2026-12-11T22:19:00-08:00")
+        XCTAssertEqual(LibraryText.time(night, rowDay: rowDay, now: now, calendar: pacific, locale: twelve), "10:19 PM")
+        XCTAssertEqual(LibraryText.date(night, now: now, calendar: pacific, locale: twelve), "Dec 11, 10:19 PM")
+        XCTAssertEqual(LibraryText.date(night, now: now, calendar: pacific, locale: twentyFour), "Dec 11, 22:19")
+        XCTAssertEqual(LibraryText.date(night, now: now, calendar: pacific, locale: Locale(identifier: "zh_CN")), "Dec 11, 22:19")
+    }
+
+    /// R189: in January, last month's versions say which year they are from, as the days do.
+    func testADateFromAnotherYearSaysWhich() {
+        let now = date("2027-01-11T09:00:00-08:00"), old = date("2026-12-23T22:19:00-08:00")
+        XCTAssertEqual(LibraryText.date(old, now: now, calendar: pacific, locale: twelve), "Dec 23, 2026, 10:19 PM")
+        XCTAssertEqual(LibraryText.time(old, rowDay: date("2027-01-10T00:00:00-08:00"), now: now, calendar: pacific, locale: twelve), "Dec 23, 2026, 10:19 PM")
+        XCTAssertEqual(LibraryText.date(date("2027-01-02T08:05:00-08:00"), now: now, calendar: pacific, locale: twelve), "Jan 2, 8:05 AM")
     }
 
     func testVoiceOverReadsAVersion() {
-        XCTAssertEqual(LibraryText.spoken(name: "Malik Zhang", number: 5, of: 6, date: date("2026-12-11T02:11:00-08:00"), calendar: pacific),
+        let made = date("2026-12-11T02:11:00-08:00")
+        XCTAssertEqual(LibraryText.spoken(name: "Malik Zhang", number: 5, of: 6, date: made, now: date("2026-12-27T12:00:00-08:00"), calendar: pacific, locale: twentyFour),
                        "Malik Zhang, version 5 of 6, December 11, 02:11")
+        XCTAssertEqual(LibraryText.spoken(name: "Malik Zhang", number: 5, of: 6, date: made, now: date("2027-01-11T12:00:00-08:00"), calendar: pacific, locale: twelve),
+                       "Malik Zhang, version 5 of 6, December 11, 2026, 2:11 AM")
     }
 
     // MARK: Notes in the list (R262)

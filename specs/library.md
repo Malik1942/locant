@@ -68,7 +68,8 @@ Settings button (`gearshape`), which opens Settings (asked for Dec 17).
   are written as words, other days as "Dec 11", with the year when it is not this one.
 - **An element with versions** is one row on the day of its latest version: its latest note, and under it its name, its page
   or app, and its source line in the mono face (R262); below, its versions from first to latest, left to right. Each version
-  is its picture, its number, and its time, with the date when it is from another day. A row longer than the window scrolls sideways and opens
+  is its picture, its number, and its time, with the date when it is from another day, and with the year when it is not
+  this one. Times follow the Mac's 12 or 24-hour setting; the words stay English. A row longer than the window scrolls sideways and opens
   at its latest version.
 - **Elements with one version** of the same day share one line of small pictures after the rows, ending "8 with one
   version". The line wraps. While the pointer is on one of them, its note stands in place of the count (R262).
@@ -115,7 +116,7 @@ match leaves, and a day with nothing left leaves with it.
   level, so a change in size shows as one. Side by side, Slide, and Flip are today's three modes, and zoom stays. In
   Slide each picture shows on its own side of the line, whichever is the narrower. With
   one version the stage shows it alone and the modes are hidden.
-- **The strip** holds every version, as in the list. A click picks one, ⌥-click the one to compare it with; ← and → move the
+- **The strip** holds every version, as in the list, each with its date and time: no day stands beside it here. A click picks one, ⌥-click the one to compare it with; ← and → move the
   picked one.
 - **The info column,** 288 pt: the name, "6 versions", First, Latest, Source (a click opens the file where it is; one that opening would run, such as an app, an executable, or a script, is shown in Finder instead), and,
   when the version recorded one, its code change ("3 files, +12 −4"); web captures record none today. Below, the notes, newest
@@ -123,7 +124,7 @@ match leaves, and a day with nothing left leaves with it.
 
 **R193. Taking it out.**
 - **Export** saves a PNG of either this comparison or all versions in a row, with numbers and dates, on the window's
-  ground, at twice the size. It carries no Locant name or mark, and no notes: it goes into someone's own work.
+  ground, at twice the size. Over an element narrower than its number and date, the column is as wide as those. It carries no Locant name or mark, and no notes: it goes into someone's own work.
   The button says "Export" with no ellipsis: it opens a menu. Its two items, which ask where to save, have one (Malik,
   Dec 27: the ellipsis read as a word cut off).
 - A version dragged out of the window is its PNG file.

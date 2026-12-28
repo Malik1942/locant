@@ -425,8 +425,8 @@ extension LibraryIndex {
     }
 }
 
-/// R189, R197: the Library's words for days, counts, and times. English, as the app is; 24-hour times, as the pictures were
-/// approved with.
+/// R189, R197: the Library's words for days, counts, and times. English, as the app is; the hours as
+/// the Mac is set, 12 or 24.
 enum LibraryText {
     static func day(_ day: Date, now: Date = .now, calendar: Calendar = .current) -> String {
         if calendar.isDate(day, inSameDayAs: now) { return "Today" }
@@ -458,15 +458,27 @@ enum LibraryText {
     }
 
     /// A version's time, with its date when it is from another day than its row's.
-    static func time(_ date: Date, rowDay: Date, calendar: Calendar = .current) -> String {
-        calendar.isDate(date, inSameDayAs: rowDay) ? format(date, "HH:mm", calendar) : self.date(date, calendar: calendar)
+    static func time(_ date: Date, rowDay: Date, now: Date = .now, calendar: Calendar = .current, locale: Locale = .current) -> String {
+        calendar.isDate(date, inSameDayAs: rowDay) ? format(date, hours(locale), calendar) : self.date(date, now: now, calendar: calendar, locale: locale)
     }
 
-    static func date(_ date: Date, calendar: Calendar = .current) -> String { format(date, "MMM d, HH:mm", calendar) }
+    /// "Dec 11, 10:19 PM", with the year when it is not this one.
+    static func date(_ date: Date, now: Date = .now, calendar: Calendar = .current, locale: Locale = .current) -> String {
+        format(date, dated("MMM d", date, now, calendar) + ", " + hours(locale), calendar)
+    }
 
     /// R197: what VoiceOver reads for a version.
-    static func spoken(name: String, number: Int, of count: Int, date: Date, calendar: Calendar = .current) -> String {
-        "\(name), version \(number) of \(count), \(format(date, "MMMM d, HH:mm", calendar))"
+    static func spoken(name: String, number: Int, of count: Int, date: Date, now: Date = .now, calendar: Calendar = .current, locale: Locale = .current) -> String {
+        "\(name), version \(number) of \(count), \(format(date, dated("MMMM d", date, now, calendar) + ", " + hours(locale), calendar))"
+    }
+
+    private static func dated(_ pattern: String, _ date: Date, _ now: Date, _ calendar: Calendar) -> String {
+        calendar.isDate(date, equalTo: now, toGranularity: .year) ? pattern : pattern + ", yyyy"
+    }
+
+    /// The Mac's 12 or 24-hour setting.
+    private static func hours(_ locale: Locale) -> String {
+        [.oneToTwelve, .zeroToEleven].contains(locale.hourCycle) ? "h:mm a" : "HH:mm"
     }
 
     private static func format(_ date: Date, _ pattern: String, _ calendar: Calendar) -> String {

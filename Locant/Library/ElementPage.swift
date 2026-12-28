@@ -83,8 +83,7 @@ struct ElementPage: View {
 
     /// R192: the strip holds every version. A click picks one, ⌥-click the one to compare it with.
     private func strip(_ element: LibraryIndex.Element, pick: LibraryIndex.Pick) -> some View {
-        let lastDay = Calendar.current.startOfDay(for: element.latest)
-        return ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: 0) {
                 ForEach(element.versions) { version in
                     let mark: VersionTile.Mark? = version.number == pick.picked ? .picked : version.number == pick.compared ? .compared : nil
@@ -100,7 +99,7 @@ struct ElementPage: View {
                             }
                         }
                         NumberLine(number: version.number, last: version.number == element.versions.count,
-                                   time: LibraryText.time(version.date, rowDay: lastDay),
+                                   time: LibraryText.date(version.date),
                                    blue: mark == .picked, gray: mark == .compared, width: LibraryTokens.stripPicture.width + 16)
                     }
                     .padding(.trailing, 16)
@@ -191,12 +190,14 @@ private struct Stage: View {
             }
         } else if model.mode == .slide {
             VStack(alignment: .leading, spacing: 12) {
-                HStack {
+                // As wide as the pictures, or as its two headings over a small element.
+                HStack(spacing: 24) {
                     heading(shown[0])
-                    Spacer()
+                    Spacer(minLength: 0)
                     heading(shown[1])
                 }
-                .frame(width: min(cell.width, available.width))
+                .frame(minWidth: min(cell.width, available.width))
+                .fixedSize(horizontal: true, vertical: false)
                 ScrollView([.horizontal, .vertical]) {
                     SlidePair(left: placed(shown[0], rect: layout.pictures[0], scale: scale),
                               right: placed(shown[1], rect: layout.pictures[1], scale: scale), cell: cell, split: split)
@@ -237,6 +238,7 @@ private struct Stage: View {
             Text(LibraryText.date(version.date)).font(LibraryTokens.small).foregroundStyle(LibraryTokens.secondary)
         }
         .monospacedDigit()
+        .lineLimit(1)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(LibraryText.spoken(name: element.name, number: version.number, of: element.versions.count, date: version.date))
     }
