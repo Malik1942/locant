@@ -111,7 +111,8 @@ role. Never more than one line.
 
 **R191. Finding.** A project filter, "All" and then the projects by latest version, with those past the fourth in a
 menu. A project is the folder's name (R202). A page's port with no known project goes in the menu too, last, unless no
-project has a name. The menu says "More", or the project chosen in it, which then has the same capsule as any chosen one. The
+project has a name. The menu says "More", or the project chosen in it, which then has the same capsule as any chosen one and a
+check in the menu. The
 filter starts where the list's pictures do, 160 pt from the window's edge. Search (⌘F) matches names, notes, pages, and source files; what does not
 match leaves, and a day with nothing left leaves with it. With words in it the field ends with a clear button: Esc clears it
 only while it has the focus, and a search stays while an element is open. With no captures there is neither filter nor search.
@@ -239,7 +240,8 @@ numbers its marks in Locant Blue.
 - No logo, gradient, illustration, or custom font in the window, and no tint behind a picture: it would change how the
   picture's own colors look.
 - With Reduce Motion the corners appear without moving. With Increase Contrast hairlines use the ink color. VoiceOver reads
-  a version as "Malik Zhang, version 5 of 6, December 11, 02:11".
+  a version as "Malik Zhang, version 5 of 6, December 11, 02:11". It also says which project, which way to compare, and which
+  version in the strip is selected, and that the gray one is compared. The menu of projects is one button to it, not an arrow more.
 
 New tokens sit in `LibraryTokens`, apart from `DesignTokens`, whose rule ("Nothing here is a value of our own") stands.
 

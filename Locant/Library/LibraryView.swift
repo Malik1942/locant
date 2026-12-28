@@ -435,6 +435,9 @@ struct VersionTile: View {
             if !reduceMotion, selecting == .picked && marked == .picked || selecting == .compared && marked == .compared { swells += 1 }
         }
         .accessibilityLabel(LibraryText.spoken(name: element.name, number: version.number, of: element.versions.count, date: version.date))
+        // What the corners say in blue and in gray.
+        .accessibilityAddTraits(marked == .picked ? .isSelected : [])
+        .accessibilityValue(marked == .compared ? "Compared" : "")
     }
 }
 
@@ -545,11 +548,18 @@ private struct ProjectFilter: View {
             if !more.isEmpty {
                 let chosen = model.project.flatMap { more.contains($0) ? $0 : nil }
                 Menu {
-                    ForEach(more, id: \.self) { project in Button(project) { model.project = project } }
+                    // Toggles, for the menu's check beside the chosen one, which keeps it when it is chosen again.
+                    ForEach(more, id: \.self) { project in
+                        Toggle(project, isOn: Binding { model.project == project } set: { _ in model.project = project })
+                    }
                 } label: {
                     label(chosen ?? "More", selected: chosen != nil, menu: true)
                 }
                 .libraryMenu()
+                // One button: VoiceOver read the arrow as a second one, "Go Down".
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(chosen ?? "More")
+                .accessibilityAddTraits(chosen == nil ? [] : .isSelected)
             }
         }
         .choiceTrack()
@@ -558,6 +568,7 @@ private struct ProjectFilter: View {
     private func item(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) { label(title, selected: selected) }
             .buttonStyle(.plain)
+            .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func label(_ title: String, selected: Bool, menu: Bool = false) -> some View {

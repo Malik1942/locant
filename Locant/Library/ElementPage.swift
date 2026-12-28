@@ -465,6 +465,7 @@ private struct ModePicker: View {
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(mode == item ? .isSelected : [])
             }
         }
         .choiceTrack()
