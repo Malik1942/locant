@@ -24,6 +24,7 @@ final class LibraryModel {
     var page: Page = .list
     /// R192: kept in `defaults`, so an element opens in the way of comparing you used last, also after Locant quits.
     var mode: Mode { didSet { defaults?.set(mode.rawValue, forKey: Self.modeKey) } }
+    /// The open element's; another one opens at its own size (R192).
     var zoom: Double = 1
     @ObservationIgnored let folder: () -> URL
     /// R193, set by the window: Move to Trash, and Export of the given versions.
@@ -80,6 +81,7 @@ final class LibraryModel {
 
     /// R189: a click on a version opens its element with it picked; a click on the name picks the latest.
     func open(_ element: LibraryIndex.Element, version: Int? = nil) {
+        zoom = 1
         page = .element(id: element.id, pick: LibraryIndex.Pick(picked: version ?? element.versions.count, count: element.versions.count))
     }
 

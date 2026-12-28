@@ -57,6 +57,8 @@ enum LibraryTokens {
     static let infoColumn: CGFloat = 288
     /// The info column hides below this window width.
     static let infoColumnMinimumWindow: CGFloat = 960
+    /// The ground left and right of the stage's pictures.
+    static let stageMargin: CGFloat = 44
     static let railWidth: CGFloat = 120
     static let railDot: CGFloat = 7
     /// The rail's hairline and the ground on both sides of it.

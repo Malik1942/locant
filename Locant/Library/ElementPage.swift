@@ -132,6 +132,9 @@ private struct Stage: View {
     @State private var line = SlideLine()
     @State private var flipped = false
     @State private var pinch: CGFloat = 1
+    /// Side by side, zoomed: the place both sides show.
+    @State private var scrolled = CGPoint.zero
+    @Environment(\.displayScale) private var display
 
     /// The versions on the stage, left to right.
     private var shown: [LibraryIndex.Version] { pick.sides.map { element.versions[$0 - 1] } }
@@ -163,25 +166,38 @@ private struct Stage: View {
 
     @ViewBuilder
     private func canvas(_ shown: [LibraryIndex.Version], in size: CGSize) -> some View {
-        let layout = LibraryIndex.stage(shown.map { ($0, pictures[$0.imagePath]!.pixels) })
+        let sized = shown.map { (version: $0, pixels: pictures[$0.imagePath]!.pixels) }
+        let layout = LibraryIndex.stage(sized)
         let header: CGFloat = 52
         let sideBySide = shown.count == 2 && model.mode == .sideBySide
         let columns: CGFloat = sideBySide ? 2 : 1
         let gap: CGFloat = 32
-        let available = CGSize(width: (size.width - 88 - gap * (columns - 1)) / columns, height: size.height - header - 24)
-        // One scale for both: fit the cell, never past twice its points, then the zoom.
-        let fit = min(available.width / max(layout.cell.width, 1), available.height / max(layout.cell.height, 1), 2)
-        let scale = max(fit, 0.05) * model.zoom * pinch
+        let available = CGSize(width: (size.width - 2 * LibraryTokens.stageMargin - gap * (columns - 1)) / columns, height: size.height - header - 24)
+        // One scale for both, then the zoom.
+        let scale = LibraryIndex.stageScale(sized, cell: layout.cell, in: available, display: display) * model.zoom * pinch
         let cell = CGSize(width: layout.cell.width * scale, height: layout.cell.height * scale)
+        // What shows of the cell: zoomed in, it stops at the margins and scrolls.
+        let view = CGSize(width: min(cell.width, available.width), height: min(cell.height, available.height))
         if shown.count == 1 {
             // No strip below: the picture itself has what a version in it gives (R193).
-            column(shown[0], rect: layout.pictures[0], scale: scale, cell: cell)
+            column(shown[0], rect: layout.pictures[0], scale: scale, cell: cell, view: view)
                 .modifier(VersionActions(version: shown[0]) { model.trash(element, shown[0]) })
         } else if sideBySide {
+            let hidden = CGSize(width: cell.width - view.width, height: cell.height - view.height)
+            let scrolls = max(hidden.width, hidden.height) > 0.5
             HStack(alignment: .center, spacing: gap) {
-                column(shown[0], rect: layout.pictures[0], scale: scale, cell: cell)
-                column(shown[1], rect: layout.pictures[1], scale: scale, cell: cell)
+                ForEach([0, 1], id: \.self) { side in
+                    VStack(alignment: .leading, spacing: 12) {
+                        heading(shown[side])
+                        placed(shown[side], rect: layout.pictures[side], scale: scale)
+                            .frame(width: cell.width, height: cell.height, alignment: .topLeading)
+                            .offset(x: scrolls ? -scrolled.x : 0, y: scrolls ? -scrolled.y : 0)
+                            .frame(width: view.width, height: view.height, alignment: .topLeading)
+                            .clipShape(RoundedRectangle(cornerRadius: LibraryTokens.pictureRadius))
+                    }
+                }
             }
+            .overlay { if scrolls { SharedScroll(hidden: hidden, place: $scrolled) } }
         } else if model.mode == .slide {
             VStack(alignment: .leading, spacing: 12) {
                 // As wide as the pictures, or as its two headings over a small element.
@@ -190,24 +206,25 @@ private struct Stage: View {
                     Spacer(minLength: 0)
                     heading(shown[1])
                 }
-                .frame(minWidth: min(cell.width, available.width))
+                .frame(minWidth: view.width)
                 .fixedSize(horizontal: true, vertical: false)
                 ScrollView([.horizontal, .vertical]) {
                     Slide(left: placed(shown[0], rect: layout.pictures[0], scale: scale),
                           right: placed(shown[1], rect: layout.pictures[1], scale: scale), cell: cell, line: $line)
                 }
-                .frame(maxWidth: min(cell.width, available.width), maxHeight: min(cell.height, available.height))
+                .frame(maxWidth: view.width, maxHeight: view.height)
+                .clipShape(RoundedRectangle(cornerRadius: LibraryTokens.pictureRadius))
             }
         } else {
             // The picked one first; a click shows the other.
             let showing = (shown[0].number == pick.picked) != flipped ? 0 : 1
-            column(shown[showing], rect: layout.pictures[showing], scale: scale, cell: cell)
+            column(shown[showing], rect: layout.pictures[showing], scale: scale, cell: cell, view: view)
                 .onTapGesture { flipped.toggle() }
                 .help("Click to flip")
         }
     }
 
-    private func column(_ version: LibraryIndex.Version, rect: CGRect, scale: CGFloat, cell: CGSize) -> some View {
+    private func column(_ version: LibraryIndex.Version, rect: CGRect, scale: CGFloat, cell: CGSize, view: CGSize) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             heading(version)
             ScrollView([.horizontal, .vertical]) {
@@ -215,7 +232,8 @@ private struct Stage: View {
                     .frame(width: cell.width, height: cell.height, alignment: .topLeading)
             }
             .scrollDisabled(model.zoom * pinch <= 1)
-            .frame(maxWidth: cell.width, maxHeight: cell.height)
+            .frame(maxWidth: view.width, maxHeight: view.height)
+            .clipShape(RoundedRectangle(cornerRadius: LibraryTokens.pictureRadius))
         }
     }
 
@@ -246,6 +264,25 @@ private struct Stage: View {
         .background(LibraryTokens.surface)
         .clipShape(RoundedRectangle(cornerRadius: LibraryTokens.pictureRadius))
         .offset(x: rect.minX * scale, y: rect.minY * scale)
+    }
+}
+
+/// R192: zoomed in Side by side, one scroll over both pictures, so they always show the same place.
+private struct SharedScroll: View {
+    /// How much of a picture's cell does not show.
+    let hidden: CGSize
+    @Binding var place: CGPoint
+
+    var body: some View {
+        GeometryReader { area in
+            ScrollView([.horizontal, .vertical]) {
+                Color.clear
+                    .frame(width: area.size.width + hidden.width, height: area.size.height + hidden.height)
+                    .contentShape(Rectangle())
+            }
+            .onScrollGeometryChange(for: CGPoint.self) { $0.contentOffset } action: { _, offset in place = offset }
+        }
+        .onDisappear { place = .zero }
     }
 }
 

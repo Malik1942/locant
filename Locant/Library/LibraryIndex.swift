@@ -364,6 +364,15 @@ extension LibraryIndex {
         let rects = placed.map { CGRect(x: left - $0.offset.x, y: top - $0.offset.y, width: $0.size.width, height: $0.size.height) }
         return (CGSize(width: rects.map(\.maxX).max() ?? 0, height: rects.map(\.maxY).max() ?? 0), rects)
     }
+
+    /// R192: how large the stage draws pictures that share `cell`: as large as fits `available`, but no larger than sharp, one
+    /// pixel of a screen with `display` pixels to a point for each of their own. That never makes one smaller than its element
+    /// was on screen, as it would a capture from a screen with fewer pixels.
+    static func stageScale(_ pictures: [(version: Version, pixels: CGSize)], cell: CGSize, in available: CGSize, display: CGFloat) -> CGFloat {
+        let own = pictures.map { version, pixels in pixels.width / max(version.points(pixels).width, 1) }.min() ?? 1
+        let sharp = max(own / max(display, 1), 1)
+        return max(min(available.width / max(cell.width, 1), available.height / max(cell.height, 1), sharp), 0.05)
+    }
 }
 
 // MARK: - The small pictures (R261)

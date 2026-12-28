@@ -532,6 +532,25 @@ final class LibraryIndexTests: XCTestCase {
         XCTAssertFalse(LibraryIndex.Pick(picked: 3, count: 3).showsAll)
     }
 
+    /// R192: a picture fills the stage only as far as it stays sharp: one screen pixel for each of its own. A capture made on
+    /// a screen with fewer pixels is not made smaller than it was there.
+    func testAPictureIsNotDrawnPastItsOwnPixels() {
+        let stage = CGSize(width: 824, height: 632)
+        func scale(_ size: CGSize, pixelsPerPoint: CGFloat, display: CGFloat) -> CGFloat {
+            let version = pictured(size, element: nil, scale: pixelsPerPoint)
+            return LibraryIndex.stageScale([(version, CGSize(width: size.width * pixelsPerPoint, height: size.height * pixelsPerPoint))],
+                                           cell: size, in: stage, display: display)
+        }
+        XCTAssertEqual(scale(CGSize(width: 200, height: 40), pixelsPerPoint: 2, display: 2), 1, "a small one at its own size")
+        XCTAssertEqual(scale(CGSize(width: 200, height: 40), pixelsPerPoint: 2, display: 1), 2, "on a screen with half the pixels, all of its own")
+        XCTAssertEqual(scale(CGSize(width: 200, height: 40), pixelsPerPoint: 1, display: 2), 1)
+        XCTAssertEqual(scale(CGSize(width: 1648, height: 400), pixelsPerPoint: 2, display: 2), 0.5, "a large one still fits")
+        // Two versions share one scale: the one with fewer pixels sets it.
+        let fine = pictured(CGSize(width: 200, height: 40), element: nil), coarse = pictured(CGSize(width: 200, height: 40), element: nil, scale: 1)
+        XCTAssertEqual(LibraryIndex.stageScale([(fine, CGSize(width: 400, height: 80)), (coarse, CGSize(width: 200, height: 40))],
+                                               cell: CGSize(width: 200, height: 40), in: stage, display: 1), 1)
+    }
+
     func testTheStageLevelsTheElementsTopLeftCorners() {
         func version(crop: Frame?, frame: Frame?, scale: Double = 2) -> LibraryIndex.Version {
             LibraryIndex.Version(id: "v", number: 1, date: .now, imagePath: "/v.png", crop: crop, frame: frame, scale: scale, captureID: "c",

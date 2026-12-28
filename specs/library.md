@@ -118,8 +118,12 @@ only while it has the focus, and a search stays while an element is open.
 - **The stage** compares two versions. The picked one is on the right. The one before it is on the left until another
   is chosen. The first has none before it: it is compared with the second and stays on the left, so ← from the second moves
   the blue and no picture. Each has its number and its date above it. Both are drawn at one scale with the elements' top left corners
-  level, so a change in size shows as one. Side by side, Slide, and Flip are today's three modes, and
-  zoom stays. Side by side comes first; after that the page opens in the mode used last, also after Locant quits. In
+  level, so a change in size shows as one. They are as large as fits, but no larger than sharp: one pixel of the screen for each of
+  their own, and never smaller for that than the element was on screen. Until Dec 28 they went up to twice their points, and 49 of
+  the 75 elements with one version were drawn past their pixels, 28 of them at twice. The cost, accepted: a small element is
+  small, and ⌘+ enlarges it. Zoomed in, the pictures stop at the stage's margins, 44 pt left and right, and in Side by side one
+  scroll moves both, so they always show the same place. The zoom is the open element's: another one opens at its own size.
+  Side by side, Slide, and Flip are today's three modes. Side by side comes first; after that the page opens in the mode used last, also after Locant quits. In
   Slide each picture shows on its own side of the line, whichever is the narrower. The line is white, 1 pt, with a soft
   shade on both sides, and goes out toward the ends, the same in both appearances: on a picture of any gray some part of it
   has WCAG's 3 to 1 for a control. A grip in its middle, 5 by 40 pt, says it can be moved. A press anywhere on the pictures
@@ -469,6 +473,9 @@ Each step is a green build and its own commit or two. A step that overruns takes
   show it; an app is never looked for behind the copy in front (R260).
 - `LibraryWindow.activation(regular:active:)`: a regular Locant is activated; an accessory Locant that is active takes the
   Dock step; one that is not active, as after a click in the menu, is activated at once (R254).
+- `LibraryRoot`: the list is where it was after an element; zoomed in Side by side, one scroll inside the margins. `LibraryModel.open`:
+  the zoom is back at 1 (R189, R192). `LibraryIndex.stageScale`: never past a picture's own pixels, on screens of one and two pixels
+  to a point. `Element.pageTitle`, `Pick.showsAll`, and an export of one version without a number (R192, R193).
 - `LibraryWindow.makeWindow`: the hosting view measures nothing for the window's size, and two constraints on its safe area
   hold `LibraryTokens.windowMinimum` (R255).
 - `LibraryIndex.place(of:)`: the number, the count, and the ones beside it among those the list shows, and none for an element it

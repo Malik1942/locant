@@ -231,6 +231,40 @@ final class LibraryWindowTests: XCTestCase {
         XCTAssertEqual(back.contentView.bounds.minY, 380, accuracy: 1)
     }
 
+    /// R192: another element opens at its own size, not at the zoom left by the one before it.
+    @MainActor
+    func testTheZoomIsForOneElement() throws {
+        let element = try XCTUnwrap(LibraryIndex.build([
+            LibraryIndex.Source(capture: capture("Card", at: "2026-11-01T09:00:00-08:00"), sidecar: URL(filePath: "/c/a.json")),
+            LibraryIndex.Source(capture: capture("Card", at: "2026-11-02T09:00:00-08:00"), sidecar: URL(filePath: "/c/b.json")),
+        ], identical: { _, _ in false }).elements.first)
+        let model = LibraryModel(folder: { URL(filePath: "/nowhere") })
+        model.open(element)
+        model.zoom = 2
+        model.updatePick { $0.move(by: -1) }
+        XCTAssertEqual(model.zoom, 2, "the next version of one element is compared at the same zoom")
+        model.open(element)
+        XCTAssertEqual(model.zoom, 1)
+    }
+
+    /// R192: zoomed in Side by side, one scroll moves both pictures, and they keep the margins they have at first. Each had
+    /// a scroll of its own, and they ran to the window's edge.
+    @MainActor
+    func testZoomedTheTwoSidesScrollAsOneInsideTheMargins() async throws {
+        let folder = try captures([capture("Card", at: "2026-11-01T09:00:00-08:00"), capture("Card", at: "2026-11-02T09:00:00-08:00")])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (model, window) = try await library(folder)
+        model.open(try XCTUnwrap(model.index.elements.first))
+        XCTAssertEqual(model.pick?.sides, [1, 2])
+        model.zoom = 3
+        await settle(window)
+        let zoomed = scrollers(window).filter { overflow($0).width > 20 && overflow($0).height > 20 }
+        XCTAssertEqual(zoomed.count, 1)
+        let frame = try XCTUnwrap(zoomed.first.map { $0.convert($0.bounds, to: nil) })
+        XCTAssertGreaterThanOrEqual(frame.minX, LibraryTokens.stageMargin)
+        XCTAssertLessThanOrEqual(frame.maxX, LibraryTokens.windowSize.width - LibraryTokens.infoColumn - LibraryTokens.stageMargin)
+    }
+
     /// The Library over `folder`, read and laid out, in a window that is never shown.
     @MainActor
     private func library(_ folder: URL) async throws -> (LibraryModel, NSWindow) {
