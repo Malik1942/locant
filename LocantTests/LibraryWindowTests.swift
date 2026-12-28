@@ -311,6 +311,47 @@ final class LibraryWindowTests: XCTestCase {
         XCTAssertNil(down)
     }
 
+    /// R192: a click on a side of the stage gives it the arrows, also zoomed in, where one scroll lies over both. The left one
+    /// stops at the ends: it never leaves the element.
+    @MainActor
+    func testAClickOnASideGivesItTheArrows() async throws {
+        let folder = try captures([capture("Card", at: "2026-11-01T09:00:00-08:00"), capture("Card", at: "2026-11-02T09:00:00-08:00"),
+                                   capture("Card", at: "2026-11-03T09:00:00-08:00"), capture("Last", at: "2026-10-31T09:00:00-07:00")])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (model, window) = try await library(folder)
+        // A window that was never on screen gets no click. This one is clear, and behind the others.
+        window.alphaValue = 0
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+        func click(_ side: Int) async throws {
+            let stage = LibraryTokens.windowSize.width - LibraryTokens.infoColumn
+            let place = NSPoint(x: stage * (side == 0 ? 0.3 : 0.7), y: LibraryTokens.windowSize.height - 300)
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                window.sendEvent(try XCTUnwrap(NSEvent.mouseEvent(with: type, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                                  windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)))
+                await settle(window, times: 3)
+            }
+            await settle(window)
+        }
+        for zoom in [1.0, 3.0] {
+            model.open(try XCTUnwrap(model.index.elements.first { $0.name == "Card" }))
+            model.zoom = zoom
+            await settle(window)
+            XCTAssertEqual(model.pick?.sides, [2, 3])
+            try await click(0)
+            XCTAssertEqual(model.pick?.selected, 2, "zoom \(zoom)")
+            model.step(by: -1)
+            model.step(by: -1)
+            XCTAssertEqual(model.pick?.sides, [1, 3], "zoom \(zoom)")
+            XCTAssertEqual(model.element?.name, "Card")
+            await settle(window)
+            try await click(1)
+            XCTAssertEqual(model.pick?.selected, 3, "zoom \(zoom)")
+            model.step(by: 1)
+            XCTAssertEqual(model.element?.name, "Last", "the right one goes on to the next element")
+        }
+    }
+
     /// R192: another element opens at its own size, not at the zoom left by the one before it.
     @MainActor
     func testTheZoomIsForOneElement() throws {

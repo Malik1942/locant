@@ -113,8 +113,8 @@ struct ElementPage: View {
             Button("") { model.open(id: model.place?.previous) }.keyboardShortcut("a", modifiers: [])
             Button("") { model.open(id: model.place?.next) }.keyboardShortcut("d", modifiers: [])
             Button("") { model.back() }.keyboardShortcut(.cancelAction)
-            // R193: ⌫ is Move to Trash for the picked version.
-            Button("") { if let pick = model.pick { model.trash(element, element.versions[pick.picked - 1]) } }
+            // R193: ⌫ is Move to Trash for the selected version.
+            Button("") { if let pick = model.pick { model.trash(element, element.versions[pick.selected - 1]) } }
                 .keyboardShortcut(.delete, modifiers: [])
             Button("") { model.zoom = min(model.zoom * 1.25, 4) }.keyboardShortcut("=")
             Button("") { model.zoom = max(model.zoom / 1.25, 0.5) }.keyboardShortcut("-")
@@ -131,11 +131,12 @@ private struct Stage: View {
     @Bindable var model: LibraryModel
     @State private var pictures: [String: (image: NSImage, pixels: CGSize)] = [:]
     @State private var line = SlideLine()
-    @State private var flipped = false
     @State private var pinch: CGFloat = 1
     /// Side by side, zoomed: the place both sides show.
     @State private var scrolled = CGPoint.zero
+    @Namespace private var corners
     @Environment(\.displayScale) private var display
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The versions on the stage, left to right.
     private var shown: [LibraryIndex.Version] { pick.sides.map { element.versions[$0 - 1] } }
@@ -162,7 +163,6 @@ private struct Stage: View {
                 }
             }
         }
-        .onChange(of: pick) { flipped = false }
     }
 
     @ViewBuilder
@@ -188,24 +188,32 @@ private struct Stage: View {
             let scrolls = max(hidden.width, hidden.height) > 0.5
             HStack(alignment: .center, spacing: gap) {
                 ForEach([0, 1], id: \.self) { side in
-                    VStack(alignment: .leading, spacing: 12) {
-                        heading(shown[side])
-                        placed(shown[side], rect: layout.pictures[side], scale: scale)
-                            .frame(width: cell.width, height: cell.height, alignment: .topLeading)
-                            .offset(x: scrolls ? -scrolled.x : 0, y: scrolls ? -scrolled.y : 0)
-                            .frame(width: view.width, height: view.height, alignment: .topLeading)
-                            .clipShape(RoundedRectangle(cornerRadius: LibraryTokens.pictureRadius))
+                    selectable(shown[side]) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            heading(shown[side])
+                            placed(shown[side], rect: layout.pictures[side], scale: scale)
+                                .frame(width: cell.width, height: cell.height, alignment: .topLeading)
+                                .offset(x: scrolls ? -scrolled.x : 0, y: scrolls ? -scrolled.y : 0)
+                                .frame(width: view.width, height: view.height, alignment: .topLeading)
+                                .clipShape(RoundedRectangle(cornerRadius: LibraryTokens.pictureRadius))
+                                .overlay(alignment: .topLeading) {
+                                    if marks(shown[side]) {
+                                        mark(shown[side], around: frame(layout.pictures[side], scale: scale, scrolled: scrolls ? scrolled : .zero, in: view))
+                                    }
+                                }
+                        }
                     }
                 }
             }
-            .overlay { if scrolls { SharedScroll(hidden: hidden, place: $scrolled) } }
+            .overlay { if scrolls { SharedScroll(hidden: hidden, place: $scrolled) { select(shown[$0]) } } }
+            .animation(reduceMotion ? nil : LibraryTokens.hover, value: pick.side)
         } else if model.mode == .slide {
             VStack(alignment: .leading, spacing: 12) {
                 // As wide as the pictures, or as its two headings over a small element.
                 HStack(spacing: 24) {
-                    heading(shown[0])
+                    selectable(shown[0]) { heading(shown[0]) }
                     Spacer(minLength: 0)
-                    heading(shown[1])
+                    selectable(shown[1]) { heading(shown[1]) }
                 }
                 .frame(minWidth: view.width)
                 .fixedSize(horizontal: true, vertical: false)
@@ -217,10 +225,10 @@ private struct Stage: View {
                 .clipShape(RoundedRectangle(cornerRadius: LibraryTokens.pictureRadius))
             }
         } else {
-            // The picked one first; a click shows the other.
-            let showing = (shown[0].number == pick.picked) != flipped ? 0 : 1
+            // The picked one first; a click shows the other, and the arrows are for the one that shows.
+            let showing = (shown[0].number == pick.picked) == (pick.side == .picked) ? 0 : 1
             column(shown[showing], rect: layout.pictures[showing], scale: scale, cell: cell, view: view)
-                .onTapGesture { flipped.toggle() }
+                .onTapGesture { model.updatePick { $0.select(shown[1 - showing].number) } }
                 .help("Click to flip")
         }
     }
@@ -238,6 +246,40 @@ private struct Stage: View {
         }
     }
 
+    private func select(_ version: LibraryIndex.Version) { model.updatePick { $0.select(version.number) } }
+
+    /// R192: a click on a side gives it the arrows, the strip, and ⌫. Two versions have no third to bring in.
+    @ViewBuilder
+    private func selectable(_ version: LibraryIndex.Version, @ViewBuilder side: () -> some View) -> some View {
+        if pick.showsAll {
+            side()
+        } else {
+            Button { select(version) } label: { side().contentShape(Rectangle()) }
+                .buttonStyle(StillButton())
+                .help(marks(version) ? "← and → change this version" : "Click to change this version with ← and →")
+                .accessibilityAddTraits(marks(version) ? .isSelected : [])
+        }
+    }
+
+    private func marks(_ version: LibraryIndex.Version) -> Bool { !pick.showsAll && version.number == pick.selected }
+
+    /// The corners the version has in the strip, in the same color (R196.1).
+    private func mark(_ version: LibraryIndex.Version, around frame: CGRect) -> some View {
+        SelectionCorners()
+            .stroke(version.number == pick.picked ? LibraryTokens.blue : LibraryTokens.secondary,
+                    style: StrokeStyle(lineWidth: LibraryTokens.cornerStroke, lineCap: .square))
+            .matchedGeometryEffect(id: "selected", in: corners)
+            .frame(width: frame.width, height: frame.height)
+            .offset(x: frame.minX, y: frame.minY)
+            .allowsHitTesting(false)
+    }
+
+    /// What shows of a picture, in its cell's view.
+    private func frame(_ rect: CGRect, scale: CGFloat, scrolled: CGPoint, in view: CGSize) -> CGRect {
+        CGRect(x: rect.minX * scale - scrolled.x, y: rect.minY * scale - scrolled.y, width: rect.width * scale, height: rect.height * scale)
+            .intersection(CGRect(origin: .zero, size: view))
+    }
+
     private func heading(_ version: LibraryIndex.Version) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             if LibraryIndex.Facts(element).versions {
@@ -246,7 +288,8 @@ private struct Stage: View {
                     .tracking(LibraryTokens.tracking(LibraryTokens.title))
                     .foregroundStyle(version.number == pick.picked ? LibraryTokens.blue : LibraryTokens.secondary)
             }
-            Text(LibraryText.date(version.date)).font(LibraryTokens.small).foregroundStyle(LibraryTokens.secondary)
+            Text(LibraryText.date(version.date)).font(LibraryTokens.small)
+                .foregroundStyle(marks(version) ? LibraryTokens.ink : LibraryTokens.secondary)
         }
         .monospacedDigit()
         .lineLimit(1)
@@ -268,22 +311,38 @@ private struct Stage: View {
     }
 }
 
-/// R192: zoomed in Side by side, one scroll over both pictures, so they always show the same place.
+/// A picture you click stays as it is: the plain style dims it while the button is down.
+private struct StillButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label }
+}
+
+/// R192: zoomed in Side by side, one scroll over both pictures, so they always show the same place. It lies over the two
+/// sides, so a click on it is for the one under it: 0 or 1.
 private struct SharedScroll: View {
     /// How much of a picture's cell does not show.
     let hidden: CGSize
     @Binding var place: CGPoint
+    let click: (Int) -> Void
 
     var body: some View {
         GeometryReader { area in
             ScrollView([.horizontal, .vertical]) {
-                Color.clear
-                    .frame(width: area.size.width + hidden.width, height: area.size.height + hidden.height)
-                    .contentShape(Rectangle())
+                HStack(spacing: 0) {
+                    // They part in the middle of what shows, wherever that is.
+                    button(0).frame(width: max(area.size.width / 2 + place.x, 0))
+                    button(1)
+                }
+                .frame(width: area.size.width + hidden.width, height: area.size.height + hidden.height)
             }
             .onScrollGeometryChange(for: CGPoint.self) { $0.contentOffset } action: { _, offset in place = offset }
         }
         .onDisappear { place = .zero }
+    }
+
+    private func button(_ side: Int) -> some View {
+        Button { click(side) } label: { Color.clear.contentShape(Rectangle()) }
+            .buttonStyle(StillButton())
+            .accessibilityHidden(true)
     }
 }
 

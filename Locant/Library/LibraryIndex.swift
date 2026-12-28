@@ -297,7 +297,11 @@ extension LibraryIndex {
     struct Pick: Equatable {
         private(set) var picked: Int
         private var chosen: Int?
+        /// The side of the stage you clicked last, and the one Flip shows.
+        private(set) var side = Side.picked
         let count: Int
+
+        enum Side { case picked, compared }
 
         init(picked: Int, count: Int) {
             self.count = max(count, 1)
@@ -319,8 +323,23 @@ extension LibraryIndex {
         /// They are every version: this comparison and all versions are one picture (R193).
         var showsAll: Bool { sides.count == count }
 
-        /// A click in the strip.
+        /// The arrows, the strip, and ⌫ are the compared one's. Of two versions there is no other to compare with.
+        var movesCompared: Bool { side == .compared && !showsAll }
+
+        /// The version they are for.
+        var selected: Int { movesCompared ? compared ?? picked : picked }
+
+        /// A click on one of the two on the stage.
+        mutating func select(_ number: Int) {
+            guard sides.contains(number) else { return }
+            side = number == picked ? .picked : .compared
+        }
+
+        /// A click in the strip: the version comes to the selected side. The picked one is on the stage already.
         mutating func pick(_ number: Int) {
+            if movesCompared, number != picked { return compare(number) }
+            if movesCompared { return select(number) }
+            side = .picked
             picked = min(max(number, 1), count)
             chosen = nil
         }
@@ -331,8 +350,13 @@ extension LibraryIndex {
             chosen = number
         }
 
-        /// ← and →: the picked one moves; a chosen left one stays.
+        /// ← and →: the selected side moves. The compared one passes over the picked one and stops at the ends; when the
+        /// picked one moves, a chosen left one stays.
         mutating func move(by step: Int) {
+            if movesCompared, let compared {
+                return compare(compared + step == picked ? compared + 2 * step : compared + step)
+            }
+            side = .picked
             picked = min(max(picked + step, 1), count)
         }
     }

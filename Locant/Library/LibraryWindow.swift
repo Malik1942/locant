@@ -98,10 +98,10 @@ final class LibraryModel {
     }
 
     /// R192: one step along the list, 1 or -1: the next version of the open element, and past its last or first, the element
-    /// beside it, at the version met first from here, so a step back undoes a step.
+    /// beside it, at the version met first from here, so a step back undoes a step. The compared version moves inside the element.
     func step(by step: Int) {
         guard let pick, let place else { return }
-        if (1...pick.count).contains(pick.picked + step) {
+        if pick.movesCompared || (1...pick.count).contains(pick.picked + step) {
             updatePick { $0.move(by: step) }
         } else if let id = step > 0 ? place.next : place.previous, let element = index.elements.first(where: { $0.id == id }) {
             open(element, version: step > 0 ? 1 : nil)

@@ -493,6 +493,60 @@ final class LibraryIndexTests: XCTestCase {
         XCTAssertEqual(pick.compared, 3, "a version is never compared with itself")
     }
 
+    /// R192: the side you click is the one that moves, and the other stays: the right one, blue, until you click the left.
+    func testTheSideYouClickIsTheOneThatMoves() {
+        var pick = LibraryIndex.Pick(picked: 3, count: 4)
+        XCTAssertEqual(pick.selected, 3)
+        pick.select(2)
+        XCTAssertEqual(pick.selected, 2)
+        pick.move(by: -1)
+        XCTAssertEqual(pick.sides, [1, 3])
+        pick.move(by: -1)
+        XCTAssertEqual(pick.sides, [1, 3], "it stops at the first")
+        pick.move(by: 1)
+        XCTAssertEqual(pick.sides, [2, 3])
+        pick.move(by: 1)
+        XCTAssertEqual(pick.sides, [4, 3], "past the one it is compared with, and still on the left")
+        pick.move(by: 1)
+        XCTAssertEqual(pick.sides, [4, 3], "and at the last")
+        XCTAssertEqual(pick.selected, 4)
+        pick.move(by: -1)
+        pick.select(3)
+        pick.move(by: 1)
+        XCTAssertEqual(pick.sides, [2, 4], "the right one moves, and the left one stays")
+    }
+
+    /// R192: a click in the strip goes to the side you clicked last, and one on the blue version goes back to the right side.
+    func testAClickInTheStripGoesToTheSideYouClicked() {
+        var pick = LibraryIndex.Pick(picked: 4, count: 4)
+        pick.select(3)
+        pick.pick(1)
+        XCTAssertEqual(pick.sides, [1, 4])
+        XCTAssertEqual(pick.selected, 1)
+        pick.pick(4)
+        XCTAssertEqual(pick.sides, [1, 4])
+        XCTAssertEqual(pick.selected, 4)
+        pick.pick(3)
+        XCTAssertEqual(pick.sides, [2, 3], "as before on the right side")
+    }
+
+    /// Of two versions there is no other to put on the left: the arrows and ⌫ are the picked one's, also with the other one
+    /// shown in Flip.
+    func testOfTwoVersionsThePickedOneMoves() {
+        var pick = LibraryIndex.Pick(picked: 2, count: 2)
+        pick.select(1)
+        XCTAssertEqual(pick.side, .compared, "Flip shows it")
+        XCTAssertFalse(pick.movesCompared)
+        XCTAssertEqual(pick.selected, 2)
+        pick.move(by: -1)
+        XCTAssertEqual(pick.picked, 1)
+        XCTAssertEqual(pick.side, .picked)
+        pick.select(2)
+        pick.pick(2)
+        XCTAssertEqual(pick.picked, 2)
+        XCTAssertEqual(pick.side, .picked)
+    }
+
     /// R192: with one version the page says each thing once.
     func testOneVersionSaysEachThingOnce() throws {
         let label = element(), bare = element(label: nil, identifier: nil)

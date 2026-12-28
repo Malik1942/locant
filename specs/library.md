@@ -133,7 +133,16 @@ only while it has the focus, and a search stays while an element is open.
   way; and the grip grows to 7 by 48 pt while the pointer is within 14 pt of the line or holds it. With Reduce Motion the
   line is there at once. With
   one version the stage shows it alone and the modes are hidden.
-- **The strip** holds every version, as in the list, each with its date and time: no day stands beside it here. A click picks one, ⌥-click the one to compare it with.
+- **The strip** holds every version, as in the list, each with its date and time: no day stands beside it here. A click brings one to the selected side, ⌥-click to the
+  compared one's.
+- **The side you click** is the one that changes, Malik's rule of Dec 28. ⌥-click was the one way to choose the version compared
+  with, and nothing said so: he saw the gray corners and could not move them. Now a click on the left picture gives it ← and →,
+  the strip, and ⌫; a click on the right one gives them back. The blue one is selected when an element opens. The selected side
+  has the corners it has in the strip, in the same color, and its date in the ink. In Slide a press on the pictures moves the
+  line, so the click is on the number and date above them. Flip shows the selected side, so what you see is what changes. The
+  gray one passes over the blue one, stops at the first and the last, and never leaves the element: the comparison set up is not
+  lost to one press too many. Color says which is which and the place follows it: with the first version picked, the blue one is
+  on the left. With two versions there is no third to bring in, so nothing is marked and all is as before.
 - **The arrows** go one by one, asked for Dec 28: → picks the next version, and past the last one opens the next element at its
   first; ← goes the same way back, so one undoes the other. A and D go straight to the element before and after, at its latest
   version, as a click on it does. Until Dec 28 ← and → stopped at the versions, so they did nothing on the 75 of 79 elements with
@@ -159,7 +168,7 @@ only while it has the focus, and a search stays while an element is open.
   Dec 27: the ellipsis read as a word cut off). With one version, or two, both items are the same picture: there is no menu, and
   Export asks where to save at once. One version alone has its date over it and no number, as on its page.
 - A version dragged out of the window is its PNG file.
-- A version's context menu: Copy Image, Show in Finder, Move to Trash. ⌫ is Move to Trash, with undo. An after
+- A version's context menu: Copy Image, Show in Finder, Move to Trash. ⌫ is Move to Trash for the selected version, with undo. An after
   goes alone, and its entry, found by its picture's file and not its place, leaves the sidecar; a second ⌫ before the
   window reads it again takes nothing. Undo brings its picture back under the next free name when an after saved since
   took its own, and its entry names that picture. A capture goes with its sidecar, its note, and the afters saved from it, and
@@ -482,6 +491,9 @@ Each step is a green build and its own commit or two. A step that overruns takes
   versions and elements and back, A and D by element, also with Caps Lock, and ↑ and ↓ not taken (R192); zoomed in Side by side, one scroll inside the margins. `LibraryModel.open`:
   the zoom is back at 1 (R189, R192). `LibraryIndex.stageScale`: never past a picture's own pixels, on screens of one and two pixels
   to a point. `Element.pageTitle`, `Pick.showsAll`, and an export of one version without a number (R192, R193).
+- `Pick.select`: the selected side moves and the other stays, by the arrows and by the strip; the compared one passes over the
+  picked one and stops at the ends; of two versions the picked one moves, also with the other shown in Flip. In the window, a
+  click on a side selects it, also zoomed in (R192).
 - `LibraryWindow.makeWindow`: the hosting view measures nothing for the window's size, and two constraints on its safe area
   hold `LibraryTokens.windowMinimum` (R255).
 - `LibraryIndex.place(of:)`: the number, the count, and the ones beside it among those the list shows, and none for an element it
