@@ -261,6 +261,58 @@ final class LibraryIndexTests: XCTestCase {
                        "Malik Zhang, version 5 of 6, December 11, 02:11")
     }
 
+    // MARK: Notes in the list (R262)
+
+    func testARowShowsItsLatestNoteOnOneLine() throws {
+        let twice = [source("20261211-090000-aaaa", at: "2026-12-11T09:00:00-08:00", note: "rounder corners"),
+                     source("20261211-100000-bbbb", at: "2026-12-11T10:00:00-08:00", note: "2 options:\n\n  1. a card\r\n2. a row\n")]
+        XCTAssertEqual(LibraryText.note(of: try XCTUnwrap(build(twice).elements.first)), "2 options: 1. a card 2. a row")
+        // The latest capture had no note: the one before it still says something.
+        let quiet = [twice[0], source("20261211-100000-bbbb", at: "2026-12-11T10:00:00-08:00", note: "")]
+        XCTAssertEqual(LibraryText.note(of: try XCTUnwrap(build(quiet).elements.first)), "rounder corners")
+        let none = try XCTUnwrap(build([source("20261211-090000-aaaa", at: "2026-12-11T09:00:00-08:00", note: " ")]).elements.first)
+        XCTAssertNil(LibraryText.note(of: none))
+    }
+
+    func testANoteThatIsTheNameIsNotRepeated() throws {
+        let bare = element(label: nil, identifier: nil)
+        let named = try XCTUnwrap(build([source("20261211-090000-aaaa", at: "2026-12-11T09:00:00-08:00", element: bare, note: "delete this")]).elements.first)
+        XCTAssertEqual(named.name, "delete this")
+        XCTAssertNil(LibraryText.note(of: named))
+    }
+
+    func testTheLineOfSinglesSaysTheNoteOfTheOnePointedAt() throws {
+        let noted = try XCTUnwrap(build([source("20261211-090000-aaaa", at: "2026-12-11T09:00:00-08:00", note: "rounder\ncorners")]).elements.first)
+        let bare = try XCTUnwrap(build([source("20261211-090000-aaaa", at: "2026-12-11T09:00:00-08:00", note: "")]).elements.first)
+        XCTAssertEqual(LibraryText.singles(8, pointed: nil), "8 with one version")
+        XCTAssertEqual(LibraryText.singles(8, pointed: noted), "rounder corners")
+        XCTAssertEqual(LibraryText.singles(8, pointed: bare), "Save", "with no note, its name")
+    }
+
+    /// The count or note is the last item. What it says must not move anything.
+    @MainActor
+    func testTheLineOfSinglesDoesNotMoveWithItsText() {
+        let flow = Flow(spacing: 10, tailSpacing: 20, tailMinimum: 240)
+        let picture = CGSize(width: 66, height: 42)
+        func places(_ count: Int, tail: CGFloat, width: CGFloat = 1016) -> [CGRect] {
+            flow.places(Array(repeating: picture, count: count) + [CGSize(width: tail, height: 16)], width: width)
+        }
+        let short = places(4, tail: 120), long = places(4, tail: 5000)
+        XCTAssertEqual(short, long)
+        XCTAssertEqual(short[1], CGRect(x: 76, y: 0, width: 66, height: 42))
+        XCTAssertEqual(short[4], CGRect(x: 314, y: 13, width: 702, height: 16), "what is left of the line, level with the pictures' middle")
+        // 11 pictures leave 170 pt: the text gets a line of its own.
+        XCTAssertEqual(places(11, tail: 120)[11], CGRect(x: 0, y: 52, width: 1016, height: 16))
+        XCTAssertEqual(places(11, tail: 5000), places(11, tail: 120))
+        // The pictures wrap, and the text follows the last line of them.
+        let wrapped = places(15, tail: 120)
+        XCTAssertEqual(wrapped[13].origin, CGPoint(x: 0, y: 52))
+        XCTAssertEqual(wrapped[15], CGRect(x: 162, y: 65, width: 854, height: 16))
+        // A window too narrow for 240 pt still gives the text a line.
+        XCTAssertEqual(places(1, tail: 120, width: 200)[1], CGRect(x: 0, y: 52, width: 200, height: 16))
+        XCTAssertEqual(places(2, tail: 120, width: .infinity)[2].width, 120, "asked for its ideal size, it is its text's")
+    }
+
     // MARK: The element page (R192)
 
     func testTheOneBeforeIsComparedUntilAnotherIsChosen() {

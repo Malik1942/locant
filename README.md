@@ -107,11 +107,11 @@ instead of marking it. **Esc** steps away and keeps the marks; **⌃⌥1** or **
 capture.
 
 **Every version: the Library.** Choose **Library** in the menu bar, or open Locant from Spotlight while it
-runs. Each element you point at in an app you build is one row, with every version of it in order: a version
-is saved when you point at it again, and when your agent marks the capture done or your app comes forward,
-if the element looks different. Click a version to compare two side by side, with a slider, or by flipping;
-**⌥-click** another to compare with it. **Export…** saves the comparison or every version as one PNG. While
-the Library is open, Locant has a Dock icon.
+runs. Each element you point at in an app you build is one row, with your latest note and every version of
+it in order: a version is saved when you point at it again, and when your agent marks the capture done or
+your app comes forward, if the element looks different. Click a version to compare two side by side, with a
+slider, or by flipping; **⌥-click** another to compare with it. **Export…** saves the comparison or every
+version as one PNG. While the Library is open, Locant has a Dock icon.
 
 Paste into your agent. Each capture also lands in `~/Pictures/Locant/` as a PNG and a JSON sidecar that
 validates against [`schema/capture.schema.json`](schema/capture.schema.json).

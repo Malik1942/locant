@@ -51,6 +51,8 @@ enum LibraryTokens {
     static let singlePicture = CGSize(width: 66, height: 42)
     /// The least space a small picture leaves around the element (R261).
     static let tileMargin: CGFloat = 4
+    /// The least width the count or note after those pictures takes; with less left, it gets a line of its own (R262).
+    static let singlesText: CGFloat = 240
 
     // MARK: Motion (R196.1: the corners move as the overlay's outline does)
 

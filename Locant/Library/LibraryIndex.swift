@@ -433,6 +433,19 @@ enum LibraryText {
     static func versions(_ count: Int) -> String { count == 1 ? "1 version" : "\(count) versions" }
     static func singles(_ count: Int) -> String { "\(count) with one version" }
 
+    /// R262: an element's latest note on one line, as the list shows it; nil when it has none or when it is also its name.
+    static func note(of element: LibraryIndex.Element) -> String? {
+        let line = element.notes.first?.text.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
+        return line == element.name ? nil : line
+    }
+
+    /// R262: what the line of elements with one version ends with: their count, or what the one pointed at has to say.
+    static func singles(_ count: Int, pointed: LibraryIndex.Element?) -> String {
+        guard let pointed else { return singles(count) }
+        return note(of: pointed) ?? pointed.name
+    }
+
     /// A version's time, with its date when it is from another day than its row's.
     static func time(_ date: Date, rowDay: Date, calendar: Calendar = .current) -> String {
         calendar.isDate(date, inSameDayAs: rowDay) ? format(date, "HH:mm", calendar) : self.date(date, calendar: calendar)

@@ -124,22 +124,41 @@ private struct DayView: View {
                 ForEach(day.rows) { element in
                     ElementRow(element: element, rowDay: day.date, model: model, hovered: $hovered, corners: corners)
                 }
-                if !day.singles.isEmpty {
-                    Flow(spacing: 10) {
-                        ForEach(day.singles) { element in
-                            VersionTile(element: element, version: element.versions[0], size: LibraryTokens.singlePicture,
-                                        marked: hovered == element.versions[0].id ? .pointed : nil, corners: corners,
-                                        hovered: $hovered, trash: { model.trash(element, element.versions[0]) }) { model.open(element) }
-                        }
-                        Text(LibraryText.singles(day.singles.count))
-                            .font(.system(size: 13))
-                            .foregroundStyle(LibraryTokens.secondary)
-                            .frame(height: LibraryTokens.singlePicture.height)
-                            .padding(.leading, 10)
-                    }
-                }
+                if !day.singles.isEmpty { SinglesLine(singles: day.singles, model: model, hovered: $hovered, corners: corners) }
             }
             .padding(.trailing, 24)
+        }
+    }
+}
+
+/// R189: a day's elements with one version, and how many they are; R262: or the note of the one under the pointer.
+private struct SinglesLine: View {
+    let singles: [LibraryIndex.Element]
+    @Bindable var model: LibraryModel
+    @Binding var hovered: String?
+    let corners: Namespace.ID
+    /// The one the pointer was on last: its note stays while the pointer crosses the gaps, until it leaves the line.
+    @State private var pointed: String?
+
+    var body: some View {
+        Flow(spacing: 10, tailSpacing: 20, tailMinimum: LibraryTokens.singlesText) {
+            ForEach(singles) { element in
+                VersionTile(element: element, version: element.versions[0], size: LibraryTokens.singlePicture,
+                            marked: hovered == element.versions[0].id ? .pointed : nil, corners: corners,
+                            hovered: $hovered, trash: { model.trash(element, element.versions[0]) }) { model.open(element) }
+            }
+            let element = singles.first { $0.id == pointed }
+            Text(LibraryText.singles(singles.count, pointed: element))
+                .font(.system(size: 13))
+                .foregroundStyle(element == nil ? LibraryTokens.secondary : LibraryTokens.ink)
+                .lineLimit(1)
+                // The corners move; the words change at once.
+                .transaction { $0.animation = nil }
+        }
+        .contentShape(Rectangle())
+        .onHover { if !$0 { pointed = nil } }
+        .onChange(of: hovered) { _, version in
+            if let element = singles.first(where: { $0.versions[0].id == version }) { pointed = element.id }
         }
     }
 }
@@ -155,12 +174,16 @@ private struct ElementRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Button { model.open(element) } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(element.name).font(.system(size: 17, weight: .semibold)).lineLimit(1)
-                    Text(element.page).font(.system(size: 13)).foregroundStyle(LibraryTokens.secondary).lineLimit(1)
-                    if let line = element.sourceLine {
-                        Text(line).font(LibraryTokens.mono).foregroundStyle(LibraryTokens.secondary).lineLimit(1)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(element.name).font(.system(size: 17, weight: .semibold)).lineLimit(1)
+                        Text(element.page).font(.system(size: 13)).foregroundStyle(LibraryTokens.secondary).lineLimit(1)
+                        if let line = element.sourceLine {
+                            Text(line).font(LibraryTokens.mono).foregroundStyle(LibraryTokens.secondary).lineLimit(1)
+                        }
                     }
+                    // R262: what you said about it.
+                    if let note = LibraryText.note(of: element) { Text(note).font(.system(size: 13)).lineLimit(1) }
                 }
             }
             .buttonStyle(.plain)
@@ -388,40 +411,40 @@ private struct LibraryEmpty: View {
     }
 }
 
-/// R189: the line of single versions wraps.
+/// R189: the line of single versions wraps. R262: its last item, the count or note, takes what is left of the last line, or a
+/// line of its own when that is less than `tailMinimum`, so its place never depends on what it says.
 struct Flow: Layout {
     var spacing: CGFloat
+    var tailSpacing: CGFloat
+    var tailMinimum: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let rows = arrange(subviews, width: proposal.width ?? .infinity)
-        return CGSize(width: rows.map(\.width).max() ?? 0, height: rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0)))
+        let places = places(subviews.map { $0.sizeThatFits(.unspecified) }, width: proposal.width ?? .infinity)
+        return CGSize(width: places.map(\.maxX).max() ?? 0, height: places.map(\.maxY).max() ?? 0)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var y = bounds.minY
-        for row in arrange(subviews, width: bounds.width) {
-            var x = bounds.minX
-            for index in row.items {
-                let size = subviews[index].sizeThatFits(.unspecified)
-                subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-                x += size.width + spacing
-            }
-            y += row.height + spacing
+        for (subview, place) in zip(subviews, places(subviews.map { $0.sizeThatFits(.unspecified) }, width: bounds.width)) {
+            subview.place(at: CGPoint(x: bounds.minX + place.minX, y: bounds.minY + place.minY), proposal: ProposedViewSize(place.size))
         }
     }
 
-    private func arrange(_ subviews: Subviews, width: CGFloat) -> [(items: [Int], width: CGFloat, height: CGFloat)] {
-        var rows: [(items: [Int], width: CGFloat, height: CGFloat)] = []
-        for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
-            if let last = rows.last, last.width + spacing + size.width <= width {
-                rows[rows.count - 1].items.append(index)
-                rows[rows.count - 1].width += spacing + size.width
-                rows[rows.count - 1].height = max(last.height, size.height)
-            } else {
-                rows.append(([index], size.width, size.height))
-            }
+    /// Where items of these sizes go, the last one being the tail.
+    func places(_ sizes: [CGSize], width: CGFloat) -> [CGRect] {
+        guard let tail = sizes.last else { return [] }
+        var places: [CGRect] = []
+        var x: CGFloat = 0, y: CGFloat = 0, height: CGFloat = 0
+        for size in sizes.dropLast() {
+            if x > 0, x + spacing + size.width > width { x = 0; y += height + spacing; height = 0 }
+            let left = x > 0 ? x + spacing : 0
+            places.append(CGRect(origin: CGPoint(x: left, y: y), size: size))
+            x = left + size.width
+            height = max(height, size.height)
         }
-        return rows
+        var left = x > 0 ? x + tailSpacing : 0
+        if x > 0, width - left < tailMinimum { left = 0; y += height + spacing; height = 0 }
+        places.append(CGRect(x: left, y: y + max(height - tail.height, 0) / 2,
+                             width: width.isFinite ? max(width - left, 0) : tail.width, height: tail.height))
+        return places
     }
 }
