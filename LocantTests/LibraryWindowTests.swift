@@ -271,6 +271,46 @@ final class LibraryWindowTests: XCTestCase {
         XCTAssertLessThanOrEqual(list.contentView.bounds.minY, span(0).lowerBound)
     }
 
+    /// R192: ← and → take one step at a time, through an element's versions and on to the element beside it, and one undoes the
+    /// other. A and D go straight to the element beside it.
+    @MainActor
+    func testTheArrowsGoOneByOneAndAAndDByElement() async throws {
+        let folder = try captures([capture("Top", at: "2026-11-03T09:00:00-08:00"), capture("Card", at: "2026-11-01T09:00:00-08:00"),
+                                   capture("Card", at: "2026-11-02T09:00:00-08:00"), capture("Last", at: "2026-10-31T09:00:00-07:00")])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (model, window) = try await library(folder)
+        XCTAssertEqual(model.index.ordered(project: nil, query: "").map(\.versions.count), [1, 2, 1])
+        model.open(model.index.elements[0])
+        await settle(window)
+        /// Presses it, and says what is open then; nil when the key does nothing here.
+        func press(_ characters: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = []) async throws -> String? {
+            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: window.windowNumber,
+                                                       context: nil, characters: characters, charactersIgnoringModifiers: characters.lowercased(), isARepeat: false, keyCode: code))
+            guard window.performKeyEquivalent(with: event) else { return nil }
+            await settle(window, times: 5)
+            return "\(model.element?.name ?? "the list") \(model.pick?.picked ?? 0)"
+        }
+        func arrow(_ key: Int, _ code: UInt16) async throws -> String? {
+            try await press(String(try XCTUnwrap(UnicodeScalar(key))), code, [.numericPad, .function])
+        }
+        for expected in ["Card 1", "Card 2", "Last 1", "Last 1"] {
+            let now = try await arrow(NSRightArrowFunctionKey, 124)
+            XCTAssertEqual(now, expected)
+        }
+        for expected in ["Card 2", "Card 1", "Top 1", "Top 1"] {
+            let now = try await arrow(NSLeftArrowFunctionKey, 123)
+            XCTAssertEqual(now, expected)
+        }
+        // With Caps Lock, "D" is still a d without its modifiers.
+        for (key, code, flags, expected) in [("d", UInt16(2), NSEvent.ModifierFlags(), "Card 2"), ("D", 2, .capsLock, "Last 1"), ("a", 0, [], "Card 2"), ("a", 0, [], "Top 1")] {
+            let now = try await press(key, code, flags)
+            XCTAssertEqual(now, expected)
+        }
+        let up = try await arrow(NSUpArrowFunctionKey, 126), down = try await arrow(NSDownArrowFunctionKey, 125)
+        XCTAssertNil(up)
+        XCTAssertNil(down)
+    }
+
     /// R192: another element opens at its own size, not at the zoom left by the one before it.
     @MainActor
     func testTheZoomIsForOneElement() throws {

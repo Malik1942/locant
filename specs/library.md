@@ -133,12 +133,15 @@ only while it has the focus, and a search stays while an element is open.
   way; and the grip grows to 7 by 48 pt while the pointer is within 14 pt of the line or holds it. With Reduce Motion the
   line is there at once. With
   one version the stage shows it alone and the modes are hidden.
-- **The strip** holds every version, as in the list, each with its date and time: no day stands beside it here. A click picks one, ⌥-click the one to compare it with; ← and → move the
-  picked one.
+- **The strip** holds every version, as in the list, each with its date and time: no day stands beside it here. A click picks one, ⌥-click the one to compare it with.
+- **The arrows** go one by one, asked for Dec 28: → picks the next version, and past the last one opens the next element at its
+  first; ← goes the same way back, so one undoes the other. A and D go straight to the element before and after, at its latest
+  version, as a click on it does. Until Dec 28 ← and → stopped at the versions, so they did nothing on the 75 of 79 elements with
+  one, and ↑ and ↓ went to the other elements, which read the wrong way.
 - **The info column,** 288 pt. Its first line, level with the top row, says which element of the list this is, "Element 2 of
-  79", counted among those the filter and the search leave, with ⌃ and ⌄ to the one above and below it there; ↑ and ↓ do the
-  same, also when the column is hidden. With one element the line is empty. Until Dec 27 these were ‹ and › beside Library,
-  where they read as back and forward through the window's pages, or as paging the versions (Malik). Below it: the name, on two
+  79", counted among those the filter and the search leave, with ‹ and › to the one before and after it there; A and D do the
+  same, also when the column is hidden, and stand in their tooltips. With one element the line is empty. Until Dec 27 ‹ and › stood
+  beside Library, where they read as back and forward through the window's pages, or as paging the versions (Malik). Below it: the name, on two
   lines at most, whole while the pointer rests on it (15 of 79 are longer, up to 295 characters), "6 versions", First, Latest, where
   it is from as in the list's row (Page, Simulator, or App), Source (a click opens the file where it is; one that opening would run, such as an app, an executable, or a script, is shown in Finder instead), and,
   when the version recorded one, its code change ("3 files, +12 −4"); web captures record none today. Below, the notes, newest
@@ -475,7 +478,8 @@ Each step is a green build and its own commit or two. A step that overruns takes
   show it; an app is never looked for behind the copy in front (R260).
 - `LibraryWindow.activation(regular:active:)`: a regular Locant is activated; an accessory Locant that is active takes the
   Dock step; one that is not active, as after a click in the menu, is activated at once (R254).
-- `LibraryRoot`: the list is where it was after an element; zoomed in Side by side, one scroll inside the margins. `LibraryModel.open`:
+- `LibraryRoot`: the list is where it was after an element, and after paging it shows the one seen last (R189); ← and → through
+  versions and elements and back, A and D by element, also with Caps Lock, and ↑ and ↓ not taken (R192); zoomed in Side by side, one scroll inside the margins. `LibraryModel.open`:
   the zoom is back at 1 (R189, R192). `LibraryIndex.stageScale`: never past a picture's own pixels, on screens of one and two pixels
   to a point. `Element.pageTitle`, `Pick.showsAll`, and an export of one version without a number (R192, R193).
 - `LibraryWindow.makeWindow`: the hosting view measures nothing for the window's size, and two constraints on its safe area

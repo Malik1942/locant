@@ -104,13 +104,14 @@ struct ElementPage: View {
         .padding(.bottom, 22)
     }
 
-    /// R192: ← and → move the picked version, ↑ and ↓ go to the element before or after; Esc goes back to the list.
+    /// R192: ← and → go one by one, through the versions and on to the next element; A and D go straight to the element
+    /// before or after; Esc goes back to the list.
     private func keys(_ element: LibraryIndex.Element) -> some View {
         Group {
-            Button("") { model.updatePick { $0.move(by: -1) } }.keyboardShortcut(.leftArrow, modifiers: [])
-            Button("") { model.updatePick { $0.move(by: 1) } }.keyboardShortcut(.rightArrow, modifiers: [])
-            Button("") { model.open(id: model.place?.previous) }.keyboardShortcut(.upArrow, modifiers: [])
-            Button("") { model.open(id: model.place?.next) }.keyboardShortcut(.downArrow, modifiers: [])
+            Button("") { model.step(by: -1) }.keyboardShortcut(.leftArrow, modifiers: [])
+            Button("") { model.step(by: 1) }.keyboardShortcut(.rightArrow, modifiers: [])
+            Button("") { model.open(id: model.place?.previous) }.keyboardShortcut("a", modifiers: [])
+            Button("") { model.open(id: model.place?.next) }.keyboardShortcut("d", modifiers: [])
             Button("") { model.back() }.keyboardShortcut(.cancelAction)
             // R193: ⌫ is Move to Trash for the picked version.
             Button("") { if let pick = model.pick { model.trash(element, element.versions[pick.picked - 1]) } }
@@ -327,7 +328,7 @@ private struct InfoColumn: View {
         .overlay(alignment: .leading) { Rectangle().fill(contrast == .increased ? LibraryTokens.ink : LibraryTokens.hairline).frame(width: 1) }
     }
 
-    /// R192: which element of the list this is, and the ones above and below it there. The versions are paged in the strip.
+    /// R192: which element of the list this is, and the ones before and after it there. The versions are paged in the strip.
     @ViewBuilder private var paging: some View {
         HStack(spacing: 0) {
             if let place = model.place, place.count > 1 {
@@ -336,15 +337,15 @@ private struct InfoColumn: View {
                     .monospacedDigit()
                     .foregroundStyle(LibraryTokens.secondary)
                 Spacer()
-                chevron("chevron.up", label: "Previous element", to: place.previous)
-                chevron("chevron.down", label: "Next element", to: place.next)
+                chevron("chevron.left", label: "Previous element", key: "A", to: place.previous)
+                chevron("chevron.right", label: "Next element", key: "D", to: place.next)
             }
         }
         .padding(.leading, 22)
         .padding(.trailing, 14)
     }
 
-    private func chevron(_ symbol: String, label: String, to id: String?) -> some View {
+    private func chevron(_ symbol: String, label: String, key: String, to id: String?) -> some View {
         Button { model.open(id: id) } label: {
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .medium))
@@ -354,7 +355,7 @@ private struct InfoColumn: View {
         .buttonStyle(.plain)
         .disabled(id == nil)
         .opacity(id == nil ? 0.35 : 1)
-        .help(label)
+        .help("\(label) (\(key))")
         .accessibilityLabel(label)
     }
 
