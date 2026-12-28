@@ -108,7 +108,7 @@ menu. A project is the folder's name (R202). Search (⌘F) matches names, notes,
 match leaves, and a day with nothing left leaves with it.
 
 **R192. The element page.**
-- **Top:** Library (back), ‹ and › to the next element in the list's order, Export…, and Settings (R188).
+- **Top:** Library (back), ‹ and › to the next element in the list's order, Export, and Settings (R188).
 - **The stage** compares two versions. The picked one is on the right. The one before it is on the left until another
   is chosen. Each has its number and its date above it. Both are drawn at one scale with the elements' top left corners
   level, so a change in size shows as one. Side by side, Slide, and Flip are today's three modes, and zoom stays. With
@@ -120,8 +120,10 @@ match leaves, and a day with nothing left leaves with it.
   first, each with the number of the version it was written on. The column hides when the window is narrower than 960 pt.
 
 **R193. Taking it out.**
-- **Export…** saves a PNG of either this comparison or all versions in a row, with numbers and dates, on the window's
+- **Export** saves a PNG of either this comparison or all versions in a row, with numbers and dates, on the window's
   ground, at twice the size. It carries no Locant name or mark, and no notes: it goes into someone's own work.
+  The button says "Export" with no ellipsis: it opens a menu. Its two items, which ask where to save, have one (Malik,
+  Dec 27: the ellipsis read as a word cut off).
 - A version dragged out of the window is its PNG file.
 - A version's context menu: Copy Image, Show in Finder, Move to Trash. ⌫ is Move to Trash, with undo. An after
   goes alone, and its entry, found by its picture's file and not its place, leaves the sidecar; a second ⌫ before the

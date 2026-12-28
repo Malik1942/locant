@@ -53,7 +53,7 @@ struct ElementPage: View {
         .frame(height: LibraryTokens.titleBar)
     }
 
-    /// R193: Export… saves this comparison or every version in a row.
+    /// R193: Export saves this comparison or every version in a row.
     private func exportMenu(_ element: LibraryIndex.Element) -> some View {
         Menu {
             if let pick = model.pick {
@@ -64,7 +64,7 @@ struct ElementPage: View {
             }
             Button("All Versions…") { model.export(element, element.versions) }
         } label: {
-            Text("Export…")
+            Text("Export")
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// specs/library.md R193: Export… saves a PNG of this comparison or of every version in a row, with numbers and dates, on
+/// specs/library.md R193: Export saves a PNG of this comparison or of every version in a row, with numbers and dates, on
 /// the window's ground, at twice the size. It carries no Locant name or mark, and no notes: it goes into someone's own work.
 enum LibraryExport {
     static let margin: CGFloat = 32

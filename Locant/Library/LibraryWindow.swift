@@ -25,7 +25,7 @@ final class LibraryModel {
     var mode: Mode = .sideBySide
     var zoom: Double = 1
     @ObservationIgnored let folder: () -> URL
-    /// R193, set by the window: Move to Trash, and Export… of the given versions.
+    /// R193, set by the window: Move to Trash, and Export of the given versions.
     @ObservationIgnored var trash: (LibraryIndex.Element, LibraryIndex.Version) -> Void = { _, _ in }
     @ObservationIgnored var export: (LibraryIndex.Element, [LibraryIndex.Version]) -> Void = { _, _ in }
     @ObservationIgnored var undo: () -> Void = {}
@@ -321,7 +321,7 @@ final class LibraryWindow: NSObject, NSWindowDelegate {
         model.reload()
     }
 
-    /// Export…: the PNG of `versions`, saved where the person says.
+    /// Export: the PNG of `versions`, saved where the person says.
     private func export(_ versions: [LibraryIndex.Version], of element: LibraryIndex.Element) {
         let dark = window?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         Task { [weak self] in

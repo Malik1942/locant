@@ -1,7 +1,7 @@
 import XCTest
 @testable import Locant
 
-/// specs/library.md R193: Export… is a PNG of the comparison or of every version, with numbers and dates, at twice the size.
+/// specs/library.md R193: Export is a PNG of the comparison or of every version, with numbers and dates, at twice the size.
 @MainActor
 final class LibraryExportTests: XCTestCase {
     private func version(_ number: Int, crop: Frame, frame: Frame) -> LibraryIndex.Version {
