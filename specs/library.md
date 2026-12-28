@@ -72,7 +72,7 @@ Settings button (`gearshape`), which opens Settings (asked for Dec 17).
   this one. Times follow the Mac's 12 or 24-hour setting; the words stay English. A row longer than the window scrolls sideways and opens
   at its latest version.
 - **Elements with one version** of the same day share one line of small pictures after the rows, ending "8 with one
-  version". The line wraps. While the pointer is on one of them, its note stands in place of the count (R262).
+  version". On a day with no rows the rail has said that count, and the line ends with nothing until one is pointed at. The line wraps. While the pointer is on one of them, its note stands in place of the count (R262).
 - **Clicking** a version opens the element with that version picked; clicking the name picks the latest.
 
 **R261. A small picture shows the element you pointed at, whole.** This replaces "filled and centered", as approved for the
@@ -121,6 +121,10 @@ match leaves, and a day with nothing left leaves with it.
 - **The info column,** 288 pt: the name, "6 versions", First, Latest, Source (a click opens the file where it is; one that opening would run, such as an app, an executable, or a script, is shown in Finder instead), and,
   when the version recorded one, its code change ("3 files, +12 −4"); web captures record none today. Below, the notes, newest
   first, each with the number of the version it was written on. The column hides when the window is narrower than 960 pt.
+- **With one version** the page says each thing once. The date stands above the picture and nowhere else: no "1 version", First,
+  Latest, or strip, and no number or date beside a note made with it. When the name is the note's first line (R190), only the
+  note shows. The picture on the stage then drags out and has the context menu of R193, as a version in the strip does. Of
+  Malik's 79 elements on Dec 27, 75 had one version, and the same time stood on their pages five times.
 
 **R193. Taking it out.**
 - **Export** saves a PNG of either this comparison or all versions in a row, with numbers and dates, on the window's

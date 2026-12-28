@@ -124,7 +124,7 @@ private struct DayView: View {
                 ForEach(day.rows) { element in
                     ElementRow(element: element, rowDay: day.date, model: model, hovered: $hovered, corners: corners)
                 }
-                if !day.singles.isEmpty { SinglesLine(singles: day.singles, model: model, hovered: $hovered, corners: corners) }
+                if !day.singles.isEmpty { SinglesLine(singles: day.singles, alone: day.rows.isEmpty, model: model, hovered: $hovered, corners: corners) }
             }
             .padding(.trailing, 24)
         }
@@ -134,6 +134,8 @@ private struct DayView: View {
 /// R189: a day's elements with one version, and how many they are; R262: or the note of the one under the pointer.
 private struct SinglesLine: View {
     let singles: [LibraryIndex.Element]
+    /// The day has no rows: its count stands in the rail, and is not said again.
+    let alone: Bool
     @Bindable var model: LibraryModel
     @Binding var hovered: String?
     let corners: Namespace.ID
@@ -147,7 +149,7 @@ private struct SinglesLine: View {
                             marked: hovered == element.versions[0].id ? .pointed : nil, corners: corners,
                             hovered: $hovered, trash: { model.trash(element, element.versions[0]) }) { model.open(element) }
             }
-            SinglesText(count: singles.count, pointed: singles.first { $0.id == pointed })
+            SinglesText(count: alone ? nil : singles.count, pointed: singles.first { $0.id == pointed })
         }
         .contentShape(Rectangle())
         .onHover { if !$0 { pointed = nil } }
@@ -159,7 +161,7 @@ private struct SinglesLine: View {
 
 /// R262: the count, or what the element pointed at has to say.
 struct SinglesText: View {
-    let count: Int
+    let count: Int?
     let pointed: LibraryIndex.Element?
 
     var body: some View {
@@ -275,16 +277,7 @@ struct VersionTile: View {
                 .clipShape(RoundedRectangle(cornerRadius: LibraryTokens.pictureRadius))
         }
         .buttonStyle(.plain)
-        // R193: a version dragged out of the window is its PNG file.
-        .onDrag { NSItemProvider(contentsOf: URL(filePath: version.imagePath)) ?? NSItemProvider() }
-        .contextMenu {
-            Button("Copy Image") {
-                if let data = try? Data(contentsOf: URL(filePath: version.imagePath)) { PasteboardWriter.write(png: data) }
-            }
-            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: version.imagePath)]) }
-            Divider()
-            Button("Move to Trash") { trash() }
-        }
+        .modifier(VersionActions(version: version, trash: trash))
         .overlay {
             if let marked {
                 SelectionCorners()
@@ -300,6 +293,26 @@ struct VersionTile: View {
             }
         }
         .accessibilityLabel(LibraryText.spoken(name: element.name, number: version.number, of: element.versions.count, date: version.date))
+    }
+}
+
+/// R193: what a version's picture gives: dragged out of the window it is its PNG file, and its menu copies it, shows it in
+/// Finder, or moves it to the Trash.
+struct VersionActions: ViewModifier {
+    let version: LibraryIndex.Version
+    let trash: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onDrag { NSItemProvider(contentsOf: URL(filePath: version.imagePath)) ?? NSItemProvider() }
+            .contextMenu {
+                Button("Copy Image") {
+                    if let data = try? Data(contentsOf: URL(filePath: version.imagePath)) { PasteboardWriter.write(png: data) }
+                }
+                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: version.imagePath)]) }
+                Divider()
+                Button("Move to Trash") { trash() }
+            }
     }
 }
 

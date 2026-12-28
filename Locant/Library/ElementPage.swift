@@ -15,10 +15,10 @@ struct ElementPage: View {
                     VStack(spacing: 0) {
                         top(element)
                         Stage(element: element, pick: pick, model: model)
-                        if element.versions.count > 1 {
+                        if LibraryIndex.Facts(element).versions {
                             ModePicker(mode: $model.mode).padding(.bottom, 18)
+                            strip(element, pick: pick)
                         }
-                        strip(element, pick: pick)
                     }
                     .background(LibraryTokens.ground)
                     // R192: the column hides when the window is narrower than 960 pt.
@@ -182,7 +182,9 @@ private struct Stage: View {
         let scale = max(fit, 0.05) * model.zoom * pinch
         let cell = CGSize(width: layout.cell.width * scale, height: layout.cell.height * scale)
         if shown.count == 1 {
+            // No strip below: the picture itself has what a version in it gives (R193).
             column(shown[0], rect: layout.pictures[0], scale: scale, cell: cell)
+                .modifier(VersionActions(version: shown[0]) { model.trash(element, shown[0]) })
         } else if sideBySide {
             HStack(alignment: .center, spacing: gap) {
                 column(shown[0], rect: layout.pictures[0], scale: scale, cell: cell)
@@ -301,7 +303,7 @@ private struct ModePicker: View {
 }
 
 /// R192: the info column: the name, how many versions, first, latest, source, the picked version's code change, and the
-/// notes, newest first, each with the number of the version it was written on.
+/// notes, newest first, each with the number of the version it was written on. With one version, what `Facts` keeps.
 private struct InfoColumn: View {
     let element: LibraryIndex.Element
     let pick: LibraryIndex.Pick
@@ -316,41 +318,54 @@ private struct InfoColumn: View {
     }
 
     private var content: some View {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(element.name)
-                    .font(LibraryTokens.display(LibraryTokens.elementName))
-                    .tracking(LibraryTokens.tracking(LibraryTokens.elementName))
-                    .lineLimit(2)
-                Text(LibraryText.versions(element.versions.count))
-                    .foregroundStyle(LibraryTokens.secondary)
-                    .padding(.top, 2)
-                Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 8) {
-                    row("First", LibraryText.date(element.first))
-                    row("Latest", LibraryText.date(element.latest))
-                    if let line = element.sourceLine {
-                        GridRow {
-                            Text("Source").foregroundStyle(LibraryTokens.secondary)
-                            source(line)
-                        }
-                    }
-                    if let change = element.versions[pick.picked - 1].diffStat.flatMap(GitFacts.summaryLine(of:)) {
-                        row("Change", change)
-                    }
+            let facts = LibraryIndex.Facts(element)
+            let change = element.versions[pick.picked - 1].diffStat.flatMap(GitFacts.summaryLine(of:))
+            let rows = facts.versions || element.sourceLine != nil || change != nil
+            return VStack(alignment: .leading, spacing: 0) {
+                if facts.name {
+                    Text(element.name)
+                        .font(LibraryTokens.display(LibraryTokens.elementName))
+                        .tracking(LibraryTokens.tracking(LibraryTokens.elementName))
+                        .lineLimit(2)
                 }
-                .monospacedDigit()
-                .padding(.top, 22)
+                if facts.versions {
+                    Text(LibraryText.versions(element.versions.count))
+                        .foregroundStyle(LibraryTokens.secondary)
+                        .padding(.top, 2)
+                }
+                if rows {
+                    Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 8) {
+                        if facts.versions {
+                            row("First", LibraryText.date(element.first))
+                            row("Latest", LibraryText.date(element.latest))
+                        }
+                        if let line = element.sourceLine {
+                            GridRow {
+                                Text("Source").foregroundStyle(LibraryTokens.secondary)
+                                source(line)
+                            }
+                        }
+                        if let change { row("Change", change) }
+                    }
+                    .monospacedDigit()
+                    .padding(.top, facts.name ? 22 : 0)
+                }
                 if !element.notes.isEmpty {
-                    hairline.padding(.vertical, 20)
+                    if facts.name || rows { hairline.padding(.vertical, 20) }
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(element.notes.enumerated()), id: \.offset) { offset, note in
                             if offset > 0 { hairline.padding(.vertical, 14) }
                             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                                Text("\(note.version)")
-                                    .font(LibraryTokens.lead)
-                                    .foregroundStyle(note.version == pick.picked ? LibraryTokens.blue : LibraryTokens.ink)
-                                    .frame(minWidth: 12, alignment: .leading)
+                                if facts.versions {
+                                    Text("\(note.version)")
+                                        .font(LibraryTokens.lead)
+                                        .foregroundStyle(note.version == pick.picked ? LibraryTokens.blue : LibraryTokens.ink)
+                                        .frame(minWidth: 12, alignment: .leading)
+                                }
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(LibraryText.date(note.date)).font(LibraryTokens.small).foregroundStyle(LibraryTokens.secondary)
+                                    if facts.noteDates {
+                                        Text(LibraryText.date(note.date)).font(LibraryTokens.small).foregroundStyle(LibraryTokens.secondary)
+                                    }
                                     Text(note.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                                 }
                             }

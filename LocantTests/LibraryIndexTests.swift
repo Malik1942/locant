@@ -323,16 +323,17 @@ final class LibraryIndexTests: XCTestCase {
     /// The count is smaller than a note. The line must stay as tall, or everything below it moves under the pointer.
     @MainActor
     func testTheLineOfSinglesIsAsTallWithACountAsWithANote() throws {
-        func height(_ note: String?) throws -> CGFloat {
+        func height(_ note: String?, count: Int? = 8) throws -> CGFloat {
             let pointed = try note.map { note in
                 try XCTUnwrap(build([source("20261211-090000-aaaa", at: "2026-12-11T09:00:00-08:00", note: note)]).elements.first)
             }
-            return NSHostingView(rootView: SinglesText(count: 8, pointed: pointed).fixedSize()).fittingSize.height
+            return NSHostingView(rootView: SinglesText(count: count, pointed: pointed).fixedSize()).fittingSize.height
         }
         let count = try height(nil)
         XCTAssertGreaterThan(count, 0)
         XCTAssertEqual(try height("rounder corners"), count)
         XCTAssertEqual(try height("这两个数字还是很confusing，简化"), count)
+        XCTAssertEqual(try height(nil, count: nil), count, "nor when the count is not repeated")
     }
 
     func testTheLineOfSinglesSaysTheNoteOfTheOnePointedAt() throws {
@@ -341,6 +342,9 @@ final class LibraryIndexTests: XCTestCase {
         XCTAssertEqual(LibraryText.singles(8, pointed: nil), "8 with one version")
         XCTAssertEqual(LibraryText.singles(8, pointed: noted), "rounder corners")
         XCTAssertEqual(LibraryText.singles(8, pointed: bare), "Save", "with no note, its name")
+        // R189: on a day with nothing else the rail has said the count.
+        XCTAssertEqual(LibraryText.singles(nil, pointed: nil), "")
+        XCTAssertEqual(LibraryText.singles(nil, pointed: noted), "rounder corners")
     }
 
     /// The count or note is the last item. What it says must not move anything.
@@ -407,6 +411,38 @@ final class LibraryIndexTests: XCTestCase {
         XCTAssertEqual(pick.compared, 3)
         pick.compare(4)
         XCTAssertEqual(pick.compared, 3, "a version is never compared with itself")
+    }
+
+    /// R192: with one version the page says each thing once.
+    func testOneVersionSaysEachThingOnce() throws {
+        let label = element(), bare = element(label: nil, identifier: nil)
+        func facts(_ sources: [LibraryIndex.Source], joined: Bool = false) throws -> LibraryIndex.Facts {
+            LibraryIndex.Facts(try XCTUnwrap(build(sources, identical: { _, _ in joined }).elements.first))
+        }
+        let nine = source("20261211-090000-aaaa", at: "2026-12-11T09:00:00-08:00", element: label, note: "rounder corners")
+        let ten = source("20261211-100000-bbbb", at: "2026-12-11T10:00:00-08:00", element: label, note: "a card")
+
+        let one = try facts([nine])
+        XCTAssertFalse(one.versions, "no count, First, Latest, or strip")
+        XCTAssertTrue(one.name)
+        XCTAssertFalse(one.noteDates, "the stage has said when")
+
+        let two = try facts([nine, ten])
+        XCTAssertTrue(two.versions)
+        XCTAssertTrue(two.name)
+        XCTAssertTrue(two.noteDates)
+
+        // The name is the note's first line: the note says it, whole.
+        let said = try facts([source("20261211-090000-aaaa", at: "2026-12-11T09:00:00-08:00", element: bare, note: "\n delete this\nand that")])
+        XCTAssertFalse(said.name)
+        let twice = try facts([source("20261211-090000-aaaa", at: "2026-12-11T09:00:00-08:00", element: bare, note: "delete this")]
+            + [source("20261212-090000-bbbb", at: "2026-12-12T09:00:00-08:00", element: label, note: "delete this")])
+        XCTAssertTrue(twice.name)
+
+        // A note that joined the version later (R203.1) keeps its date, and with it the others.
+        XCTAssertTrue(try facts([nine, ten], joined: true).noteDates)
+        let quiet = source("20261211-090000-aaaa", at: "2026-12-11T09:00:00-08:00", element: label, note: "")
+        XCTAssertTrue(try facts([quiet, ten], joined: true).noteDates)
     }
 
     func testTheStageLevelsTheElementsTopLeftCorners() {

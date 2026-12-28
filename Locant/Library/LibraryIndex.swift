@@ -318,6 +318,23 @@ extension LibraryIndex {
         }
     }
 
+    /// R192: what an element's page says about it. With one version it says each thing once: the stage has its date.
+    struct Facts: Equatable {
+        /// How many versions, First and Latest, the strip, and a number beside each note.
+        var versions: Bool
+        /// Not when the name is the note's first line (R190): the note says it, whole.
+        var name: Bool
+        /// A date above each note, unless the one note was made with the one version.
+        var noteDates: Bool
+
+        init(_ element: Element) {
+            versions = element.versions.count > 1
+            let first = element.notes.first?.text.split(whereSeparator: \.isNewline).first?.trimmingCharacters(in: .whitespaces)
+            name = versions || first != element.name
+            noteDates = versions || element.notes.count > 1 || element.notes.contains { $0.date != element.latest }
+        }
+    }
+
     /// R192: where each picture sits in a cell so that all are drawn at one scale, in points, with the elements' top left
     /// corners level. `pixels` is each picture's size in pixels.
     static func stage(_ pictures: [(version: Version, pixels: CGSize)]) -> (cell: CGSize, pictures: [CGRect]) {
@@ -451,9 +468,10 @@ enum LibraryText {
         note(of: element).map { ($0, element.name) } ?? (element.name, nil)
     }
 
-    /// R262: what the line of elements with one version ends with: their count, or what the one pointed at has to say.
-    static func singles(_ count: Int, pointed: LibraryIndex.Element?) -> String {
-        guard let pointed else { return singles(count) }
+    /// R262: what the line of elements with one version ends with: their count, or what the one pointed at has to say. With
+    /// no rows above it the rail has said the count, so `count` is nil and nothing is said twice (R189).
+    static func singles(_ count: Int?, pointed: LibraryIndex.Element?) -> String {
+        guard let pointed else { return count.map(singles) ?? "" }
         return note(of: pointed) ?? pointed.name
     }
 
