@@ -105,13 +105,18 @@ enum Hotkey: Codable, Equatable, Sendable {
         }
     }
 
-    /// The chord as a menu key equivalent, its character in lowercase. A double-tap, or a key without
-    /// a single character (an arrow, a function key), has none.
+    /// The hotkey as a menu key equivalent, its character in lowercase. A double-tap is its modifier with that modifier's
+    /// own sign: the menu draws "⌃⌃" where it draws "⌃⌥1", and no key types a "⌃", so it only shows. The right ⌘, which
+    /// would read as either one, and a key without a single character (a function key) have none.
     var keyEquivalent: (character: Character, modifiers: KeyModifiers)? {
-        guard case .chord(_, let modifiers, let key) = self, key.count == 1, let character = key.lowercased().first else {
-            return nil
+        switch self {
+        case .doubleTap(.control): ("⌃", .control)
+        case .doubleTap(.option): ("⌥", .option)
+        case .doubleTap(.shift): ("⇧", .shift)
+        case .doubleTap(.command): ("⌘", .command)
+        case .doubleTap(.rightCommand): nil
+        case .chord(_, let modifiers, let key): key.count == 1 ? key.lowercased().first.map { ($0, modifiers) } : nil
         }
-        return (character, modifiers)
     }
 
     /// specs/first-run.md R142: Point's keys in the order every place names them, the capture hotkey
@@ -127,7 +132,7 @@ enum Hotkey: Codable, Equatable, Sendable {
     }
 
     /// R142: Point's menu item. The first key that can be a key equivalent is shown as one, grey and
-    /// right-aligned; the others stay in the title, as a double-tap must: "Point (⌃⌃)" beside ⌃⌥1.
+    /// right-aligned; the others stay in the title: "Point (⌃⌥1)" beside ⌃⌃.
     static func pointMenuItem(_ keys: [Hotkey]) -> (title: String, keyEquivalent: Hotkey?) {
         let equivalent = keys.first { $0.keyEquivalent != nil }
         let others = keys.filter { $0 != equivalent }

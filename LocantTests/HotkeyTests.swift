@@ -212,22 +212,31 @@ final class HotkeyTests: XCTestCase {
         XCTAssertEqual(Hotkey.names([controlTwice, pointChord]), "⌃⌃ or ⌃⌥1")
     }
 
-    func testTheMenuKeepsTheDoubleTapInTheTitleBesideTheChord() {
-        let item = Hotkey.pointMenuItem([controlTwice, pointChord])
-        XCTAssertEqual(item.title, "Point (⌃⌃)")
-        XCTAssertEqual(item.keyEquivalent, pointChord)
+    /// R142: a double-tap is drawn where every other key is, at the right of the menu, not in Point's title.
+    func testADoubleTapIsAKeyEquivalentToo() {
+        let item = Hotkey.pointMenuItem([controlTwice])
+        XCTAssertEqual(item.title, "Point")
+        XCTAssertEqual(item.keyEquivalent, controlTwice)
+        for (modifier, symbol, flags) in [(HotkeyModifier.control, Character("⌃"), KeyModifiers.control), (.option, "⌥", .option), (.shift, "⇧", .shift), (.command, "⌘", .command)] {
+            let equivalent = Hotkey.doubleTap(modifier).keyEquivalent
+            XCTAssertEqual(equivalent?.character, symbol)
+            XCTAssertEqual(equivalent?.modifiers, flags)
+        }
     }
 
-    func testADoubleTapAloneHasNoKeyEquivalent() {
-        let item = Hotkey.pointMenuItem([controlTwice])
-        XCTAssertEqual(item.title, "Point (⌃⌃)")
+    func testRightCommandStaysInTheTitle() {
+        let item = Hotkey.pointMenuItem([.doubleTap(.rightCommand)])
+        XCTAssertEqual(item.title, "Point (right ⌘⌘)", "⌘⌘ at the right would name the left key too")
         XCTAssertNil(item.keyEquivalent)
     }
 
-    func testOfTwoChordsTheCaptureHotkeyIsTheKeyEquivalent() {
-        let item = Hotkey.pointMenuItem([commandShiftD, pointChord])
-        XCTAssertEqual(item.title, "Point (⌃⌥1)")
-        XCTAssertEqual(item.keyEquivalent, commandShiftD)
+    func testOfTwoKeysTheCaptureHotkeyIsTheKeyEquivalent() {
+        let both = Hotkey.pointMenuItem([controlTwice, pointChord])
+        XCTAssertEqual(both.title, "Point (⌃⌥1)")
+        XCTAssertEqual(both.keyEquivalent, controlTwice)
+        let chords = Hotkey.pointMenuItem([commandShiftD, pointChord])
+        XCTAssertEqual(chords.title, "Point (⌃⌥1)")
+        XCTAssertEqual(chords.keyEquivalent, commandShiftD)
         XCTAssertEqual(Hotkey.pointMenuItem([commandShiftD]).title, "Point", "a chord alone needs no title")
     }
 
@@ -242,7 +251,6 @@ final class HotkeyTests: XCTestCase {
     func testAKeyEquivalentIsTheCharacterInLowercaseWithTheModifiers() {
         XCTAssertEqual(commandShiftD.keyEquivalent?.character, "d")
         XCTAssertEqual(commandShiftD.keyEquivalent?.modifiers, [.command, .shift])
-        XCTAssertNil(controlTwice.keyEquivalent)
     }
 
     func testSpokenSaysTheHotkeyInWords() {
