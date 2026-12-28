@@ -423,6 +423,33 @@ extension LibraryIndex {
         let sharp = max(own / max(display, 1), 1)
         return max(min(available.width / max(cell.width, 1), available.height / max(cell.height, 1), sharp), 0.05)
     }
+
+    /// R192: the stage's cell as it is drawn, and how much of it shows in the room it has. The rest is reached by scrolling.
+    /// Whole points, never less than the pictures need: during a pinch SwiftUI drops a scroll it is asked for where its scroll
+    /// view, rounded, comes out half a point narrower than what is in it.
+    struct Fit: Equatable {
+        let cell: CGSize
+        let view: CGSize
+
+        init(cell: CGSize, in room: CGSize) {
+            func whole(_ length: CGFloat) -> CGFloat { (length - 0.01).rounded(.up) }
+            self.cell = CGSize(width: whole(cell.width), height: whole(cell.height))
+            view = CGSize(width: min(self.cell.width, room.width), height: min(self.cell.height, room.height))
+        }
+
+        var hidden: CGSize { CGSize(width: cell.width - view.width, height: cell.height - view.height) }
+
+        /// Where to scroll after a zoom from `old`, scrolled to `place`, for the picture to grow or shrink around `point`, which
+        /// is given from the middle of what shows: what was there stays there, as far as the picture goes.
+        func scrolled(from old: Fit, at place: CGPoint, around point: CGPoint) -> CGPoint {
+            func along(_ axis: KeyPath<CGPoint, CGFloat>, _ size: KeyPath<CGSize, CGFloat>) -> CGFloat {
+                let under = min(place[keyPath: axis], old.hidden[keyPath: size]) + old.view[keyPath: size] / 2 + point[keyPath: axis]
+                let now = under / max(old.cell[keyPath: size], 1) * cell[keyPath: size]
+                return min(max(now - view[keyPath: size] / 2 - point[keyPath: axis], 0), hidden[keyPath: size])
+            }
+            return CGPoint(x: along(\.x, \.width), y: along(\.y, \.height))
+        }
+    }
 }
 
 // MARK: - The small pictures (R261)

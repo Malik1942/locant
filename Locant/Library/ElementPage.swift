@@ -182,8 +182,14 @@ private struct Comparison: View {
     let model: LibraryModel
     @State private var line = SlideLine()
     @State private var pinch: CGFloat = 1
-    /// Side by side, zoomed: the place both sides show.
+    /// A pinch under way: its fingers on the stage, the side they are on, and the place it has come to, exactly. A scroll is
+    /// rounded: going on from that, a slow pinch would not move the place at all.
+    @State private var held: (fingers: CGPoint, side: Int, place: CGPoint)?
+    /// The middle of what shows of each side, on the stage. The left one is that of the picture when there is one.
+    @State private var middles = [CGPoint.zero, .zero]
+    /// Zoomed in, the place that shows: in Side by side, of both.
     @State private var scrolled = CGPoint.zero
+    @State private var scroll = ScrollPosition()
     @Namespace private var corners
     @Environment(\.displayScale) private var display
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -191,61 +197,89 @@ private struct Comparison: View {
     private var element: LibraryIndex.Element { scene.element }
     private var pick: LibraryIndex.Pick { scene.pick }
 
+    /// What a place in the pictures is measured by. A zoom, another way to compare, or another window size changes how they
+    /// fit, and the place that shows is kept (R192).
+    private struct Sight: Equatable {
+        var paths: [String]
+        var mode: LibraryModel.Mode
+        var fit: LibraryIndex.Fit
+    }
+
     var body: some View {
         GeometryReader { geometry in
-            ZStack {
-                canvas(scene.versions, in: geometry.size)
-            }
-            .frame(width: geometry.size.width, height: geometry.size.height)
-            .contentShape(Rectangle())
-            .gesture(MagnifyGesture().onChanged { pinch = $0.magnification }.onEnded { value in
-                model.zoom = min(max(model.zoom * value.magnification, 0.5), 4)
-                pinch = 1
-            })
+            stage(scene.versions, in: geometry.size)
         }
     }
 
-    @ViewBuilder
-    private func canvas(_ shown: [LibraryIndex.Version], in size: CGSize) -> some View {
+    private func stage(_ shown: [LibraryIndex.Version], in size: CGSize) -> some View {
         let sized = shown.map { (version: $0, pixels: pictures[$0.imagePath]!.pixels) }
         let layout = LibraryIndex.stage(sized)
         let header: CGFloat = 52
         let sideBySide = shown.count == 2 && model.mode == .sideBySide
         let columns: CGFloat = sideBySide ? 2 : 1
         let gap: CGFloat = 32
-        let available = CGSize(width: (size.width - 2 * LibraryTokens.stageMargin - gap * (columns - 1)) / columns, height: size.height - header - 24)
+        let available = CGSize(width: ((size.width - 2 * LibraryTokens.stageMargin - gap * (columns - 1)) / columns).rounded(.down),
+                               height: (size.height - header - 24).rounded(.down))
         // One scale for both, then the zoom.
         let scale = LibraryIndex.stageScale(sized, cell: layout.cell, in: available, display: display) * scene.zoom * pinch
-        let cell = CGSize(width: layout.cell.width * scale, height: layout.cell.height * scale)
-        // What shows of the cell: zoomed in, it stops at the margins and scrolls.
-        let view = CGSize(width: min(cell.width, available.width), height: min(cell.height, available.height))
+        // Zoomed in, it stops at the margins and scrolls.
+        let fit = LibraryIndex.Fit(cell: CGSize(width: layout.cell.width * scale, height: layout.cell.height * scale), in: available)
+        return ZStack {
+            canvas(shown, layout: layout.pictures, scale: scale, fit: fit, gap: gap)
+        }
+        .frame(width: size.width, height: size.height)
+        .contentShape(Rectangle())
+        .coordinateSpace(.named(Self.space))
+        // Simultaneous: a button keeps a pinch on it from a plain gesture around it, and the two sides are buttons.
+        .simultaneousGesture(MagnifyGesture().onChanged { value in
+            if held == nil { held = (value.startLocation, sideBySide && value.startLocation.x > size.width / 2 ? 1 : 0, scrolled) }
+            pinch = min(max(value.magnification, 0.5 / scene.zoom), 4 / scene.zoom)
+        }.onEnded { _ in
+            model.zoom = scene.zoom * pinch
+            pinch = 1
+            held = nil
+        })
+        .onChange(of: Sight(paths: scene.paths, mode: model.mode, fit: fit)) { old, new in
+            guard old.paths == new.paths else { return }
+            let fingers = held.map { CGPoint(x: $0.fingers.x - middles[$0.side].x, y: $0.fingers.y - middles[$0.side].y) }
+            scrolled = new.fit.scrolled(from: old.fit, at: held?.place ?? scrolled, around: fingers ?? .zero)
+            held?.place = scrolled
+            scroll.scrollTo(point: scrolled)
+        }
+    }
+
+    private static let space = "stage"
+
+    @ViewBuilder
+    private func canvas(_ shown: [LibraryIndex.Version], layout: [CGRect], scale: CGFloat, fit: LibraryIndex.Fit, gap: CGFloat) -> some View {
+        let (cell, view) = (fit.cell, fit.view)
         if shown.count == 1 {
             // No strip below: the picture itself has what a version in it gives (R193).
-            column(shown[0], rect: layout.pictures[0], scale: scale, cell: cell, view: view)
+            column(shown[0], rect: layout[0], scale: scale, cell: cell, view: view)
                 .modifier(VersionActions(version: shown[0]) { model.trash(element, shown[0]) })
-        } else if sideBySide {
-            let hidden = CGSize(width: cell.width - view.width, height: cell.height - view.height)
-            let scrolls = max(hidden.width, hidden.height) > 0.5
+        } else if model.mode == .sideBySide {
+            let scrolls = fit.hidden != .zero
             HStack(alignment: .center, spacing: gap) {
                 ForEach([0, 1], id: \.self) { side in
                     selectable(shown[side]) {
                         VStack(alignment: .leading, spacing: 12) {
                             heading(shown[side])
-                            placed(shown[side], rect: layout.pictures[side], scale: scale)
+                            placed(shown[side], rect: layout[side], scale: scale)
                                 .frame(width: cell.width, height: cell.height, alignment: .topLeading)
                                 .offset(x: scrolls ? -scrolled.x : 0, y: scrolls ? -scrolled.y : 0)
                                 .frame(width: view.width, height: view.height, alignment: .topLeading)
                                 .clipShape(RoundedRectangle(cornerRadius: LibraryTokens.pictureRadius))
+                                .modifier(Middle(at: $middles[side], in: Self.space))
                                 .overlay(alignment: .topLeading) {
                                     if marks(shown[side]) {
-                                        mark(shown[side], around: frame(layout.pictures[side], scale: scale, scrolled: scrolls ? scrolled : .zero, in: view))
+                                        mark(shown[side], around: frame(layout[side], scale: scale, scrolled: scrolls ? scrolled : .zero, in: view))
                                     }
                                 }
                         }
                     }
                 }
             }
-            .overlay { if scrolls { SharedScroll(hidden: hidden, place: $scrolled) { select(shown[$0]) } } }
+            .overlay { if scrolls { SharedScroll(hidden: fit.hidden, position: $scroll, place: $scrolled) { select(shown[$0]) } } }
             .animation(reduceMotion ? nil : LibraryTokens.hover, value: pick.side)
         } else if model.mode == .slide {
             VStack(alignment: .leading, spacing: 12) {
@@ -258,16 +292,18 @@ private struct Comparison: View {
                 .frame(minWidth: view.width)
                 .fixedSize(horizontal: true, vertical: false)
                 ScrollView([.horizontal, .vertical]) {
-                    Slide(left: placed(shown[0], rect: layout.pictures[0], scale: scale),
-                          right: placed(shown[1], rect: layout.pictures[1], scale: scale), cell: cell, line: $line)
+                    Slide(left: placed(shown[0], rect: layout[0], scale: scale),
+                          right: placed(shown[1], rect: layout[1], scale: scale), cell: cell, line: $line)
                 }
+                .modifier(ZoomedScroll(position: $scroll, place: $scrolled))
                 .frame(maxWidth: view.width, maxHeight: view.height)
                 .clipShape(RoundedRectangle(cornerRadius: LibraryTokens.pictureRadius))
+                .modifier(Middle(at: $middles[0], in: Self.space))
             }
         } else {
             // The picked one first; a click shows the other, and the arrows are for the one that shows.
             let showing = (shown[0].number == pick.picked) == (pick.side == .picked) ? 0 : 1
-            column(shown[showing], rect: layout.pictures[showing], scale: scale, cell: cell, view: view)
+            column(shown[showing], rect: layout[showing], scale: scale, cell: cell, view: view)
                 .onTapGesture { model.updatePick { $0.select(shown[1 - showing].number) } }
                 .help("Click to flip")
         }
@@ -281,8 +317,10 @@ private struct Comparison: View {
                     .frame(width: cell.width, height: cell.height, alignment: .topLeading)
             }
             .scrollDisabled(scene.zoom * pinch <= 1)
+            .modifier(ZoomedScroll(position: $scroll, place: $scrolled))
             .frame(maxWidth: view.width, maxHeight: view.height)
             .clipShape(RoundedRectangle(cornerRadius: LibraryTokens.pictureRadius))
+            .modifier(Middle(at: $middles[0], in: Self.space))
         }
     }
 
@@ -357,11 +395,38 @@ private struct StillButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { configuration.label }
 }
 
+/// R192: a scroll that a zoom moves as well, and that says where it is.
+private struct ZoomedScroll: ViewModifier {
+    @Binding var position: ScrollPosition
+    @Binding var place: CGPoint
+
+    func body(content: Content) -> some View {
+        content.scrollPosition($position)
+            .onScrollGeometryChange(for: CGPoint.self) { $0.contentOffset } action: { _, offset in place = offset }
+    }
+}
+
+/// Says where the middle of a view is in `space`.
+private struct Middle: ViewModifier {
+    @Binding var at: CGPoint
+    let space: String
+
+    init(at: Binding<CGPoint>, in space: String) { (_at, self.space) = (at, space) }
+
+    func body(content: Content) -> some View {
+        content.onGeometryChange(for: CGPoint.self) { [space] geometry in
+            let frame = geometry.frame(in: .named(space))
+            return CGPoint(x: frame.midX, y: frame.midY)
+        } action: { at = $0 }
+    }
+}
+
 /// R192: zoomed in Side by side, one scroll over both pictures, so they always show the same place. It lies over the two
 /// sides, so a click on it is for the one under it: 0 or 1.
 private struct SharedScroll: View {
     /// How much of a picture's cell does not show.
     let hidden: CGSize
+    @Binding var position: ScrollPosition
     @Binding var place: CGPoint
     let click: (Int) -> Void
 
@@ -375,9 +440,8 @@ private struct SharedScroll: View {
                 }
                 .frame(width: area.size.width + hidden.width, height: area.size.height + hidden.height)
             }
-            .onScrollGeometryChange(for: CGPoint.self) { $0.contentOffset } action: { _, offset in place = offset }
+            .modifier(ZoomedScroll(position: $position, place: $place))
         }
-        .onDisappear { place = .zero }
     }
 
     private func button(_ side: Int) -> some View {

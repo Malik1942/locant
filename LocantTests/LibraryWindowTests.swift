@@ -471,6 +471,40 @@ final class LibraryWindowTests: XCTestCase {
         XCTAssertLessThanOrEqual(frame.maxX, LibraryTokens.windowSize.width - LibraryTokens.infoColumn - LibraryTokens.stageMargin)
     }
 
+    /// R192: a zoom grows the pictures from the middle of what shows, with one version and in every way to compare two. They grew
+    /// from the top left: after four steps the middle of 31 of Malik's 75 single pictures was out of sight (Dec 28, 2026).
+    @MainActor
+    func testAZoomKeepsTheMiddle() async throws {
+        let folder = try captures([capture("Card", at: "2026-11-01T09:00:00-08:00"), capture("Card", at: "2026-11-02T09:00:00-08:00"),
+                                   capture("Last", at: "2026-10-31T09:00:00-07:00")])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (model, window) = try await library(folder)
+        func zoom(_ by: Double) async {
+            model.zoom *= by
+            await settle(window, times: 3)
+        }
+        for (name, mode) in [("Last", LibraryModel.Mode.sideBySide), ("Card", .sideBySide), ("Card", .slide), ("Card", .flip)] {
+            model.mode = mode
+            model.open(try XCTUnwrap(model.index.elements.first { $0.name == name }))
+            await settle(window)
+            for _ in 0..<4 { await zoom(1.25) }
+            let scroll = try XCTUnwrap(scrollers(window).first { overflow($0).width > 20 && overflow($0).height > 20 })
+            XCTAssertEqual(scroll.contentView.bounds.minX / overflow(scroll).width, 0.5, accuracy: 0.01, "\(name) \(mode)")
+            XCTAssertEqual(scroll.contentView.bounds.minY / overflow(scroll).height, 0.5, accuracy: 0.01, "\(name) \(mode)")
+            // Scrolled elsewhere, it is the middle of that place, and a step out undoes a step in.
+            let place = NSPoint(x: (overflow(scroll).width * 0.3).rounded(), y: (overflow(scroll).height * 0.6).rounded())
+            scroll.contentView.scroll(to: place)
+            scroll.reflectScrolledClipView(scroll.contentView)
+            await settle(window, times: 3)
+            await zoom(1.25)
+            XCTAssertGreaterThan(scroll.contentView.bounds.minX, place.x + 20, "\(name) \(mode)")
+            XCTAssertGreaterThan(scroll.contentView.bounds.minY, place.y + 20, "\(name) \(mode)")
+            await zoom(1 / 1.25)
+            XCTAssertEqual(scroll.contentView.bounds.minX, place.x, accuracy: 1.5, "\(name) \(mode)")
+            XCTAssertEqual(scroll.contentView.bounds.minY, place.y, accuracy: 1.5, "\(name) \(mode)")
+        }
+    }
+
     /// The Library over `folder`, read and laid out, in a window that is never shown.
     @MainActor
     private func library(_ folder: URL) async throws -> (LibraryModel, NSWindow) {

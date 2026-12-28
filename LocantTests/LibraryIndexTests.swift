@@ -656,6 +656,34 @@ final class LibraryIndexTests: XCTestCase {
                                                cell: CGSize(width: 200, height: 40), in: stage, display: 1), 1)
     }
 
+    /// R192: a zoom keeps what is in the middle there, or what is under the fingers of a pinch, as far as the picture goes.
+    func testAZoomKeepsWhatIsUnderThePoint() {
+        let room = CGSize(width: 800, height: 500)
+        func fit(_ zoom: CGFloat) -> LibraryIndex.Fit {
+            LibraryIndex.Fit(cell: CGSize(width: 600 * zoom, height: 300 * zoom), in: room)
+        }
+        func zoomed(_ place: CGPoint, _ from: CGFloat, _ to: CGFloat, around point: CGPoint = .zero) -> CGPoint {
+            let place = fit(to).scrolled(from: fit(from), at: place, around: point)
+            return CGPoint(x: place.x.rounded(), y: place.y.rounded())
+        }
+        XCTAssertEqual(fit(1).view, CGSize(width: 600, height: 300), "it all shows")
+        XCTAssertEqual(fit(2).view, room)
+        let odd = LibraryIndex.Fit(cell: CGSize(width: 361.6, height: 500.0000001), in: room)
+        XCTAssertEqual(odd.view, CGSize(width: 362, height: 500), "in whole points, and all of it shows")
+        XCTAssertEqual(odd.hidden, .zero)
+        XCTAssertEqual(zoomed(.zero, 1, 2), CGPoint(x: 200, y: 50), "the middle, from a picture that fitted")
+        XCTAssertEqual(zoomed(CGPoint(x: 200, y: 50), 2, 4), CGPoint(x: 800, y: 350))
+        XCTAssertEqual(zoomed(CGPoint(x: 100, y: 20), 2, 4), CGPoint(x: 600, y: 290), "the middle of what shows, not of the picture")
+        XCTAssertEqual(zoomed(CGPoint(x: 600, y: 290), 4, 2), CGPoint(x: 100, y: 20), "and back")
+        // Fingers 200 pt left of the middle and 100 pt below it.
+        let fingers = CGPoint(x: -200, y: 100), pinched = zoomed(CGPoint(x: 200, y: 50), 2, 3, around: fingers)
+        XCTAssertEqual((pinched.x + 200) / 1800, (200 + 200) / 1200, accuracy: 0.001)
+        XCTAssertEqual((pinched.y + 350) / 900, (50 + 350) / 600, accuracy: 0.001)
+        XCTAssertEqual(zoomed(CGPoint(x: 0, y: 0), 2, 1.5), .zero, "not past the picture's edge")
+        XCTAssertEqual(zoomed(CGPoint(x: 400, y: 100), 2, 1.5), CGPoint(x: 100, y: 0))
+        XCTAssertEqual(zoomed(CGPoint(x: 900, y: 900), 1, 2), CGPoint(x: 200, y: 50), "a place left by another picture says nothing")
+    }
+
     func testTheStageLevelsTheElementsTopLeftCorners() {
         func version(crop: Frame?, frame: Frame?, scale: Double = 2) -> LibraryIndex.Version {
             LibraryIndex.Version(id: "v", number: 1, date: .now, imagePath: "/v.png", crop: crop, frame: frame, scale: scale, captureID: "c",
