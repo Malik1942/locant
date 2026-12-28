@@ -316,14 +316,51 @@ extension LibraryIndex {
     /// corners level. `pixels` is each picture's size in pixels.
     static func stage(_ pictures: [(version: Version, pixels: CGSize)]) -> (cell: CGSize, pictures: [CGRect]) {
         let placed = pictures.map { version, pixels -> (size: CGSize, offset: CGPoint) in
-            let size = version.crop.map { CGSize(width: $0.w, height: $0.h) }
-                ?? CGSize(width: pixels.width / max(version.scale, 1), height: pixels.height / max(version.scale, 1))
-            guard let crop = version.crop, let frame = version.frame else { return (size, .zero) }
-            return (size, CGPoint(x: frame.x - crop.x, y: frame.y - crop.y))
+            (version.points(pixels), version.elementInPicture?.origin ?? .zero)
         }
         let left = placed.map(\.offset.x).max() ?? 0, top = placed.map(\.offset.y).max() ?? 0
         let rects = placed.map { CGRect(x: left - $0.offset.x, y: top - $0.offset.y, width: $0.size.width, height: $0.size.height) }
         return (CGSize(width: rects.map(\.maxX).max() ?? 0, height: rects.map(\.maxY).max() ?? 0), rects)
+    }
+}
+
+// MARK: - The small pictures (R261)
+
+extension LibraryIndex {
+    /// Where a version's whole picture is drawn in a small one of `tile`'s size, which cuts off the rest. The element shows
+    /// whole, as large as leaves `tileMargin` around it and at most its own size; a picture that would then not cover the
+    /// tile may grow until it does. `pixels` is the picture's size in pixels.
+    static func tile(_ version: Version, pixels: CGSize, in tile: CGSize) -> CGRect {
+        let picture = version.points(pixels)
+        guard picture.width > 0, picture.height > 0 else { return CGRect(origin: .zero, size: tile) }
+        let bounds = CGRect(origin: .zero, size: picture)
+        let element = version.elementInPicture.map { $0.intersection(bounds) }.flatMap { $0.width > 0 && $0.height > 0 ? $0 : nil }
+        let scale = if let element {
+            min((tile.width - 2 * LibraryTokens.tileMargin) / element.width, (tile.height - 2 * LibraryTokens.tileMargin) / element.height,
+                max(1, tile.width / picture.width, tile.height / picture.height))
+        } else {
+            min(tile.width / picture.width, tile.height / picture.height, 1)
+        }
+        /// Centered on the element as far as the picture covers the tile; a picture smaller than the tile is centered itself.
+        func origin(_ tile: CGFloat, _ picture: CGFloat, _ middle: CGFloat) -> CGFloat {
+            picture * scale <= tile ? (tile - picture * scale) / 2 : min(max(tile / 2 - middle * scale, tile - picture * scale), 0)
+        }
+        let middle = element ?? bounds
+        return CGRect(x: origin(tile.width, picture.width, middle.midX), y: origin(tile.height, picture.height, middle.midY),
+                      width: picture.width * scale, height: picture.height * scale)
+    }
+}
+
+extension LibraryIndex.Version {
+    /// The picture's size in points: its crop's, else its pixels by the capture's scale.
+    func points(_ pixels: CGSize) -> CGSize {
+        crop.map { CGSize(width: $0.w, height: $0.h) } ?? CGSize(width: pixels.width / max(scale, 1), height: pixels.height / max(scale, 1))
+    }
+
+    /// The element's frame in the picture, in points, when both were recorded.
+    var elementInPicture: CGRect? {
+        guard let crop, let frame else { return nil }
+        return CGRect(x: frame.x - crop.x, y: frame.y - crop.y, width: frame.w, height: frame.h)
     }
 }
 

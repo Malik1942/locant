@@ -49,6 +49,8 @@ enum LibraryTokens {
     static let stripPicture = CGSize(width: 118, height: 54)
     /// A picture in the line of elements with one version.
     static let singlePicture = CGSize(width: 66, height: 42)
+    /// The least space a small picture leaves around the element (R261).
+    static let tileMargin: CGFloat = 4
 
     // MARK: Motion (R196.1: the corners move as the overlay's outline does)
 

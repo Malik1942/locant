@@ -304,6 +304,87 @@ final class LibraryIndexTests: XCTestCase {
         XCTAssertEqual(LibraryIndex.stage([(old, CGSize(width: 300, height: 100))]).pictures, [CGRect(x: 0, y: 0, width: 150, height: 50)])
     }
 
+    // MARK: The small pictures (R261)
+
+    private func pictured(_ size: CGSize, element: CGRect?, scale: Double = 2) -> LibraryIndex.Version {
+        // The crop sits somewhere on the screen, not at its origin.
+        LibraryIndex.Version(id: "v", number: 1, date: .now, imagePath: "/v.png",
+                             crop: Frame(x: 700, y: -300, w: size.width, h: size.height),
+                             frame: element.map { Frame(x: 700 + $0.minX, y: -300 + $0.minY, w: $0.width, h: $0.height) },
+                             scale: scale, captureID: "c", sidecar: URL(filePath: "/c.json"), kind: .capture, diffStat: nil, files: [])
+    }
+
+    /// Where the picture and the element are in the tile.
+    private func tiled(_ size: CGSize, element: CGRect, in tile: CGSize) -> (picture: CGRect, element: CGRect) {
+        let picture = LibraryIndex.tile(pictured(size, element: element), pixels: CGSize(width: size.width * 2, height: size.height * 2), in: tile)
+        let scale = picture.width / size.width
+        XCTAssertEqual(picture.height, size.height * scale, accuracy: 0.001, "never stretched")
+        return (picture, CGRect(x: picture.minX + element.minX * scale, y: picture.minY + element.minY * scale,
+                                width: element.width * scale, height: element.height * scale))
+    }
+
+    private let row = CGSize(width: 156, height: 88), single = CGSize(width: 66, height: 42)
+
+    // The three shapes Malik's list cut on Dec 27, 2026: a link at the right of a wide strip, a tall drawing, a wide list.
+    func testASmallPictureShowsTheWholeElement() {
+        let shapes: [(CGSize, CGRect)] = [
+            (CGSize(width: 397, height: 58), CGRect(x: 215, y: 12, width: 153, height: 31)),
+            (CGSize(width: 640, height: 900), CGRect(x: 40, y: 40, width: 560, height: 820)),
+            (CGSize(width: 1063, height: 383), CGRect(x: 365, y: 175, width: 332, height: 23)),
+        ]
+        for tile in [row, single] {
+            let inside = CGRect(origin: .zero, size: tile).insetBy(dx: 3.999, dy: 3.999)
+            for (size, element) in shapes {
+                let at = tiled(size, element: element, in: tile).element
+                XCTAssertTrue(inside.contains(at), "\(element) of \(size) is at \(at) in \(tile)")
+                XCTAssertTrue(abs(at.width - (tile.width - 8)) < 0.001 || abs(at.height - (tile.height - 8)) < 0.001
+                              || abs(at.width - element.width) < 0.001, "as large as it fits, at most its own size: \(at)")
+            }
+        }
+    }
+
+    func testAnElementAtTheEdgeOfItsPictureLeavesNoGapBesideIt() {
+        // A small button at the bottom right of a large picture: at its own size, in the corner, not centered with a gap.
+        let at = tiled(CGSize(width: 600, height: 400), element: CGRect(x: 560, y: 370, width: 40, height: 30), in: row)
+        XCTAssertEqual(at.element.size, CGSize(width: 40, height: 30))
+        XCTAssertEqual(at.picture.maxX, 156, accuracy: 0.001)
+        XCTAssertEqual(at.picture.maxY, 88, accuracy: 0.001)
+    }
+
+    func testASmallPictureGrowsOnlyToFillTheTile() {
+        // An icon with its 40 pt around it is smaller than the tile: it grows until the picture covers it, as before.
+        let at = tiled(CGSize(width: 100, height: 100), element: CGRect(x: 40, y: 40, width: 20, height: 20), in: row)
+        XCTAssertEqual(at.picture, CGRect(x: 0, y: -34, width: 156, height: 156))
+    }
+
+    func testAPictureSmallerThanTheTileIsCenteredOnTheSurface() {
+        let at = tiled(CGSize(width: 397, height: 58), element: CGRect(x: 215, y: 12, width: 153, height: 31), in: single)
+        XCTAssertLessThan(at.picture.height, 42)
+        XCTAssertEqual(at.picture.midY, 21, accuracy: 0.001)
+        XCTAssertLessThanOrEqual(at.picture.minX, 0)
+        XCTAssertGreaterThanOrEqual(at.picture.maxX, 66)
+    }
+
+    func testAnElementPastItsPictureCountsAsThePartInside() {
+        // A heading 1044 pt wide in a picture 672 pt wide.
+        let at = tiled(CGSize(width: 672, height: 721), element: CGRect(x: 22, y: 402, width: 1044, height: 26), in: row)
+        XCTAssertEqual(at.picture.width, 672 * 148 / 650, accuracy: 0.001, "the 650 pt inside fit, not the 1044")
+        XCTAssertEqual(at.picture.midX, 78, accuracy: 0.001)
+    }
+
+    func testAPictureWithoutARecordedElementShowsWhole() {
+        // Its size comes from the crop, else from its pixels and the capture's scale; it is never larger than its own size.
+        let tall = LibraryIndex.tile(pictured(CGSize(width: 324, height: 511), element: nil), pixels: CGSize(width: 648, height: 1022), in: single)
+        XCTAssertEqual(tall.height, 42, accuracy: 0.001)
+        XCTAssertEqual(tall.midX, 33, accuracy: 0.001)
+        var old = pictured(.zero, element: nil)
+        old.crop = nil
+        XCTAssertEqual(LibraryIndex.tile(old, pixels: CGSize(width: 100, height: 40), in: row), CGRect(x: 53, y: 34, width: 50, height: 20))
+        // A frame outside its crop says nothing about the picture.
+        let astray = pictured(CGSize(width: 324, height: 511), element: CGRect(x: 900, y: 900, width: 50, height: 20))
+        XCTAssertEqual(LibraryIndex.tile(astray, pixels: CGSize(width: 648, height: 1022), in: single), tall)
+    }
+
     // MARK: Source (R192)
 
     // A sidecar's source path opens in its app only when opening cannot run it.

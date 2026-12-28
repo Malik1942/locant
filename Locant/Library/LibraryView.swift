@@ -232,8 +232,7 @@ struct VersionTile: View {
 
     var body: some View {
         Button(action: action) {
-            VersionPicture(path: version.imagePath)
-                .frame(width: size.width, height: size.height)
+            VersionPicture(version: version, size: size)
                 .clipShape(RoundedRectangle(cornerRadius: LibraryTokens.pictureRadius))
         }
         .buttonStyle(.plain)
@@ -265,23 +264,29 @@ struct VersionTile: View {
     }
 }
 
-/// A version's picture on the surface, decoded off the main thread and kept small.
+/// R261: a version's picture on the surface, placed so that its element shows whole; decoded off the main thread and kept small.
 struct VersionPicture: View {
-    let path: String
-    @State private var image: NSImage?
+    let version: LibraryIndex.Version
+    let size: CGSize
+    @State private var loaded: (image: NSImage, pixels: CGSize)?
 
-    /// Filled and centered, as approved: a tile is a glimpse; the stage shows the whole picture.
     var body: some View {
-        ZStack {
-            LibraryTokens.surface
-            if let image {
-                Image(nsImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fill)
+        LibraryTokens.surface
+            .frame(width: size.width, height: size.height)
+            .overlay(alignment: .topLeading) {
+                if let loaded {
+                    let place = LibraryIndex.tile(version, pixels: loaded.pixels, in: size)
+                    Image(nsImage: loaded.image).resizable().interpolation(.high)
+                        .frame(width: place.width, height: place.height)
+                        .offset(x: place.minX, y: place.minY)
+                        // What sticks out of the tile is cut off by its shape but would still answer the pointer.
+                        .allowsHitTesting(false)
+                }
             }
-        }
-        .task(id: path) {
-            guard let loaded = await LibraryPictures.shared.thumbnail(path) else { return }
-            image = NSImage(cgImage: loaded.picture.image, size: .zero)
-        }
+            .task(id: version.imagePath) {
+                guard let small = await LibraryPictures.shared.thumbnail(version.imagePath) else { return }
+                loaded = (NSImage(cgImage: small.picture.image, size: .zero), small.pixels)
+            }
     }
 }
 
