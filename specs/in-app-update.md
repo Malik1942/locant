@@ -109,7 +109,7 @@ Before the alert, Locant removes the download folder and any incoming copy, and 
 
 **R182. Leftovers.** At `AppState.start()`, Locant removes:
 - any `.Locant-*.incoming.app` and `.Locant-*.outgoing.app` in the folder that holds it;
-- any `Locant-update-*` folder in the temporary directory, after `hdiutil detach -force` on any disk image still mounted inside it (`hdiutil info -plist`, mount points under that folder).
+- any `Locant-update-*` folder in the temporary directory, after `hdiutil detach -force` on any disk image still mounted inside it (volumes under that folder in the system's mount table; `hdiutil info` can leave images out while another one is being attached or ejected).
 
 These are what a crash, a quit during unpacking, or a stopped script leaves behind. Each removal is best effort; one that fails is left for the next start.
 

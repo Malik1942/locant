@@ -307,25 +307,22 @@ enum UpdateInstaller {
             .filter { $0.hasPrefix("Locant-update-") }
             .map { temporary.appending(path: $0, directoryHint: .isDirectory) }
         guard !downloads.isEmpty else { return }
-        let info = runTool("/usr/bin/hdiutil", ["info", "-plist"]) ?? Data()
         for download in downloads {
-            for mount in mountPoints(inInfoPlist: info, under: download) {
+            for mount in mountPoints(under: download) {
                 runTool("/usr/bin/hdiutil", ["detach", "-force", mount])
             }
             try? fm.removeItem(at: download)
         }
     }
 
-    /// R182: the mount points in `hdiutil info -plist` output that lie inside `folder`. Both sides are
-    /// compared with their links resolved: `hdiutil` says /private/var/folders where the temporary
-    /// directory says /var/folders.
-    static func mountPoints(inInfoPlist data: Data, under folder: URL) -> [String] {
-        guard let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
-              let images = plist["images"] as? [[String: Any]] else { return [] }
-        let base = folder.resolvingSymlinksInPath().pathComponents
-        return images.flatMap { $0["system-entities"] as? [[String: Any]] ?? [] }
-            .compactMap { $0["mount-point"] as? String }
-            .filter { Array(URL(filePath: $0).resolvingSymlinksInPath().pathComponents.prefix(base.count)) == base }
+    /// R182: the volumes mounted inside `folder`. They come from the system's mount table, not from
+    /// `hdiutil info`: while another disk image is being attached or ejected, its list can come back short
+    /// with exit code 0. The folder is spelled the way the table spells it: /private/var/folders where the
+    /// temporary directory says /var/folders.
+    static func mountPoints(under folder: URL,
+                            in mounted: [URL] = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil) ?? []) -> [String] {
+        guard let base = (try? folder.resourceValues(forKeys: [.canonicalPathKey]))?.canonicalPath else { return [] }
+        return mounted.map { $0.path(percentEncoded: false) }.filter { $0.hasPrefix(base + "/") }
     }
 
     /// R181: undo everything before the swap; the running copy was never touched.
