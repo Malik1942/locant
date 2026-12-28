@@ -55,19 +55,15 @@ struct Slide<Left: View, Right: View>: View {
     }
 }
 
-/// R192: Slide's two pictures, each on its own side of the line.
-struct SlidePair<Left: View, Right: View>: View, Animatable {
-    let left: Left
-    let right: Right
-    let cell: CGSize
-    let line: SlideLine
-    /// The pointer is near the line or holds it.
-    let grown: Bool
+/// R192: what stands at Slide's line as it is drawn, also while a press has it on its way: the two pictures' parts, and the
+/// corners around one of them. `content` gets the line's place, from 0 to 1.
+struct AtLine<Content: View>: View, Animatable {
+    private let line: SlideLine
+    private let content: (CGFloat) -> Content
     private var gone: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(left: Left, right: Right, cell: CGSize, line: SlideLine, grown: Bool = false) {
-        (self.left, self.right, self.cell, self.line, self.grown) = (left, right, cell, line, grown)
+    init(_ line: SlideLine, @ViewBuilder content: @escaping (CGFloat) -> Content) {
+        (self.line, self.content) = (line, content)
         gone = line.way
     }
 
@@ -76,23 +72,38 @@ struct SlidePair<Left: View, Right: View>: View, Animatable {
         set { gone = newValue }
     }
 
+    var body: some View { content(line.drawn(gone: gone)) }
+}
+
+/// R192: Slide's two pictures, each on its own side of the line.
+struct SlidePair<Left: View, Right: View>: View {
+    let left: Left
+    let right: Right
+    let cell: CGSize
+    let line: SlideLine
+    /// The pointer is near the line or holds it.
+    var grown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        let split = cell.width * line.drawn(gone: gone)
-        ZStack(alignment: .topLeading) {
-            // Cut by the cell, not by the picture's own size: the narrower one would be cut away from the line.
-            left.frame(width: cell.width, height: cell.height, alignment: .topLeading)
-                .mask(alignment: .leading) { Rectangle().frame(width: split) }
-            right.frame(width: cell.width, height: cell.height, alignment: .topLeading)
-                .mask(alignment: .trailing) { Rectangle().frame(width: cell.width - split) }
-            ZStack {
-                Rectangle().fill(.white).frame(width: 1)
-                    .frame(width: Self.room)
-                    .background(Self.shade)
-                    .mask(ends)
-                grip
+        AtLine(line) { at in
+            let split = cell.width * at
+            ZStack(alignment: .topLeading) {
+                // Cut by the cell, not by the picture's own size: the narrower one would be cut away from the line.
+                left.frame(width: cell.width, height: cell.height, alignment: .topLeading)
+                    .mask(alignment: .leading) { Rectangle().frame(width: split) }
+                right.frame(width: cell.width, height: cell.height, alignment: .topLeading)
+                    .mask(alignment: .trailing) { Rectangle().frame(width: cell.width - split) }
+                ZStack {
+                    Rectangle().fill(.white).frame(width: 1)
+                        .frame(width: Self.room)
+                        .background(Self.shade)
+                        .mask(ends)
+                    grip
+                }
+                .frame(width: Self.room, height: cell.height)
+                .offset(x: split - Self.room / 2)
             }
-            .frame(width: Self.room, height: cell.height)
-            .offset(x: split - Self.room / 2)
         }
         .frame(width: cell.width, height: cell.height, alignment: .topLeading)
     }

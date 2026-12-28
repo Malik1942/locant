@@ -298,7 +298,21 @@ private struct Comparison: View {
                 .frame(maxWidth: view.width, maxHeight: view.height)
                 .clipShape(RoundedRectangle(cornerRadius: LibraryTokens.pictureRadius))
                 .modifier(Middle(at: $middles[0], in: Self.space))
+                // Not in the scroll: it would cut them off at its edge.
+                .overlay(alignment: .topLeading) {
+                    AtLine(line) { at in
+                        ZStack(alignment: .topLeading) {
+                            ForEach([0, 1], id: \.self) { side in
+                                if marks(shown[side]) {
+                                    let part = LibraryIndex.part(of: layout[side], side: side, line: cell.width * at / scale)
+                                    mark(shown[side], around: frame(part, scale: scale, scrolled: scrolled, in: view))
+                                }
+                            }
+                        }
+                    }
+                }
             }
+            .animation(reduceMotion ? nil : LibraryTokens.hover, value: pick.side)
         } else {
             // The picked one first; a click shows the other, and the arrows are for the one that shows.
             let showing = (shown[0].number == pick.picked) == (pick.side == .picked) ? 0 : 1

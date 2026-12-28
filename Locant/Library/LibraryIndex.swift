@@ -424,6 +424,13 @@ extension LibraryIndex {
         return max(min(available.width / max(cell.width, 1), available.height / max(cell.height, 1), sharp), 0.05)
     }
 
+    /// R192: what Slide shows of a picture whose place is `picture`: up to the line on side 0, the left one, and from the line on
+    /// on side 1. With none of it there, it is the line itself, 1 pt wide.
+    static func part(of picture: CGRect, side: Int, line: CGFloat) -> CGRect {
+        let left = side == 0 ? picture.minX : max(picture.minX, line), right = side == 0 ? min(picture.maxX, line) : picture.maxX
+        return CGRect(x: left < right ? left : line - 0.5, y: picture.minY, width: left < right ? right - left : 1, height: picture.height)
+    }
+
     /// R192: the stage's cell as it is drawn, and how much of it shows in the room it has. The rest is reached by scrolling.
     /// Whole points, never less than the pictures need: during a pinch SwiftUI drops a scroll it is asked for where its scroll
     /// view, rounded, comes out half a point narrower than what is in it.

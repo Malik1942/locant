@@ -709,6 +709,19 @@ final class LibraryIndexTests: XCTestCase {
         XCTAssertEqual(LibraryIndex.stage([(old, CGSize(width: 300, height: 100))]).pictures, [CGRect(x: 0, y: 0, width: 150, height: 50)])
     }
 
+    /// R192: what Slide shows of a picture ends at the line, or at the picture's own edge when that comes first. With the line past
+    /// it there is nothing of it, and what is marked is the line.
+    func testSlideShowsAPictureAsFarAsTheLine() {
+        let picture = CGRect(x: 10, y: 5, width: 100, height: 40)
+        func part(_ side: Int, line: CGFloat) -> CGRect { LibraryIndex.part(of: picture, side: side, line: line) }
+        XCTAssertEqual(part(0, line: 40), CGRect(x: 10, y: 5, width: 30, height: 40))
+        XCTAssertEqual(part(1, line: 40), CGRect(x: 40, y: 5, width: 70, height: 40))
+        XCTAssertEqual(part(0, line: 150), picture)
+        XCTAssertEqual(part(1, line: 150), CGRect(x: 149.5, y: 5, width: 1, height: 40))
+        XCTAssertEqual(part(0, line: 4), CGRect(x: 3.5, y: 5, width: 1, height: 40))
+        XCTAssertEqual(part(1, line: 4), picture)
+    }
+
     // MARK: The small pictures (R261)
 
     private func pictured(_ size: CGSize, element: CGRect?, scale: Double = 2) -> LibraryIndex.Version {

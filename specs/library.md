@@ -154,7 +154,10 @@ only while it has the focus, and a search stays while an element is open. With n
   the same day: it says which of the two in the strip the arrows move. Not a shake, which macOS keeps for a refusal, not when
   the arrows move a frame, and not with Reduce Motion.
   In Slide a press on the pictures moves the
-  line, so the click is on the number and date above them. Flip shows the selected side, so what you see is what changes. The
+  line, so the click is on the number and date above them. There the corners stand around what shows of the selected side, from the
+  line to its picture's edge, and move with the line. Malik picked it from three drawn, Dec 28: around both pictures only the color
+  would say which side, and around the number and date they are far from what changes. When the line has covered that side whole,
+  they stand around the line. Flip shows the selected side, so what you see is what changes. The
   gray one passes over the blue one, stops at the first and the last, and never leaves the element: the comparison set up is not
   lost to one press too many. Color says which is which and the place follows it: with the first version picked, the blue one is
   on the left. With two versions there is no third to bring in, so nothing is marked and all is as before.
@@ -513,6 +516,9 @@ Each step is a green build and its own commit or two. A step that overruns takes
   versions and elements and back, A and D by element, also with Caps Lock, and ↑ and ↓ not taken (R192); zoomed in Side by side, one scroll inside the margins. `LibraryModel.open`:
   the zoom is back at 1 (R189, R192). `LibraryIndex.stageScale`: never past a picture's own pixels, on screens of one and two pixels
   to a point. `Element.pageTitle`, `Pick.showsAll`, and an export of one version without a number (R192, R193).
+- `LibraryIndex.part(of:side:line:)`: a picture as far as Slide's line or its own edge, and the line when none of it shows. In the
+  window, the corners stand there, also at the ends, and are at the line all the way of a press (R192). `SelectionCorners`: no wider
+  than what they are around (R196).
 - `Pick.select`: the selected side moves and the other stays, by the arrows and by the strip; the compared one passes over the
   picked one and stops at the ends; of two versions the picked one moves, also with the other shown in Flip. In the window, a
   click on a side selects it, also zoomed in (R192).

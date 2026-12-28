@@ -522,6 +522,75 @@ final class LibraryWindowTests: XCTestCase {
         XCTAssertEqual(picture.midX, stage / 2, accuracy: 1)
     }
 
+    /// R192: in Slide the corners stand around what shows of the selected side, from its picture's edge to the line, and the line
+    /// takes them along. Only the ink of a date said which side the arrows were for (Dec 28, 2026).
+    @MainActor
+    func testInSlideTheCornersAreAroundWhatShowsOfTheSelectedSide() async throws {
+        let (model, window) = try await threeCards(last: CGSize(width: 300, height: 200))
+        model.mode = .slide
+        model.open(try XCTUnwrap(model.index.elements.first))
+        await settle(window)
+        let cell = try slide(window), point = cell.width / 400
+        func check(_ x: CGFloat, _ width: CGFloat, _ height: CGFloat, blue: Bool, _ what: String, line: UInt = #line) throws {
+            let drawn = stageCorners(window)
+            XCTAssertEqual(drawn.count, 1, what, line: line)
+            let one = try XCTUnwrap(drawn.first, what, line: line)
+            XCTAssertEqual(one.blue, blue, what, line: line)
+            XCTAssertEqual(one.strength, 1, accuracy: 0.01, what, line: line)
+            for (found, wanted) in [(one.around.minX, cell.minX + x * point), (one.around.width, width * point),
+                                    (one.around.minY, cell.minY), (one.around.height, height * point)] {
+                XCTAssertEqual(found, wanted, accuracy: 1, what, line: line)
+            }
+        }
+        // The right picture is 300 of the 400 points wide, and lower.
+        try check(200, 100, 200, blue: true, "the right one from the line to its own edge")
+        model.updatePick { $0.select(2) }
+        await settle(window, times: 40)
+        try check(0, 200, 300, blue: false, "the left one up to the line")
+
+        try await press(window, at: NSPoint(x: cell.minX + cell.width * 0.875, y: cell.minY + 60))
+        await settle(window, times: 40)
+        try check(0, 350, 300, blue: false, "the line went on and took them along")
+        model.updatePick { $0.select(3) }
+        await settle(window, times: 40)
+        try check(349.5, 1, 200, blue: true, "nothing of the right one shows: they are around the line")
+        // To the very end: SwiftUI draws nothing around something with no width.
+        try await press(window, at: NSPoint(x: cell.maxX - 1, y: cell.minY + 60))
+        await settle(window, times: 40)
+        XCTAssertEqual(try XCTUnwrap(stageCorners(window).first).around.maxX, cell.maxX, accuracy: 2)
+    }
+
+    /// R192: the corners and the line are one thing that moves: also while a press has the line on its way.
+    @MainActor
+    func testSlidesCornersStayAtTheLineOnItsWay() async throws {
+        let (model, window) = try await threeCards()
+        model.mode = .slide
+        model.open(try XCTUnwrap(model.index.elements.first))
+        await settle(window)
+        let cell = try slide(window)
+        try await press(window, at: NSPoint(x: cell.minX + cell.width * 0.9, y: cell.minY + 60), settling: 0)
+        var places: [CGFloat] = []
+        for _ in 0..<25 {
+            await settle(window, times: 1)
+            let line = try XCTUnwrap(grip(window)).midX, corners = try XCTUnwrap(stageCorners(window).first).around.minX
+            XCTAssertEqual(corners, line, accuracy: 1)
+            places.append((line - cell.minX) / cell.width)
+        }
+        XCTAssertGreaterThan(places.filter { $0 > 0.52 && $0 < 0.88 }.count, 2, "seen on its way: \(places)")
+        XCTAssertEqual(try XCTUnwrap(places.last), 0.9, accuracy: 0.01)
+    }
+
+    /// R196.1: around something narrower than an arm, as the last of a side in Slide, the corners stay in its width.
+    @MainActor
+    func testTheCornersAreNoWiderThanWhatTheyAreAround() {
+        for width in [0, 3, 8, 30, 400] as [CGFloat] {
+            let around = CGRect(x: 50, y: 50, width: width, height: 200), out = LibraryTokens.cornerOutset
+            let box = SelectionCorners().path(in: around).boundingRect
+            XCTAssertEqual(box.minX, around.minX - out, accuracy: 0.01, "\(width)")
+            XCTAssertEqual(box.maxX, around.maxX + out, accuracy: 0.01, "\(width)")
+        }
+    }
+
     /// R191: with no captures there is nothing to search, as there is nothing to filter.
     @MainActor
     func testAnEmptyLibraryHasNoSearch() async throws {
@@ -532,6 +601,73 @@ final class LibraryWindowTests: XCTestCase {
             let (_, window) = try await library(folder)
             XCTAssertEqual(fields(try XCTUnwrap(window.contentView)), count)
         }
+    }
+
+    /// Three versions of one element, 400 by 300 points or the last as large as `last`, in a window that takes clicks: a clear
+    /// one, behind the others. One that was never on screen gets none.
+    @MainActor
+    private func threeCards(last: CGSize = CGSize(width: 400, height: 300)) async throws -> (LibraryModel, NSWindow) {
+        let folder = try captures([capture("Card", at: "2026-11-01T09:00:00-08:00"), capture("Card", at: "2026-11-02T09:00:00-08:00"),
+                                   capture("Card", at: "2026-11-03T09:00:00-08:00", size: last)])
+        let (model, window) = try await library(folder)
+        // Buttons hear a click in a window that is not active. For Slide's line that has to be asked for.
+        let hosting = NSHostingView(rootView: LibraryRoot(model: model, point: {}).allowsWindowActivationEvents(true))
+        hosting.sizingOptions = []
+        window.contentView = hosting
+        window.alphaValue = 0
+        window.orderBack(nil)
+        addTeardownBlock { @MainActor in
+            window.orderOut(nil)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        return (model, window)
+    }
+
+    /// Presses and lets go at a place given from the window's top left corner.
+    @MainActor
+    private func press(_ window: NSWindow, at place: NSPoint, settling: Int = 15) async throws {
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            window.sendEvent(try XCTUnwrap(NSEvent.mouseEvent(with: type, location: NSPoint(x: place.x, y: window.frame.height - place.y), modifierFlags: [],
+                                                              timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                                                              eventNumber: 1, clickCount: 1, pressure: 1)))
+            await settle(window, times: min(settling, 3))
+        }
+        await settle(window, times: settling)
+    }
+
+    /// The layers in the window that are seen, each with its place from the window's top left corner and how strong it is drawn.
+    @MainActor
+    private func layers(_ window: NSWindow) -> [(layer: CALayer, frame: CGRect, strength: Float)] {
+        guard let root = window.contentView?.layer else { return [] }
+        func inside(_ layer: CALayer, _ strength: Float) -> [(CALayer, CGRect, Float)] {
+            let strength = strength * layer.opacity
+            guard strength > 0, !layer.isHidden else { return [] }
+            return [(layer, layer.convert(layer.bounds, to: root), strength)] + (layer.sublayers ?? []).flatMap { inside($0, strength) }
+        }
+        return inside(root, 1)
+    }
+
+    /// The selection corners on the stage: what they stand around, blue or gray, and how strong.
+    @MainActor
+    private func stageCorners(_ window: NSWindow) -> [(around: CGRect, blue: Bool, strength: Float)] {
+        layers(window).compactMap { layer, frame, strength in
+            guard let shape = layer as? CAShapeLayer, shape.lineWidth == LibraryTokens.cornerStroke, frame.maxY < window.frame.height - 180,
+                  let color = shape.strokeColor?.components, color.count == 4 else { return nil }
+            return (frame, color[2] > color[0] + 0.2, strength * Float(color[3]))
+        }
+    }
+
+    /// Slide's pictures in the window, and its grip.
+    @MainActor
+    private func slide(_ window: NSWindow) throws -> CGRect {
+        let stage = LibraryTokens.windowSize.width - LibraryTokens.infoColumn
+        let place = try XCTUnwrap(scrollers(window).map { $0.convert($0.bounds, to: nil) }.first { $0.minX > 1 && $0.maxX < stage })
+        return CGRect(x: place.minX, y: window.frame.height - place.maxY, width: place.width, height: place.height)
+    }
+
+    @MainActor
+    private func grip(_ window: NSWindow) -> CGRect? {
+        layers(window).map(\.frame).first { (5...7).contains($0.width) && (40...48).contains($0.height) }
     }
 
     /// The Library over `folder`, read and laid out, in a window that is never shown.

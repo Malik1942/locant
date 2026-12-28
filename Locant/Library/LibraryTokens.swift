@@ -111,15 +111,17 @@ struct SelectionCorners: Shape {
     func path(in rect: CGRect) -> Path {
         let r = rect.insetBy(dx: -LibraryTokens.cornerOutset, dy: -LibraryTokens.cornerOutset)
         let arm = LibraryTokens.cornerArm, bend = LibraryTokens.cornerBend
+        // Slide can leave less of a picture than an arm is long.
+        let across = min(arm, r.width)
         var path = Path()
         path.move(to: CGPoint(x: r.minX, y: r.minY + arm))
         path.addLine(to: CGPoint(x: r.minX, y: r.minY + bend))
         path.addQuadCurve(to: CGPoint(x: r.minX + bend, y: r.minY), control: CGPoint(x: r.minX, y: r.minY))
-        path.addLine(to: CGPoint(x: r.minX + arm, y: r.minY))
+        path.addLine(to: CGPoint(x: r.minX + across, y: r.minY))
         path.move(to: CGPoint(x: r.maxX, y: r.maxY - arm))
         path.addLine(to: CGPoint(x: r.maxX, y: r.maxY - bend))
         path.addQuadCurve(to: CGPoint(x: r.maxX - bend, y: r.maxY), control: CGPoint(x: r.maxX, y: r.maxY))
-        path.addLine(to: CGPoint(x: r.maxX - arm, y: r.maxY))
+        path.addLine(to: CGPoint(x: r.maxX - across, y: r.maxY))
         return path
     }
 }
