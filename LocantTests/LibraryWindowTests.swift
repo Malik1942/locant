@@ -319,9 +319,7 @@ final class LibraryWindowTests: XCTestCase {
                                    capture("Card", at: "2026-11-03T09:00:00-08:00"), capture("Last", at: "2026-10-31T09:00:00-07:00")])
         defer { try? FileManager.default.removeItem(at: folder) }
         let (model, window) = try await library(folder)
-        // A window that was never on screen gets no click. This one is clear, and behind the others.
-        window.alphaValue = 0
-        window.orderBack(nil)
+        showClear(window)
         defer { window.orderOut(nil) }
         func click(_ side: Int) async throws {
             let stage = LibraryTokens.windowSize.width - LibraryTokens.infoColumn
@@ -408,8 +406,7 @@ final class LibraryWindowTests: XCTestCase {
         let folder = try captures((1...5).map { day in capture("Card \(day)", at: "2026-11-0\(day)T09:00:00-08:00", size: day.isMultiple(of: 2) ? CGSize(width: 90, height: 90) : sizes[day / 2]) })
         defer { try? FileManager.default.removeItem(at: folder) }
         let (model, window) = try await library(folder)
-        window.alphaValue = 0
-        window.orderBack(nil)
+        showClear(window)
         defer { window.orderOut(nil) }
         func element(_ day: Int) throws -> LibraryIndex.Element { try XCTUnwrap(model.index.elements.first { $0.name == "Card \(day)" }) }
         /// What is on the stage at each of the next moments.
@@ -630,20 +627,25 @@ final class LibraryWindowTests: XCTestCase {
     func testTheCornersUnderThePointerGoWithWhatItWasOn() async throws {
         let (model, window) = try await threeCards(and: [capture("Alone", at: "2026-10-01T09:00:00-08:00")])
         let stage = LibraryTokens.windowSize.width - LibraryTokens.infoColumn, left = NSPoint(x: stage * 0.3, y: 300)
-        try await show(model, window, .sideBySide)
-        let thumbnail = try XCTUnwrap(pictureFrames(window).first { $0.minY > 600 })
-        for (place, pale) in [(left, false), (NSPoint(x: thumbnail.midX, y: thumbnail.midY), true)] {
-            try point(window, at: place)
-            await assertPale(window, [pale], "\(place)")
-            // An element with one version has no sides, and none to pick from.
-            model.step(by: 1)
-            await settle(window)
-            XCTAssertEqual(model.element?.versions.count, 1)
-            try point(window, at: NSPoint(x: stage + 40, y: 500))
-            model.step(by: -1)
-            await still(window) { !stageCorners(window).isEmpty }
-            XCTAssertEqual(model.element?.versions.count, 3)
-            await assertPale(window, [], "\(place): the pointer is beside the stage")
+        try await show(model, window, .slide)
+        let cell = try slide(window), thumbnail = try XCTUnwrap(pictureFrames(window).first { $0.minY > 600 })
+        for (mode, place, pale) in [(LibraryModel.Mode.slide, NSPoint(x: cell.minX + 8, y: cell.minY - 22), false), (.sideBySide, left, false),
+                                    (.sideBySide, NSPoint(x: thumbnail.midX, y: thumbnail.midY), true)] {
+            // An element with one version has no sides, and none to pick from. Flip shows one side at a time.
+            for (what, away, back) in [("one version", { model.step(by: 1) }, { model.step(by: -1) }),
+                                       ("Flip", { model.mode = .flip }, { model.mode = mode })] as [(String, () -> Void, () -> Void)] {
+                try await show(model, window, mode)
+                try point(window, at: place)
+                await assertPale(window, [pale], "\(mode) \(place)")
+                away()
+                await settle(window)
+                XCTAssertTrue(model.element?.versions.count == 1 || model.mode == .flip, what)
+                try point(window, at: NSPoint(x: stage + 40, y: 500))
+                back()
+                await still(window) { !stageCorners(window).isEmpty }
+                XCTAssertEqual(stageCorners(window).filter { $0.strength > 0.9 }.count, 1, "\(mode), back from \(what)")
+                await assertPale(window, [], "\(mode) \(place), back from \(what): the pointer is beside the stage")
+            }
         }
 
         try point(window, at: left)
@@ -702,8 +704,17 @@ final class LibraryWindowTests: XCTestCase {
         }
     }
 
-    /// Three versions of one element, 400 by 300 points or the last as large as `last`, in a window that takes clicks: a clear
-    /// one, behind the others. One that was never on screen gets none.
+    /// A window that was never on screen gets none of a test's clicks. This one is there, but clear and behind the others, and a real
+    /// click on the desktop goes past it.
+    @MainActor
+    private func showClear(_ window: NSWindow) {
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
+        window.orderBack(nil)
+    }
+
+    /// Three versions of one element, 400 by 300 points or the last as large as `last`, in a window that takes a test's clicks and
+    /// its pointer.
     @MainActor
     private func threeCards(last: CGSize = CGSize(width: 400, height: 300), and more: [Capture] = []) async throws -> (LibraryModel, NSWindow) {
         let folder = try captures([capture("Card", at: "2026-11-01T09:00:00-08:00"), capture("Card", at: "2026-11-02T09:00:00-08:00"),
@@ -715,8 +726,7 @@ final class LibraryWindowTests: XCTestCase {
         let hosting = PointedView(rootView: LibraryRoot(model: model, point: {}).allowsWindowActivationEvents(true))
         hosting.sizingOptions = []
         window.contentView = hosting
-        window.alphaValue = 0
-        window.orderBack(nil)
+        showClear(window)
         addTeardownBlock { @MainActor in
             window.orderOut(nil)
             try? FileManager.default.removeItem(at: folder)
