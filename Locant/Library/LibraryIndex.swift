@@ -359,6 +359,17 @@ extension LibraryIndex {
             side = .picked
             picked = min(max(picked + step, 1), count)
         }
+
+        /// The same comparison after the versions were read again: a version is its picture's file, and its number changes when
+        /// one before it leaves. When the picked one left, the next one still there takes its place, else the last; when the
+        /// compared one did, it is the one before the picked one again.
+        func kept(from old: [Version], to new: [Version]) -> Pick {
+            func now(_ version: Version) -> Int? { new.first { $0.imagePath == version.imagePath }?.number }
+            var pick = Pick(picked: old.dropFirst(picked - 1).lazy.compactMap(now).first ?? new.count, count: new.count)
+            pick.chosen = old.first { $0.number == chosen }.flatMap(now)
+            pick.side = side
+            return pick
+        }
     }
 
     /// R192: what an element's page says about it. With one version it says each thing once: the stage has its date.

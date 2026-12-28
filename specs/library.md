@@ -147,6 +147,10 @@ only while it has the focus, and a search stays while an element is open.
   gray one passes over the blue one, stops at the first and the last, and never leaves the element: the comparison set up is not
   lost to one press too many. Color says which is which and the place follows it: with the first version picked, the blue one is
   on the left. With two versions there is no third to bring in, so nothing is marked and all is as before.
+  The Library reads its folder again when Locant saves something, when Library is chosen in the menu, and after ⌫. Both versions and
+  the selected side stay: a version is its picture, and its number changes when an earlier one goes. When the blue one goes, the
+  next one takes its place, or the last; when the gray one goes, it is the one before the blue again. Until Dec 28 the gray one and
+  the side were forgotten each time, and after ⌫ on the gray one the blue was on another picture.
 - **The arrows** go one by one, asked for Dec 28: → picks the next version, and past the last one opens the next element at its
   first; ← goes the same way back, so one undoes the other. A and D go straight to the element before and after, at its latest
   version, as a click on it does. Until Dec 28 ← and → stopped at the versions, so they did nothing on the 75 of 79 elements with

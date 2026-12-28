@@ -352,6 +352,53 @@ final class LibraryWindowTests: XCTestCase {
         }
     }
 
+    /// R192: the comparison you set up is of versions, not of numbers: it stays when the Library reads the folder again, with a
+    /// version more or less, and so does the side you clicked. By number, a version that left put another picture under the blue.
+    @MainActor
+    func testTheComparisonStaysWhenTheLibraryReadsAgain() async throws {
+        func card(_ day: Int) -> Capture { capture("Card", at: "2026-11-0\(day)T09:00:00-08:00") }
+        let folder = try captures([1, 2, 3, 4, 5].map(card))
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (model, window) = try await library(folder)
+        func days() -> [Int] {
+            guard let element = model.element, let pick = model.pick else { return [] }
+            return pick.sides.map { Calendar.current.component(.day, from: element.versions[$0 - 1].date) }
+        }
+        func reads(versions count: Int) async throws {
+            model.reload()
+            for _ in 0..<100 where model.element?.versions.count != count { try await Task.sleep(for: .milliseconds(20)) }
+            XCTAssertEqual(model.element?.versions.count, count)
+        }
+        func leaves(_ day: Int) throws {
+            for file in ["png", "json"] { try FileManager.default.removeItem(at: folder.appending(path: "locant-2026-11-0\(day).\(file)")) }
+        }
+        model.open(try XCTUnwrap(model.index.elements.first), version: 4)
+        model.updatePick { $0.select(3); $0.move(by: -1) }
+        XCTAssertEqual(days(), [2, 4])
+
+        _ = try captures([card(6)], in: folder)
+        try await reads(versions: 6)
+        XCTAssertEqual(days(), [2, 4], "a new version changes nothing you look at")
+        XCTAssertEqual(model.pick?.movesCompared, true)
+
+        try leaves(1)
+        try await reads(versions: 5)
+        XCTAssertEqual(days(), [2, 4], "the numbers close up and the pictures stay")
+        XCTAssertEqual(model.pick?.movesCompared, true)
+
+        // The gray one goes: the blue one stays, and the one before it stands in, as when the element opened.
+        try leaves(2)
+        try await reads(versions: 4)
+        XCTAssertEqual(days(), [3, 4])
+        XCTAssertEqual(model.pick?.movesCompared, true)
+
+        // The blue one goes: the one after it comes into its place.
+        try leaves(4)
+        try await reads(versions: 3)
+        XCTAssertEqual(days(), [3, 5])
+        await settle(window, times: 1)
+    }
+
     /// R192: another element opens at its own size, not at the zoom left by the one before it.
     @MainActor
     func testTheZoomIsForOneElement() throws {
@@ -431,17 +478,18 @@ final class LibraryWindowTests: XCTestCase {
         )
     }
 
-    /// A folder with these captures, each with a picture of its own gray.
-    private func captures(_ captures: [Capture]) throws -> URL {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "LocantLibrary-\(UUID().uuidString)")
+    /// A folder with these captures, each with a picture of its own gray; or `folder` with these more.
+    private func captures(_ captures: [Capture], in folder: URL? = nil) throws -> URL {
+        let folder = folder ?? FileManager.default.temporaryDirectory.appending(path: "LocantLibrary-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let there = try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false)).count / 2
         for (index, item) in captures.enumerated() {
             var item = item
             let picture = folder.appending(path: item.image.path)
             item.image.path = picture.path(percentEncoded: false)
             let context = try XCTUnwrap(CGContext(data: nil, width: 800, height: 600, bitsPerComponent: 8, bytesPerRow: 0,
                                                   space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-            context.setFillColor(CGColor(gray: index.isMultiple(of: 2) ? 0.3 : 0.7, alpha: 1))
+            context.setFillColor(CGColor(gray: 0.1 + 0.2 * Double((there + index) % 5), alpha: 1))
             context.fill(CGRect(x: 0, y: 0, width: 800, height: 600))
             let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(picture as CFURL, "public.png" as CFString, 1, nil))
             CGImageDestinationAddImage(destination, try XCTUnwrap(context.makeImage()), nil)

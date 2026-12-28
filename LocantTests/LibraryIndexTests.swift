@@ -547,6 +547,32 @@ final class LibraryIndexTests: XCTestCase {
         XCTAssertEqual(pick.side, .picked)
     }
 
+    /// R192: after the folder is read again the comparison is of the same pictures, whatever their numbers are now.
+    func testAComparisonIsOfPicturesNotOfNumbers() {
+        func versions(_ pictures: String) -> [LibraryIndex.Version] {
+            pictures.enumerated().map { index, name in
+                LibraryIndex.Version(id: "\(index)", number: index + 1, date: .now, imagePath: "/\(name).png", crop: nil, frame: nil, scale: 2,
+                                     captureID: "c", sidecar: URL(filePath: "/c.json"), kind: .capture, diffStat: nil, files: [])
+            }
+        }
+        /// The two on the stage, then the picked one, then the side the arrows move.
+        func kept(_ picked: Int, _ compared: Int?, of old: String, in new: String) -> String {
+            var pick = LibraryIndex.Pick(picked: picked, count: old.count)
+            if let compared { pick.compare(compared); pick.select(compared) }
+            let now = pick.kept(from: versions(old), to: versions(new)), names = new.map(String.init)
+            return now.sides.map { names[$0 - 1] }.joined() + " " + names[now.picked - 1] + (now.movesCompared ? " compared" : " picked")
+        }
+        XCTAssertEqual(kept(4, 2, of: "abcde", in: "abcde"), "bd d compared")
+        XCTAssertEqual(kept(4, 2, of: "abcde", in: "abcdef"), "bd d compared", "a new one")
+        XCTAssertEqual(kept(4, 2, of: "abcde", in: "bcde"), "bd d compared", "one before both left")
+        XCTAssertEqual(kept(4, 2, of: "abcde", in: "acde"), "cd d compared", "the compared one left: the one before the picked one, as at first")
+        XCTAssertEqual(kept(4, 2, of: "abcde", in: "abce"), "be e compared", "the picked one left: the one after it")
+        XCTAssertEqual(kept(5, 2, of: "abcde", in: "abcd"), "bd d compared", "or the last")
+        XCTAssertEqual(kept(3, nil, of: "abcdef", in: "def"), "de d picked", "a capture left with the versions saved from it")
+        XCTAssertEqual(kept(4, 2, of: "abcde", in: "d"), "d d picked")
+        XCTAssertEqual(kept(3, nil, of: "abc", in: "abcd"), "bc c picked", "none was chosen, so it is the one before still")
+    }
+
     /// R192: with one version the page says each thing once.
     func testOneVersionSaysEachThingOnce() throws {
         let label = element(), bare = element(label: nil, identifier: nil)

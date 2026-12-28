@@ -66,12 +66,12 @@ final class LibraryModel {
             let before = element
             self.index = index
             loaded = true
-            // A project or element that left takes its filter or page with it; a pick keeps its number where it can. An
-            // element whose first capture went to the Trash (R193) is found again by the captures it still has.
+            // A project or element that left takes its filter or page with it; a pick keeps its versions. An element whose
+            // first capture went to the Trash (R193) is found again by the captures it still has.
             if let project, !index.projects.contains(project) { self.project = nil }
             if case .element(_, let pick) = page {
                 if let before, let element = index.elements.first(where: { $0.id == before.id || !Set($0.sidecars).isDisjoint(with: before.sidecars) }) {
-                    page = .element(id: element.id, pick: LibraryIndex.Pick(picked: pick.picked, count: element.versions.count))
+                    page = .element(id: element.id, pick: pick.kept(from: before.versions, to: element.versions))
                 } else {
                     page = .list
                 }
