@@ -78,7 +78,7 @@ struct ElementPage: View {
                     let mark: VersionTile.Mark? = version.number == pick.picked ? .picked : version.number == pick.compared ? .compared : nil
                     VStack(alignment: .leading, spacing: 10) {
                         VersionTile(element: element, version: version, height: LibraryTokens.stripPicture, marked: mark, corners: corners,
-                                    cornersID: mark == .compared ? "compared" : "picked",
+                                    cornersID: mark == .compared ? "compared" : "picked", selecting: pick.showsAll ? nil : pick.side,
                                     trash: { model.trash(element, version) }) {
                             let number = version.number
                             if NSEvent.modifierFlags.contains(.option) {
@@ -96,11 +96,13 @@ struct ElementPage: View {
                 }
             }
             .padding(.horizontal, 44)
-            .padding(.vertical, LibraryTokens.cornerOutset + 2)
+            .padding(.vertical, LibraryTokens.cornerOutset + LibraryTokens.cornerSwell + 2)
             .animation(LibraryTokens.hover, value: pick)
         }
         .defaultScrollAnchor(.leading, for: .alignment)
         .defaultScrollAnchor(.trailing, for: .initialOffset)
+        // Room for the corners to swell, not for the page.
+        .padding(.vertical, -LibraryTokens.cornerSwell)
         .padding(.bottom, 22)
     }
 

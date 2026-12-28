@@ -138,7 +138,11 @@ only while it has the focus, and a search stays while an element is open.
 - **The side you click** is the one that changes, Malik's rule of Dec 28. ⌥-click was the one way to choose the version compared
   with, and nothing said so: he saw the gray corners and could not move them. Now a click on the left picture gives it ← and →,
   the strip, and ⌫; a click on the right one gives them back. The blue one is selected when an element opens. The selected side
-  has the corners it has in the strip, in the same color, and its date in the ink. In Slide a press on the pictures moves the
+  has the corners it has in the strip, in the same color, and its date in the ink. When it becomes the selected one,
+  the strip's corners in that color swell by 4 pt and come back in the time the stage's corners take to cross over, asked for
+  the same day: it says which of the two in the strip the arrows move. Not a shake, which macOS keeps for a refusal, not when
+  the arrows move a frame, and not with Reduce Motion.
+  In Slide a press on the pictures moves the
   line, so the click is on the number and date above them. Flip shows the selected side, so what you see is what changes. The
   gray one passes over the blue one, stops at the first and the last, and never leaves the element: the comparison set up is not
   lost to one press too many. Color says which is which and the place follows it: with the first version picked, the blue one is

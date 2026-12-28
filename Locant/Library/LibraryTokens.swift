@@ -92,6 +92,9 @@ enum LibraryTokens {
     // MARK: Motion (R196.1: the corners move as the overlay's outline does)
 
     static let hover = Animation.spring(response: 0.32, dampingFraction: 1.0)
+    /// R192: how far the strip's corners swell when their side of the stage is selected. Out and back takes as long as
+    /// `hover`, so they are home as the stage's corners arrive.
+    static let cornerSwell: CGFloat = 4
 
     private static func dynamic(light: UInt32, dark: UInt32) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in

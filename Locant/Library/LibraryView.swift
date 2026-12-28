@@ -393,8 +393,11 @@ struct VersionTile: View {
     let corners: Namespace.ID
     var pointer: ListPointer?
     var cornersID: String = "pointer"
+    /// The element page's selected side: when it becomes this one's, its corners swell and come back (R192).
+    var selecting: LibraryIndex.Pick.Side?
     let trash: () -> Void
     let action: () -> Void
+    @State private var swells = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -411,6 +414,10 @@ struct VersionTile: View {
                 SelectionCorners()
                     .stroke(marked == .compared ? LibraryTokens.secondary : marked == .picked ? LibraryTokens.blue : LibraryTokens.blue,
                             style: StrokeStyle(lineWidth: LibraryTokens.cornerStroke, lineCap: .square))
+                    .keyframeAnimator(initialValue: CGFloat.zero, trigger: swells) { $0.padding(-$1) } keyframes: { _ in
+                        CubicKeyframe(LibraryTokens.cornerSwell, duration: 0.12)
+                        SpringKeyframe(0, duration: 0.3, spring: SwiftUI.Spring(response: 0.24, dampingRatio: 0.7))
+                    }
                     .matchedGeometryEffect(id: cornersID, in: corners)
                     .allowsHitTesting(false)
             }
@@ -419,6 +426,9 @@ struct VersionTile: View {
             withAnimation(reduceMotion ? nil : LibraryTokens.hover) {
                 if inside { pointer?.enter(version.id) } else { pointer?.leave(version.id) }
             }
+        }
+        .onChange(of: selecting) {
+            if !reduceMotion, selecting == .picked && marked == .picked || selecting == .compared && marked == .compared { swells += 1 }
         }
         .accessibilityLabel(LibraryText.spoken(name: element.name, number: version.number, of: element.versions.count, date: version.date))
     }
