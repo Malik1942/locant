@@ -234,9 +234,25 @@ final class LibraryIndexTests: XCTestCase {
             source("2026121\(i)-090000-aaaa", at: "2026-12-1\(i)T09:00:00-08:00", element: element(label: name, identifier: name),
                    url: "http://localhost:300\(i)/", app: "com.google.Chrome")
         })
-        let filters = index.projectFilters
+        let filters = index.projectFilters()
         XCTAssertEqual(filters.shown, ["localhost:3005", "localhost:3004", "localhost:3003", "localhost:3002"], "by latest version")
         XCTAssertEqual(filters.more, ["localhost:3001", "localhost:3000"])
+    }
+
+    /// R191: a port no project is known for says little, so it does not take a named project's place.
+    func testAPortWithNoProjectGoesInTheMenuAfterTheNamedOnes() {
+        func page(_ day: Int, _ port: Int, root: String? = nil) -> LibraryIndex.Source {
+            source("202612\(day)-090000-aaaa", at: "2026-12-\(day)T09:00:00-08:00", element: element(label: "\(port)", identifier: "\(port)"),
+                   url: "http://localhost:\(port)/", devServerRoot: root, app: "com.google.Chrome")
+        }
+        let index = build([page(20, 5190), page(19, 5173, root: "/Users/m/site"), page(18, 8766),
+                           source("20261217-090000-aaaa", at: "2026-12-17T09:00:00-08:00")])
+        XCTAssertEqual(index.projects, ["localhost:5190", "site", "localhost:8766", "Oryne"], "by latest version")
+        XCTAssertEqual(index.projectFilters().shown, ["site", "Oryne"])
+        XCTAssertEqual(index.projectFilters().more, ["localhost:5190", "localhost:8766"])
+        XCTAssertEqual(index.projectFilters(1).shown, ["site"], "a narrow window shows fewer")
+        XCTAssertEqual(index.projectFilters(1).more, ["Oryne", "localhost:5190", "localhost:8766"])
+        XCTAssertEqual(index.projectFilters(0).shown, [])
     }
 
     func testDayTitles() {

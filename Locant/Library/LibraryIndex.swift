@@ -54,6 +54,8 @@ struct LibraryIndex: Sendable, Equatable {
         var page: String
         /// R191, R202: the folder's name, else the host and port, else the app.
         var project: String
+        /// `project` is a page's host and port, as no project is known for it.
+        var projectIsPort: Bool
         /// `Card.tsx:42`, in the mono face; nil when no single file is known.
         var sourceLine: String?
         /// The file `sourceLine` names, as recorded (absolute when Locant found it on this Mac).
@@ -159,6 +161,7 @@ struct LibraryIndex: Sendable, Equatable {
             name: name(of: latest),
             page: page(of: latest),
             project: projectName(projects.last ?? nil, capture: latest),
+            projectIsPort: latest.source.url.flatMap(ElementIdentity.hostAndPort).map { $0 == projects.last ?? nil } ?? false,
             sourceLine: line.map { "\(($0.file as NSString).lastPathComponent)\($0.line.map { ":\($0)" } ?? "")" },
             sourceFile: line?.file,
             versions: versions,
@@ -242,10 +245,13 @@ extension LibraryIndex {
         var count: Int { rows.count + singles.count }
     }
 
-    /// R191: the projects shown in the filter, by latest version, and those past the fourth, which go in a menu.
-    var projectFilters: (shown: [String], more: [String]) {
-        let all = projects
-        return (Array(all.prefix(4)), Array(all.dropFirst(4)))
+    /// R191: the projects shown in the filter, by latest version, and those past `count`, which go in a menu. A page's port
+    /// with no known project goes there too, last, unless there is nothing else to show.
+    func projectFilters(_ count: Int = 4) -> (shown: [String], more: [String]) {
+        let ports = Set(elements.filter(\.projectIsPort).map(\.project))
+        let named = projects.filter { !ports.contains($0) }
+        let first = named.isEmpty ? projects : named
+        return (Array(first.prefix(count)), Array(first.dropFirst(count)) + (named.isEmpty ? [] : projects.filter(ports.contains)))
     }
 
     /// R189, R191: the elements of `project` (all when nil) that match `query`, on the day of their latest version, newest

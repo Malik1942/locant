@@ -342,17 +342,17 @@ struct VersionPicture: View {
     }
 }
 
-/// R191: "All" and the projects by latest version, those past the fourth in a menu. A narrow window moves more into the
+/// R191: "All" and the projects by latest version, those past the fourth and bare ports in a menu. A narrow window moves more into the
 /// menu rather than squeezing the names.
 private struct ProjectFilter: View {
     @Bindable var model: LibraryModel
 
     var body: some View {
-        let projects = model.index.projects
-        if !projects.isEmpty {
+        if !model.index.elements.isEmpty {
             ViewThatFits(in: .horizontal) {
                 ForEach([4, 3, 2, 1, 0], id: \.self) { count in
-                    filter(shown: Array(projects.prefix(count)), more: Array(projects.dropFirst(count))).fixedSize()
+                    let projects = model.index.projectFilters(count)
+                    filter(shown: projects.shown, more: projects.more).fixedSize()
                 }
             }
         }
@@ -365,14 +365,13 @@ private struct ProjectFilter: View {
                 item(project, selected: model.project == project) { model.project = project }
             }
             if !more.isEmpty {
+                let chosen = model.project.flatMap { more.contains($0) ? $0 : nil }
                 Menu {
                     ForEach(more, id: \.self) { project in Button(project) { model.project = project } }
                 } label: {
-                    Text(more.contains(model.project ?? "") ? model.project ?? "More" : "More")
+                    label(chosen ?? "More", selected: chosen != nil, menu: true)
                 }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .padding(.horizontal, 12)
+                .libraryMenu()
             }
         }
         .padding(3)
@@ -380,15 +379,19 @@ private struct ProjectFilter: View {
     }
 
     private func item(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .lineLimit(1)
-                .padding(.horizontal, 14)
-                .frame(height: 28)
-                .background { if selected { Capsule().fill(LibraryTokens.surface) } }
-                .contentShape(Capsule())
+        Button(action: action) { label(title, selected: selected) }
+            .buttonStyle(.plain)
+    }
+
+    private func label(_ title: String, selected: Bool, menu: Bool = false) -> some View {
+        HStack(spacing: 5) {
+            Text(title).lineLimit(1)
+            if menu { Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)) }
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 14)
+        .frame(height: 28)
+        .background { if selected { Capsule().fill(LibraryTokens.surface) } }
+        .contentShape(Capsule())
     }
 }
 

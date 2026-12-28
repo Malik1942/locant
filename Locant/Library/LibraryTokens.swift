@@ -123,4 +123,7 @@ private struct HUDMaterial: NSViewRepresentable {
 
 extension View {
     func libraryGlass() -> some View { modifier(LibraryGlass()) }
+
+    /// A menu whose label is drawn as given, in the ink of the buttons beside it; the borderless style draws it grayer.
+    func libraryMenu() -> some View { menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize() }
 }

@@ -105,7 +105,8 @@ and 13 less than half of it. In the list and in the strip (`LibraryIndex.tile`):
 role. Never more than one line.
 
 **R191. Finding.** A project filter, "All" and then the projects by latest version, with those past the fourth in a
-menu. A project is the folder's name (R202). Search (⌘F) matches names, notes, pages, and source files; what does not
+menu. A project is the folder's name (R202). A page's port with no known project goes in the menu too, last, unless no
+project has a name. The menu says "More", or the project chosen in it, which then has the same capsule as any chosen one. Search (⌘F) matches names, notes, pages, and source files; what does not
 match leaves, and a day with nothing left leaves with it.
 
 **R192. The element page.**

@@ -62,12 +62,11 @@ struct ElementPage: View {
             Button("All Versions…") { model.export(element, element.versions) }
         } label: {
             Text("Export")
+                .padding(.horizontal, 16)
+                .frame(height: 32)
+                .contentShape(Capsule())
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .padding(.horizontal, 16)
-        .frame(height: 32)
+        .libraryMenu()
         .libraryGlass()
     }
 
