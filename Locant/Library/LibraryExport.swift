@@ -9,7 +9,8 @@ enum LibraryExport {
     /// The number and date above each picture.
     static let heading: CGFloat = 48
 
-    typealias Label = (number: String, date: String)
+    /// The number is nil for the one version of an element.
+    typealias Label = (number: String?, date: String)
     typealias Layout = (size: CGSize, column: CGFloat, cell: CGSize, pictures: [CGRect])
 
     /// The picture's size in points, the width of each version's column, the one cell every version is drawn in (the
@@ -23,9 +24,9 @@ enum LibraryExport {
         return (size, column, stage.cell, stage.pictures)
     }
 
-    /// The only words drawn: each version's number and date.
+    /// The only words drawn: each version's number and date. One version alone has no number, as on its page (R192).
     static func labels(_ versions: [LibraryIndex.Version], now: Date = .now, calendar: Calendar = .current, locale: Locale = .current) -> [Label] {
-        versions.map { ("\($0.number)", LibraryText.date($0.date, now: now, calendar: calendar, locale: locale)) }
+        versions.map { (versions.count > 1 ? "\($0.number)" : nil, LibraryText.date($0.date, now: now, calendar: calendar, locale: locale)) }
     }
 
     /// The heading's sizes: the number's and the date's.
@@ -36,7 +37,8 @@ enum LibraryExport {
         func width(_ text: String, _ size: CGFloat, _ weight: NSFont.Weight) -> CGFloat {
             (text as NSString).size(withAttributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: size, weight: weight)]).width
         }
-        return (width(label.number, numberSize, .semibold) + headingGap + width(label.date, dateSize, .regular)).rounded(.up)
+        let number = label.number.map { width($0, numberSize, .semibold) + headingGap } ?? 0
+        return (number + width(label.date, dateSize, .regular)).rounded(.up)
     }
 
     /// The PNG, or nil when it could not be drawn.
@@ -77,10 +79,12 @@ private struct ExportView: View {
             ForEach(versions.indices, id: \.self) { index in
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: LibraryExport.headingGap) {
-                        Text(labels[index].number)
-                            .font(LibraryTokens.display(LibraryExport.numberSize))
-                            .tracking(LibraryTokens.tracking(LibraryExport.numberSize))
-                            .foregroundStyle(index == versions.count - 1 ? LibraryTokens.blue : LibraryTokens.secondary)
+                        if let number = labels[index].number {
+                            Text(number)
+                                .font(LibraryTokens.display(LibraryExport.numberSize))
+                                .tracking(LibraryTokens.tracking(LibraryExport.numberSize))
+                                .foregroundStyle(index == versions.count - 1 ? LibraryTokens.blue : LibraryTokens.secondary)
+                        }
                         Text(labels[index].date).font(.system(size: LibraryExport.dateSize)).foregroundStyle(LibraryTokens.secondary)
                     }
                     .monospacedDigit()

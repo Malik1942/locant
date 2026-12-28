@@ -153,6 +153,20 @@ final class LibraryIndexTests: XCTestCase {
         XCTAssertEqual(index.elements.map(\.project), ["tearsheet", "tearsheet", "portfolio", "portfolio"])
     }
 
+    /// R192: the page says where the element is from, and what that is.
+    func testWhereAnElementIsFrom() throws {
+        func from(_ source: LibraryIndex.Source) throws -> [String] {
+            let element = try XCTUnwrap(build([source]).elements.first)
+            return [element.pageTitle, element.page]
+        }
+        let time = "2026-12-11T09:00:00-08:00"
+        XCTAssertEqual(try from(source("20261211-090000-aaaa", at: time, url: "http://localhost:5173/settings")), ["Page", "localhost:5173/settings"])
+        XCTAssertEqual(try from(source("20261211-090000-aaaa", at: time)), ["App", "Oryne"])
+        var simulator = source("20261211-090000-aaaa", at: time)
+        simulator.capture.source.simulator = SimulatorInfo(device: "iPhone 17 Pro", appBundleId: "com.malikzhang.oryne")
+        XCTAssertEqual(try from(simulator), ["Simulator", "iPhone 17 Pro"])
+    }
+
     func testTheProjectOfAnApp() {
         XCTAssertEqual(build([source("20261211-090000-aaaa", at: "2026-12-11T09:00:00-08:00")]).elements.first?.project, "Oryne")
     }
@@ -509,6 +523,13 @@ final class LibraryIndexTests: XCTestCase {
         XCTAssertTrue(try facts([nine, ten], joined: true).noteDates)
         let quiet = source("20261211-090000-aaaa", at: "2026-12-11T09:00:00-08:00", element: label, note: "")
         XCTAssertTrue(try facts([quiet, ten], joined: true).noteDates)
+    }
+
+    /// R193: Export asks what to save only when this comparison is not every version already.
+    func testExportOffersAChoiceOnlyWhenThereIsOne() {
+        XCTAssertTrue(LibraryIndex.Pick(picked: 1, count: 1).showsAll)
+        XCTAssertTrue(LibraryIndex.Pick(picked: 2, count: 2).showsAll)
+        XCTAssertFalse(LibraryIndex.Pick(picked: 3, count: 3).showsAll)
     }
 
     func testTheStageLevelsTheElementsTopLeftCorners() {

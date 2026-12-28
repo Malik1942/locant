@@ -339,8 +339,8 @@ final class LibraryWindow: NSObject, NSWindowDelegate {
                 guard let loaded = await LibraryPictures.shared.full(version.imagePath) else { return }
                 pictures.append((version, loaded.picture.image))
             }
-            let numbers = versions.map { "\($0.number)" }.joined(separator: "-")
-            LibraryExport.save(pictures, name: "\(element.name) \(numbers)", dark: dark, in: self?.window)
+            let numbers = versions.count > 1 ? " " + versions.map { "\($0.number)" }.joined(separator: "-") : ""
+            LibraryExport.save(pictures, name: element.name + numbers, dark: dark, in: self?.window)
         }
     }
 

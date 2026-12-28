@@ -41,6 +41,14 @@ final class LibraryExportTests: XCTestCase {
         XCTAssertEqual(LibraryExport.labels([a, b], calendar: Calendar.current).map(\.date).count, 2)
     }
 
+    /// One version is not one of several: its picture has its date and no number, as on the page (R192).
+    func testOneVersionHasNoNumber() {
+        let only = version(1, crop: Frame(x: 0, y: 0, w: 50, h: 20), frame: Frame(x: 0, y: 0, w: 50, h: 20))
+        let labels = LibraryExport.labels([only])
+        XCTAssertEqual(labels.map(\.number), [nil])
+        XCTAssertLessThan(LibraryExport.headingWidth(labels[0]), LibraryExport.headingWidth(("1", labels[0].date)))
+    }
+
     /// A small element's cell is narrower than its number and date, which then ran into the next one's.
     func testANarrowElementsColumnsAreAsWideAsTheirHeadings() throws {
         let a = version(1, crop: Frame(x: 0, y: 0, w: 50, h: 20), frame: Frame(x: 0, y: 0, w: 50, h: 20))

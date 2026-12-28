@@ -130,11 +130,14 @@ match leaves, and a day with nothing left leaves with it.
 - **The info column,** 288 pt. Its first line, level with the top row, says which element of the list this is, "Element 2 of
   79", counted among those the filter and the search leave, with ⌃ and ⌄ to the one above and below it there; ↑ and ↓ do the
   same, also when the column is hidden. With one element the line is empty. Until Dec 27 these were ‹ and › beside Library,
-  where they read as back and forward through the window's pages, or as paging the versions (Malik). Below it: the name, "6 versions", First, Latest, Source (a click opens the file where it is; one that opening would run, such as an app, an executable, or a script, is shown in Finder instead), and,
+  where they read as back and forward through the window's pages, or as paging the versions (Malik). Below it: the name, on two
+  lines at most, whole while the pointer rests on it (15 of 79 are longer, up to 295 characters), "6 versions", First, Latest, where
+  it is from as in the list's row (Page, Simulator, or App), Source (a click opens the file where it is; one that opening would run, such as an app, an executable, or a script, is shown in Finder instead), and,
   when the version recorded one, its code change ("3 files, +12 −4"); web captures record none today. Below, the notes, newest
   first, each with the number of the version it was written on. The column hides when the window is narrower than 960 pt.
 - **With one version** the page says each thing once. The date stands above the picture and nowhere else: no "1 version", First,
-  Latest, or strip, and no number or date beside a note made with it. When the name is the note's first line (R190), only the
+  Latest, or strip, no number over the picture, which numbered nothing, and no number or date beside a note made with it. Where it is
+  from shows here too: the list says that only of elements with versions. When the name is the note's first line (R190), only the
   note shows. The picture on the stage then drags out and has the context menu of R193, as a version in the strip does. Of
   Malik's 79 elements on Dec 27, 75 had one version, and the same time stood on their pages five times.
 
@@ -142,7 +145,8 @@ match leaves, and a day with nothing left leaves with it.
 - **Export** saves a PNG of either this comparison or all versions in a row, with numbers and dates, on the window's
   ground, at twice the size. Over an element narrower than its number and date, the column is as wide as those. It carries no Locant name or mark, and no notes: it goes into someone's own work.
   The button says "Export" with no ellipsis: it opens a menu. Its two items, which ask where to save, have one (Malik,
-  Dec 27: the ellipsis read as a word cut off).
+  Dec 27: the ellipsis read as a word cut off). With one version, or two, both items are the same picture: there is no menu, and
+  Export asks where to save at once. One version alone has its date over it and no number, as on its page.
 - A version dragged out of the window is its PNG file.
 - A version's context menu: Copy Image, Show in Finder, Move to Trash. ⌫ is Move to Trash, with undo. An after
   goes alone, and its entry, found by its picture's file and not its place, leaves the sidecar; a second ⌫ before the

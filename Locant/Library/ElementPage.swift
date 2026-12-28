@@ -40,7 +40,7 @@ struct ElementPage: View {
                 .frame(height: LibraryTokens.control)
                 .libraryGlass()
             Spacer()
-            exportMenu(element)
+            export(element)
             SettingsButton()
         }
         .padding(.leading, 94)
@@ -48,20 +48,25 @@ struct ElementPage: View {
         .frame(height: LibraryTokens.titleBar)
     }
 
-    /// R193: Export saves this comparison or every version in a row.
-    private func exportMenu(_ element: LibraryIndex.Element) -> some View {
-        Menu {
-            if let pick = model.pick {
-                Button("This Comparison…") { model.export(element, pick.sides.map { element.versions[$0 - 1] }) }
+    /// R193: Export saves this comparison or every version in a row, and asks which only when they differ.
+    private func export(_ element: LibraryIndex.Element) -> some View {
+        let label = Text("Export")
+            .padding(.horizontal, 16)
+            .frame(height: LibraryTokens.control)
+            .contentShape(Capsule())
+        return Group {
+            if let pick = model.pick, !pick.showsAll {
+                Menu {
+                    Button("This Comparison…") { model.export(element, pick.sides.map { element.versions[$0 - 1] }) }
+                    Button("All Versions…") { model.export(element, element.versions) }
+                } label: {
+                    label
+                }
+                .libraryMenu()
+            } else {
+                Button { model.export(element, element.versions) } label: { label }.buttonStyle(.plain)
             }
-            Button("All Versions…") { model.export(element, element.versions) }
-        } label: {
-            Text("Export")
-                .padding(.horizontal, 16)
-                .frame(height: LibraryTokens.control)
-                .contentShape(Capsule())
         }
-        .libraryMenu()
         .libraryGlass()
     }
 
@@ -216,10 +221,12 @@ private struct Stage: View {
 
     private func heading(_ version: LibraryIndex.Version) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text("\(version.number)")
-                .font(LibraryTokens.display(LibraryTokens.title))
-                .tracking(LibraryTokens.tracking(LibraryTokens.title))
-                .foregroundStyle(version.number == pick.picked ? LibraryTokens.blue : LibraryTokens.secondary)
+            if LibraryIndex.Facts(element).versions {
+                Text("\(version.number)")
+                    .font(LibraryTokens.display(LibraryTokens.title))
+                    .tracking(LibraryTokens.tracking(LibraryTokens.title))
+                    .foregroundStyle(version.number == pick.picked ? LibraryTokens.blue : LibraryTokens.secondary)
+            }
             Text(LibraryText.date(version.date)).font(LibraryTokens.small).foregroundStyle(LibraryTokens.secondary)
         }
         .monospacedDigit()
@@ -317,38 +324,38 @@ private struct InfoColumn: View {
     private var content: some View {
             let facts = LibraryIndex.Facts(element)
             let change = element.versions[pick.picked - 1].diffStat.flatMap(GitFacts.summaryLine(of:))
-            let rows = facts.versions || element.sourceLine != nil || change != nil
             return VStack(alignment: .leading, spacing: 0) {
                 if facts.name {
                     Text(element.name)
                         .font(LibraryTokens.display(LibraryTokens.elementName))
                         .tracking(LibraryTokens.tracking(LibraryTokens.elementName))
                         .lineLimit(2)
+                        // A name can be a picture's whole description: up to 295 characters in Malik's folder.
+                        .help(element.name)
                 }
                 if facts.versions {
                     Text(LibraryText.versions(element.versions.count))
                         .foregroundStyle(LibraryTokens.secondary)
                         .padding(.top, 2)
                 }
-                if rows {
-                    Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 8) {
-                        if facts.versions {
-                            row("First", LibraryText.date(element.first))
-                            row("Latest", LibraryText.date(element.latest))
-                        }
-                        if let line = element.sourceLine {
-                            GridRow {
-                                Text("Source").foregroundStyle(LibraryTokens.secondary)
-                                source(line)
-                            }
-                        }
-                        if let change { row("Change", change) }
+                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 20, verticalSpacing: 8) {
+                    if facts.versions {
+                        row("First", LibraryText.date(element.first))
+                        row("Latest", LibraryText.date(element.latest))
                     }
-                    .monospacedDigit()
-                    .padding(.top, facts.name ? 22 : 0)
+                    row(element.pageTitle, element.page)
+                    if let line = element.sourceLine {
+                        GridRow {
+                            Text("Source").foregroundStyle(LibraryTokens.secondary)
+                            source(line)
+                        }
+                    }
+                    if let change { row("Change", change) }
                 }
+                .monospacedDigit()
+                .padding(.top, facts.name ? 22 : 0)
                 if !element.notes.isEmpty {
-                    if facts.name || rows { hairline.padding(.vertical, 20) }
+                    hairline.padding(.vertical, 20)
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(element.notes.enumerated()), id: \.offset) { offset, note in
                             if offset > 0 { hairline.padding(.vertical, 14) }

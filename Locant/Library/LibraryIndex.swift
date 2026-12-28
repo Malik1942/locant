@@ -52,6 +52,8 @@ struct LibraryIndex: Sendable, Equatable {
         var name: String
         /// The latest capture's page, `localhost:5173/settings`; for an app, the app.
         var page: String
+        /// What `page` is: Page, Simulator, or App.
+        var pageTitle: String
         /// R191, R202: the folder's name, else the host and port, else the app.
         var project: String
         /// `project` is a page's host and port, as no project is known for it.
@@ -160,6 +162,7 @@ struct LibraryIndex: Sendable, Equatable {
             id: members.first!.source.capture.id,
             name: name(of: latest),
             page: page(of: latest),
+            pageTitle: latest.source.url != nil ? "Page" : latest.source.simulator != nil ? "Simulator" : "App",
             project: projectName(projects.last ?? nil, capture: latest),
             projectIsPort: latest.source.url.flatMap(ElementIdentity.hostAndPort).map { $0 == projects.last ?? nil } ?? false,
             sourceLine: line.map { "\(($0.file as NSString).lastPathComponent)\($0.line.map { ":\($0)" } ?? "")" },
@@ -313,6 +316,9 @@ extension LibraryIndex {
             return picked == 1 ? [picked, compared] : [compared, picked]
         }
 
+        /// They are every version: this comparison and all versions are one picture (R193).
+        var showsAll: Bool { sides.count == count }
+
         /// A click in the strip.
         mutating func pick(_ number: Int) {
             picked = min(max(number, 1), count)
@@ -333,7 +339,7 @@ extension LibraryIndex {
 
     /// R192: what an element's page says about it. With one version it says each thing once: the stage has its date.
     struct Facts: Equatable {
-        /// How many versions, First and Latest, the strip, and a number beside each note.
+        /// How many versions, First and Latest, the strip, and a number over each picture and beside each note.
         var versions: Bool
         /// Not when the name is the note's first line (R190): the note says it, whole.
         var name: Bool
