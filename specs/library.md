@@ -108,8 +108,10 @@ role. Never more than one line.
 
 **R191. Finding.** A project filter, "All" and then the projects by latest version, with those past the fourth in a
 menu. A project is the folder's name (R202). A page's port with no known project goes in the menu too, last, unless no
-project has a name. The menu says "More", or the project chosen in it, which then has the same capsule as any chosen one. Search (⌘F) matches names, notes, pages, and source files; what does not
-match leaves, and a day with nothing left leaves with it.
+project has a name. The menu says "More", or the project chosen in it, which then has the same capsule as any chosen one. The
+filter starts where the list's pictures do, 160 pt from the window's edge. Search (⌘F) matches names, notes, pages, and source files; what does not
+match leaves, and a day with nothing left leaves with it. With words in it the field ends with a clear button: Esc clears it
+only while it has the focus, and a search stays while an element is open.
 
 **R192. The element page.**
 - **Top:** Library (back), Export, and Settings (R188).

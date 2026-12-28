@@ -59,6 +59,10 @@ enum LibraryTokens {
     static let infoColumnMinimumWindow: CGFloat = 960
     static let railWidth: CGFloat = 120
     static let railDot: CGFloat = 7
+    /// The rail's hairline and the ground on both sides of it.
+    static let railGap: CGFloat = 40
+    /// Where the list's pictures start, and the project filter above them.
+    static let listLeading: CGFloat = railWidth + railGap
     static let pictureRadius: CGFloat = 8
     /// A small picture's corners: less on a lower one, which would look like a button.
     static func radius(_ height: CGFloat) -> CGFloat { min(max(height * 0.12, 3), pictureRadius) }

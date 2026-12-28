@@ -72,11 +72,14 @@ struct LibraryList: View {
     }
 
     private var top: some View {
-        HStack(spacing: 16) {
+        let leading: CGFloat = 76, gap: CGFloat = 16
+        return HStack(spacing: gap) {
             Text("Library")
                 .font(LibraryTokens.display(LibraryTokens.title))
                 .tracking(LibraryTokens.tracking(LibraryTokens.title))
-                .padding(.trailing, 8)
+                .fixedSize()
+                // The filter starts where the pictures under it do.
+                .frame(width: LibraryTokens.listLeading - leading - gap, alignment: .leading)
             ProjectFilter(model: model)
             Spacer(minLength: 16)
             HStack(spacing: 6) {
@@ -85,6 +88,19 @@ struct LibraryList: View {
                     .textFieldStyle(.plain)
                     .focused($searching)
                     .onExitCommand { model.query = ""; searching = false }
+                // R191: Esc clears it only while it has the focus, and a search stays while an element is open.
+                if !model.query.isEmpty {
+                    Button { model.query = "" } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(LibraryTokens.secondary)
+                            .frame(width: 20, height: LibraryTokens.control)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.trailing, -4)
+                    .help("Clear")
+                    .accessibilityLabel("Clear search")
+                }
             }
             .padding(.horizontal, 14)
             .frame(minWidth: 150, maxWidth: 260, minHeight: LibraryTokens.control, maxHeight: LibraryTokens.control)
@@ -93,7 +109,7 @@ struct LibraryList: View {
             .background { Button("Search") { searching = true }.keyboardShortcut("f").hidden() }
             SettingsButton()
         }
-        .padding(.leading, 76)
+        .padding(.leading, leading)
         .padding(.trailing, 24)
         .padding(.top, LibraryTokens.titleBar)
         .padding(.bottom, 12)
@@ -108,7 +124,7 @@ private struct RailLine: View {
         Rectangle()
             .fill(contrast == .increased ? LibraryTokens.ink : LibraryTokens.hairline)
             .frame(width: 1)
-            .padding(.leading, LibraryTokens.railWidth + 19.5)
+            .padding(.leading, LibraryTokens.railWidth + (LibraryTokens.railGap - 1) / 2)
             .frame(maxHeight: .infinity)
     }
 }
@@ -131,7 +147,7 @@ private struct DayView: View {
                 .fill(LibraryTokens.ink)
                 .frame(width: LibraryTokens.railDot, height: LibraryTokens.railDot)
                 .padding(.top, 4.5)
-                .padding(.horizontal, (40 - LibraryTokens.railDot) / 2)
+                .padding(.horizontal, (LibraryTokens.railGap - LibraryTokens.railDot) / 2)
             VStack(alignment: .leading, spacing: 28) {
                 ForEach(day.rows) { element in
                     ElementRow(element: element, rowDay: day.date, model: model, pointer: pointer, corners: corners)
