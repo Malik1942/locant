@@ -573,6 +573,31 @@ final class LibraryIndexTests: XCTestCase {
         XCTAssertEqual(kept(3, nil, of: "abc", in: "abcd"), "bc c picked", "none was chosen, so it is the one before still")
     }
 
+    /// R192: the stage reads ahead what one key would bring: → and ←, then D and A.
+    func testThePicturesOneKeyAwayAreReadAhead() throws {
+        // Newest first: "a" with one version, "b" with four, "c" with three.
+        func element(_ name: String, _ count: Int, _ day: Int) -> [LibraryIndex.Source] {
+            [source("202612\(day)-090000-\(name)", at: "2026-12-\(day)T09:00:00-08:00", element: self.element(label: name, identifier: name),
+                    iterations: (1..<max(count, 1)).map { n in
+                        Iteration(capturedAt: "2026-12-\(day)T1\(n):00:00-08:00", imagePath: "/c/\(name)\(n + 1).png", gitBefore: nil, gitAfter: nil, diffStat: nil, files: [],
+                                  frame: Frame(x: 10, y: 10, w: 80, h: 30), match: .identifier, crop: Frame(x: 0, y: 0, w: 100, h: 50))
+                    })]
+        }
+        let index = build(element("a", 1, 13) + element("b", 4, 12) + element("c", 3, 11))
+        XCTAssertEqual(index.elements.map(\.versions.count), [1, 4, 3])
+        func ahead(_ at: Int, _ pick: LibraryIndex.Pick) -> [String] {
+            let element = index.elements[at]
+            return index.ahead(of: element, pick: pick, place: index.place(of: element.id, project: nil, query: ""))
+                .map { version in version.kind == .capture ? "\(version.captureID.last!)1" : String(version.imagePath.dropFirst(3).dropLast(4)) }
+        }
+        var middle = LibraryIndex.Pick(picked: 3, count: 4)
+        XCTAssertEqual(ahead(1, middle), ["b3", "b4", "b1", "b2", "c1", "c2", "a1", "c2", "c3"], "→, ←, → past its last, ← past its first, D")
+        middle.select(2)
+        XCTAssertEqual(Array(ahead(1, middle).prefix(4)), ["b4", "b3", "b1", "b3"], "the arrows move the compared one")
+        XCTAssertEqual(ahead(0, LibraryIndex.Pick(picked: 1, count: 1)), ["a1", "a1", "b1", "b2", "b3", "b4"], "none before the first")
+        XCTAssertEqual(ahead(2, LibraryIndex.Pick(picked: 3, count: 3)), ["c2", "c3", "c1", "c2", "b3", "b4"], "or after the last")
+    }
+
     /// R192: with one version the page says each thing once.
     func testOneVersionSaysEachThingOnce() throws {
         let label = element(), bare = element(label: nil, identifier: nil)

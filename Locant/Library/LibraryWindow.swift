@@ -125,23 +125,24 @@ actor LibraryPictures {
         let image: CGImage
     }
 
-    /// A small picture and the full size of the file it came from, in pixels.
-    typealias Small = (picture: Picture, pixels: CGSize)
+    /// A picture and the full size of the file it came from, in pixels.
+    typealias Decoded = (picture: Picture, pixels: CGSize)
 
-    private let make: @Sendable (String) -> Small?
-    private var small: [String: Small] = [:]
-    private var making: [String: Task<Small?, Never>] = [:]
+    private let make: @Sendable (String) -> Decoded?
+    private var small: [String: Decoded] = [:]
+    private var making: [String: Task<Decoded?, Never>] = [:]
+    private var reading: [String: Task<Decoded?, Never>] = [:]
     private var decoding = 0
     private var waiting: [CheckedContinuation<Void, Never>] = []
 
-    init(make: @escaping @Sendable (String) -> Small? = LibraryPictures.decode) {
+    init(make: @escaping @Sendable (String) -> Decoded? = LibraryPictures.decode) {
         self.make = make
     }
 
     /// The picture at `path`, at most 720 pixels on its longer side, and its full size in pixels. R257: pictures decode off
     /// this actor, `together` at a time, so the first screen's arrive together; one asked for again while it decodes waits
     /// for that decode, and one kept is not decoded again.
-    func thumbnail(_ path: String) async -> Small? {
+    func thumbnail(_ path: String) async -> Decoded? {
         if let kept = small[path] { return kept }
         if let pending = making[path] { return await pending.value }
         let pending = Task { await decoded(path) }
@@ -152,20 +153,24 @@ actor LibraryPictures {
         return made
     }
 
-    private func decoded(_ path: String) async -> Small? {
+    private func decoded(_ path: String) async -> Decoded? {
         while decoding >= Self.together { await withCheckedContinuation { waiting.append($0) } }
         decoding += 1
         let make = make
-        // ImageIO's decode is long, blocking work: it runs on a GCD thread, not on the cooperative pool.
-        let made = await withCheckedContinuation { (done: CheckedContinuation<Small?, Never>) in
-            DispatchQueue.global(qos: .userInitiated).async { done.resume(returning: make(path)) }
-        }
+        let made = await Self.aside { make(path) }
         decoding -= 1
         if !waiting.isEmpty { waiting.removeFirst().resume() }
         return made
     }
 
-    nonisolated static func decode(_ path: String) -> Small? {
+    /// ImageIO's decode is long, blocking work: it runs on a GCD thread, not on the cooperative pool.
+    private static func aside<Made: Sendable>(_ work: @escaping @Sendable () -> Made) async -> Made {
+        await withCheckedContinuation { done in
+            DispatchQueue.global(qos: .userInitiated).async { done.resume(returning: work()) }
+        }
+    }
+
+    nonisolated static func decode(_ path: String) -> Decoded? {
         guard let source = CGImageSourceCreateWithURL(URL(filePath: path) as CFURL, nil),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = properties[kCGImagePropertyPixelWidth] as? Int, let height = properties[kCGImagePropertyPixelHeight] as? Int
@@ -176,10 +181,21 @@ actor LibraryPictures {
         return (Picture(image: image), CGSize(width: width, height: height))
     }
 
-    /// The picture at `path` whole, for the stage.
-    func full(_ path: String) -> (picture: Picture, pixels: CGSize)? {
-        guard let image = Pictures.image(at: path) else { return nil }
-        return (Picture(image: image), CGSize(width: image.width, height: image.height))
+    /// The picture at `path` whole, for the stage and Export, decoded here and not when it is first drawn, which is on the
+    /// main thread. One asked for again while it decodes waits for that decode; none is kept.
+    func full(_ path: String) async -> Decoded? {
+        let pending = reading[path] ?? Task {
+            await Self.aside {
+                guard let source = CGImageSourceCreateWithURL(URL(filePath: path) as CFURL, nil),
+                      let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+                else { return nil }
+                return (Picture(image: image), CGSize(width: image.width, height: image.height))
+            }
+        }
+        reading[path] = pending
+        let made = await pending.value
+        reading[path] = nil
+        return made
     }
 }
 

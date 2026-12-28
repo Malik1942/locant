@@ -399,6 +399,44 @@ final class LibraryWindowTests: XCTestCase {
         await settle(window, times: 1)
     }
 
+    /// R192: the stage keeps its picture until the next one is read. Paging Malik's elements it was empty after 8 steps of 24,
+    /// for 19 to 69 ms (Dec 28, 2026). A picture that cannot be read leaves it empty, not with another element's.
+    @MainActor
+    func testTheStageKeepsItsPictureUntilTheNextIsRead() async throws {
+        let sizes = [CGSize(width: 400, height: 200), CGSize(width: 200, height: 400), CGSize(width: 300, height: 300)]
+        // A day each, and an element between any two of them, so that none is one step from another.
+        let folder = try captures((1...5).map { day in capture("Card \(day)", at: "2026-11-0\(day)T09:00:00-08:00", size: day.isMultiple(of: 2) ? CGSize(width: 90, height: 90) : sizes[day / 2]) })
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (model, window) = try await library(folder)
+        window.alphaValue = 0
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+        func element(_ day: Int) throws -> LibraryIndex.Element { try XCTUnwrap(model.index.elements.first { $0.name == "Card \(day)" }) }
+        /// What is on the stage at each of the next moments.
+        func stages() async -> [[CGSize]] {
+            var seen: [[CGSize]] = []
+            for _ in 0..<60 {
+                window.contentView?.layoutSubtreeIfNeeded()
+                seen.append(pictures(window))
+                try? await Task.sleep(for: .milliseconds(5))
+            }
+            return seen
+        }
+        model.open(try element(1))
+        await settle(window)
+        XCTAssertEqual(pictures(window), [sizes[0]])
+        model.open(try element(3))
+        let paged = await stages()
+        XCTAssertEqual(paged.filter { $0 != [sizes[0]] && $0 != [sizes[1]] }.count, 0, "one of the two at every moment")
+        XCTAssertEqual(paged.last, [sizes[1]])
+
+        try FileManager.default.removeItem(at: folder.appending(path: "locant-2026-11-05.png"))
+        model.open(try element(5))
+        _ = await stages()
+        await settle(window)
+        XCTAssertEqual(pictures(window), [])
+    }
+
     /// R192: another element opens at its own size, not at the zoom left by the one before it.
     @MainActor
     func testTheZoomIsForOneElement() throws {
@@ -459,6 +497,15 @@ final class LibraryWindowTests: XCTestCase {
         return window.contentView.map(inside) ?? []
     }
 
+    /// The sizes of the pictures drawn larger than a small one, in points: the stage's.
+    @MainActor
+    private func pictures(_ window: NSWindow) -> [CGSize] {
+        func inside(_ layer: CALayer) -> [CGSize] {
+            (layer.contents != nil && min(layer.bounds.width, layer.bounds.height) > 150 ? [layer.bounds.size] : []) + (layer.sublayers ?? []).flatMap(inside)
+        }
+        return window.contentView?.layer.map(inside) ?? []
+    }
+
     /// How much more there is than fits.
     @MainActor
     private func overflow(_ scroller: NSScrollView) -> CGSize {
@@ -466,14 +513,14 @@ final class LibraryWindowTests: XCTestCase {
         return CGSize(width: content.width - view.width, height: content.height - view.height)
     }
 
-    /// A capture of an element of an app, 400 by 300 pt, named by its label.
-    private func capture(_ label: String, at time: String, id: String? = nil) -> Capture {
-        let id = id ?? String(time.prefix(10)), area = Frame(x: 0, y: 0, w: 400, h: 300)
+    /// A capture of an element of an app, named by its label.
+    private func capture(_ label: String, at time: String, id: String? = nil, size: CGSize = CGSize(width: 400, height: 300)) -> Capture {
+        let id = id ?? String(time.prefix(10)), area = Frame(x: 0, y: 0, w: size.width, h: size.height)
         return Capture(
-            id: id, createdAt: time, mode: .fix, image: ImageInfo(path: "locant-\(id).png", widthPt: 400, heightPt: 300, scale: 2, crop: area),
+            id: id, createdAt: time, mode: .fix, image: ImageInfo(path: "locant-\(id).png", widthPt: size.width, heightPt: size.height, scale: 2, crop: area),
             source: SourceInfo(app: AppInfo(bundleId: "com.example.cards", name: "Cards"), window: nil, url: nil, simulator: nil, projectRoot: nil),
             element: ResolvedElement(role: "button", rawRole: "AXButton", label: label, identifier: label, identifierSource: .declared, value: nil,
-                                     frame: Frame(x: 40, y: 40, w: 320, h: 220), path: []),
+                                     frame: Frame(x: 40, y: 40, w: size.width - 80, h: size.height - 80), path: []),
             note: "rounder"
         )
     }
@@ -487,10 +534,11 @@ final class LibraryWindowTests: XCTestCase {
             var item = item
             let picture = folder.appending(path: item.image.path)
             item.image.path = picture.path(percentEncoded: false)
-            let context = try XCTUnwrap(CGContext(data: nil, width: 800, height: 600, bitsPerComponent: 8, bytesPerRow: 0,
+            let pixels = CGSize(width: item.image.widthPt * 2, height: item.image.heightPt * 2)
+            let context = try XCTUnwrap(CGContext(data: nil, width: Int(pixels.width), height: Int(pixels.height), bitsPerComponent: 8, bytesPerRow: 0,
                                                   space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
             context.setFillColor(CGColor(gray: 0.1 + 0.2 * Double((there + index) % 5), alpha: 1))
-            context.fill(CGRect(x: 0, y: 0, width: 800, height: 600))
+            context.fill(CGRect(origin: .zero, size: pixels))
             let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(picture as CFURL, "public.png" as CFString, 1, nil))
             CGImageDestinationAddImage(destination, try XCTUnwrap(context.makeImage()), nil)
             XCTAssertTrue(CGImageDestinationFinalize(destination))
@@ -507,7 +555,7 @@ private final class Gauge: @unchecked Sendable {
     private(set) var most = 0
     private(set) var decoded = 0
 
-    func decode() -> LibraryPictures.Small? {
+    func decode() -> LibraryPictures.Decoded? {
         lock.withLock { now += 1; decoded += 1; most = max(most, now) }
         Thread.sleep(forTimeInterval: 0.05)
         lock.withLock { now -= 1 }

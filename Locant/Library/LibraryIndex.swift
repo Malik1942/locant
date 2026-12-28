@@ -372,6 +372,21 @@ extension LibraryIndex {
         }
     }
 
+    /// R192: the versions one key would bring to the stage, for their pictures to be read before: → and ←, inside the element
+    /// and past its ends, then D and A.
+    func ahead(of element: Element, pick: Pick, place: Place?) -> [Version] {
+        func shown(_ element: Element, _ pick: Pick) -> [Version] { pick.sides.map { element.versions[$0 - 1] } }
+        func moved(_ step: Int) -> [Version] {
+            var pick = pick
+            pick.move(by: step)
+            return shown(element, pick)
+        }
+        func opened(_ id: String?, version: Int? = nil) -> [Version] {
+            elements.first { $0.id == id }.map { shown($0, Pick(picked: version ?? $0.versions.count, count: $0.versions.count)) } ?? []
+        }
+        return moved(1) + moved(-1) + opened(place?.next, version: 1) + opened(place?.previous) + opened(place?.next)
+    }
+
     /// R192: what an element's page says about it. With one version it says each thing once: the stage has its date.
     struct Facts: Equatable {
         /// How many versions, First and Latest, the strip, and a number over each picture and beside each note.

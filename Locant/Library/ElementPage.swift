@@ -14,7 +14,7 @@ struct ElementPage: View {
                 HStack(spacing: 0) {
                     VStack(spacing: 0) {
                         top(element)
-                        Stage(element: element, pick: pick, model: model)
+                        Stage(scene: .init(element: element, pick: pick, zoom: model.zoom), model: model)
                         if LibraryIndex.Facts(element).versions {
                             ModePicker(mode: $model.mode).padding(.bottom, 18)
                             strip(element, pick: pick)
@@ -126,12 +126,60 @@ struct ElementPage: View {
     }
 }
 
-/// R192: the stage compares two versions, drawn at one scale with the elements' top left corners level.
+/// R192: the stage. It reads the pictures it needs, then the ones a key would bring, and lets the others go. Until the
+/// next ones are read it keeps what it drew last, for up to 0.3 s: an empty stage between two elements is a flash.
 private struct Stage: View {
-    let element: LibraryIndex.Element
-    let pick: LibraryIndex.Pick
-    @Bindable var model: LibraryModel
-    @State private var pictures: [String: (image: NSImage, pixels: CGSize)] = [:]
+    let scene: Scene
+    let model: LibraryModel
+    @State private var pictures: [String: Comparison.Picture] = [:]
+    @State private var last: Scene?
+
+    /// What the stage shows of an element.
+    struct Scene: Equatable {
+        var element: LibraryIndex.Element
+        var pick: LibraryIndex.Pick
+        var zoom: Double
+
+        /// The versions on the stage, left to right.
+        var versions: [LibraryIndex.Version] { pick.sides.map { element.versions[$0 - 1] } }
+        var paths: [String] { versions.map(\.imagePath) }
+    }
+
+    var body: some View {
+        let ready = scene.paths.allSatisfy { pictures[$0] != nil }
+        ZStack {
+            Color.clear
+            if let drawn = ready ? scene : last {
+                Comparison(scene: drawn, pictures: pictures, model: model)
+            }
+        }
+        .allowsHitTesting(ready)
+        .onChange(of: ready ? scene : nil, initial: true) { _, drawn in
+            if let drawn { last = drawn }
+        }
+        .task(id: scene) {
+            let near = scene.paths + model.index.ahead(of: scene.element, pick: scene.pick, place: model.place).map(\.imagePath)
+            pictures = pictures.filter { near.contains($0.key) || last?.paths.contains($0.key) == true }
+            for path in near where pictures[path] == nil && !Task.isCancelled {
+                if let loaded = await LibraryPictures.shared.full(path) {
+                    pictures[path] = (NSImage(cgImage: loaded.picture.image, size: .zero), loaded.pixels)
+                }
+            }
+        }
+        .task(id: ready ? nil : scene) {
+            guard !ready, (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
+            last = nil
+        }
+    }
+}
+
+/// R192: the stage's pictures: two versions drawn at one scale with the elements' top left corners level, or the one there is.
+private struct Comparison: View {
+    typealias Picture = (image: NSImage, pixels: CGSize)
+
+    let scene: Stage.Scene
+    let pictures: [String: Picture]
+    let model: LibraryModel
     @State private var line = SlideLine()
     @State private var pinch: CGFloat = 1
     /// Side by side, zoomed: the place both sides show.
@@ -140,16 +188,13 @@ private struct Stage: View {
     @Environment(\.displayScale) private var display
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// The versions on the stage, left to right.
-    private var shown: [LibraryIndex.Version] { pick.sides.map { element.versions[$0 - 1] } }
+    private var element: LibraryIndex.Element { scene.element }
+    private var pick: LibraryIndex.Pick { scene.pick }
 
     var body: some View {
         GeometryReader { geometry in
-            let ready = shown.allSatisfy { pictures[$0.imagePath] != nil }
             ZStack {
-                if ready {
-                    canvas(shown, in: geometry.size)
-                }
+                canvas(scene.versions, in: geometry.size)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
             .contentShape(Rectangle())
@@ -157,13 +202,6 @@ private struct Stage: View {
                 model.zoom = min(max(model.zoom * value.magnification, 0.5), 4)
                 pinch = 1
             })
-        }
-        .task(id: shown.map(\.imagePath)) {
-            for version in shown where pictures[version.imagePath] == nil {
-                if let loaded = await LibraryPictures.shared.full(version.imagePath) {
-                    pictures[version.imagePath] = (NSImage(cgImage: loaded.picture.image, size: .zero), loaded.pixels)
-                }
-            }
         }
     }
 
@@ -177,7 +215,7 @@ private struct Stage: View {
         let gap: CGFloat = 32
         let available = CGSize(width: (size.width - 2 * LibraryTokens.stageMargin - gap * (columns - 1)) / columns, height: size.height - header - 24)
         // One scale for both, then the zoom.
-        let scale = LibraryIndex.stageScale(sized, cell: layout.cell, in: available, display: display) * model.zoom * pinch
+        let scale = LibraryIndex.stageScale(sized, cell: layout.cell, in: available, display: display) * scene.zoom * pinch
         let cell = CGSize(width: layout.cell.width * scale, height: layout.cell.height * scale)
         // What shows of the cell: zoomed in, it stops at the margins and scrolls.
         let view = CGSize(width: min(cell.width, available.width), height: min(cell.height, available.height))
@@ -242,7 +280,7 @@ private struct Stage: View {
                 placed(version, rect: rect, scale: scale)
                     .frame(width: cell.width, height: cell.height, alignment: .topLeading)
             }
-            .scrollDisabled(model.zoom * pinch <= 1)
+            .scrollDisabled(scene.zoom * pinch <= 1)
             .frame(maxWidth: view.width, maxHeight: view.height)
             .clipShape(RoundedRectangle(cornerRadius: LibraryTokens.pictureRadius))
         }
