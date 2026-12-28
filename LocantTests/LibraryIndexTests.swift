@@ -221,11 +221,16 @@ final class LibraryIndexTests: XCTestCase {
         let index = threeElements
         let order = index.ordered(project: nil, query: "", calendar: pacific).map(\.name)
         XCTAssertEqual(order, ["Malik Zhang", "Projects", "Resurfacing"])
-        let first = index.elements.first { $0.name == "Malik Zhang" }!.id
-        let last = index.elements.first { $0.name == "Resurfacing" }!.id
-        XCTAssertEqual(index.neighbors(of: first, project: nil, query: "", calendar: pacific).previous, nil)
-        XCTAssertEqual(index.neighbors(of: first, project: nil, query: "", calendar: pacific).next.flatMap { id in index.elements.first { $0.id == id }?.name }, "Projects")
-        XCTAssertEqual(index.neighbors(of: last, project: nil, query: "", calendar: pacific).next, nil)
+        let ids = order.map { name in index.elements.first { $0.name == name }!.id }
+        func place(_ id: String, project: String? = nil, query: String = "") -> LibraryIndex.Place? {
+            index.place(of: id, project: project, query: query, calendar: pacific)
+        }
+        XCTAssertEqual(place(ids[0]), .init(number: 1, count: 3, previous: nil, next: ids[1]))
+        XCTAssertEqual(place(ids[1]), .init(number: 2, count: 3, previous: ids[0], next: ids[2]))
+        XCTAssertEqual(place(ids[2]), .init(number: 3, count: 3, previous: ids[1], next: nil))
+        XCTAssertEqual(place(ids[2], query: "resurf"), .init(number: 1, count: 1, previous: nil, next: nil), "among those that match")
+        XCTAssertNil(place(ids[0], query: "resurf"), "one the list does not show has no place in it")
+        XCTAssertEqual(LibraryText.place(2, of: 3), "Element 2 of 3")
     }
 
     func testProjectsPastTheFourthGoInAMenu() {

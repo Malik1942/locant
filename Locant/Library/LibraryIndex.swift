@@ -266,16 +266,23 @@ extension LibraryIndex {
         return days
     }
 
-    /// The list's order, which ‹ and › follow (R192): day by day, its rows, then its singles.
+    /// The list's order, which the element page follows (R192): day by day, its rows, then its singles.
     func ordered(project: String?, query: String, calendar: Calendar = .current) -> [Element] {
         days(project: project, query: query, calendar: calendar).flatMap { $0.rows + $0.singles }
     }
 
-    /// The elements before and after `id` in the list's order.
-    func neighbors(of id: String, project: String?, query: String, calendar: Calendar = .current) -> (previous: String?, next: String?) {
+    /// R192: where an element stands among those the list shows, and the ones beside it.
+    struct Place: Equatable {
+        var number: Int
+        var count: Int
+        var previous: String?
+        var next: String?
+    }
+
+    func place(of id: String, project: String?, query: String, calendar: Calendar = .current) -> Place? {
         let order = ordered(project: project, query: query, calendar: calendar).map(\.id)
-        guard let at = order.firstIndex(of: id) else { return (nil, nil) }
-        return (at > 0 ? order[at - 1] : nil, at + 1 < order.count ? order[at + 1] : nil)
+        guard let at = order.firstIndex(of: id) else { return nil }
+        return Place(number: at + 1, count: order.count, previous: at > 0 ? order[at - 1] : nil, next: at + 1 < order.count ? order[at + 1] : nil)
     }
 }
 
@@ -464,6 +471,7 @@ enum LibraryText {
         return format(day, sameYear ? "MMM d" : "MMM d, yyyy", calendar)
     }
 
+    static func place(_ number: Int, of count: Int) -> String { "Element \(number) of \(count)" }
     static func elements(_ count: Int) -> String { count == 1 ? "1 element" : "\(count) elements" }
     static func versions(_ count: Int) -> String { count == 1 ? "1 version" : "\(count) versions" }
     static func singles(_ count: Int) -> String { "\(count) with one version" }

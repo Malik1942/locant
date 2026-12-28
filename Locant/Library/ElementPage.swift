@@ -23,7 +23,7 @@ struct ElementPage: View {
                     .background(LibraryTokens.ground)
                     // R192: the column hides when the window is narrower than 960 pt.
                     if geometry.size.width >= LibraryTokens.infoColumnMinimumWindow {
-                        InfoColumn(element: element, pick: pick)
+                        InfoColumn(element: element, pick: pick, model: model)
                             .frame(width: LibraryTokens.infoColumn)
                     }
                 }
@@ -39,11 +39,6 @@ struct ElementPage: View {
                 .padding(.horizontal, 16)
                 .frame(height: LibraryTokens.control)
                 .libraryGlass()
-            HStack(spacing: 0) {
-                arrow("chevron.left", label: "Previous element", to: model.neighbor(-1))
-                arrow("chevron.right", label: "Next element", to: model.neighbor(1))
-            }
-            .libraryGlass()
             Spacer()
             exportMenu(element)
             SettingsButton()
@@ -68,16 +63,6 @@ struct ElementPage: View {
         }
         .libraryMenu()
         .libraryGlass()
-    }
-
-    private func arrow(_ symbol: String, label: String, to element: LibraryIndex.Element?) -> some View {
-        Button { if let element { model.open(element) } } label: {
-            Image(systemName: symbol).frame(width: 34, height: LibraryTokens.control).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(element == nil)
-        .opacity(element == nil ? 0.35 : 1)
-        .accessibilityLabel(label)
     }
 
     /// R192: the strip holds every version. A click picks one, ⌥-click the one to compare it with.
@@ -114,11 +99,13 @@ struct ElementPage: View {
         .padding(.bottom, 22)
     }
 
-    /// R192: ← and → move the picked one; Esc goes back to the list.
+    /// R192: ← and → move the picked version, ↑ and ↓ go to the element before or after; Esc goes back to the list.
     private func keys(_ element: LibraryIndex.Element) -> some View {
         Group {
             Button("") { model.updatePick { $0.move(by: -1) } }.keyboardShortcut(.leftArrow, modifiers: [])
             Button("") { model.updatePick { $0.move(by: 1) } }.keyboardShortcut(.rightArrow, modifiers: [])
+            Button("") { model.open(id: model.place?.previous) }.keyboardShortcut(.upArrow, modifiers: [])
+            Button("") { model.open(id: model.place?.next) }.keyboardShortcut(.downArrow, modifiers: [])
             Button("") { model.back() }.keyboardShortcut(.cancelAction)
             // R193: ⌫ is Move to Trash for the picked version.
             Button("") { if let pick = model.pick { model.trash(element, element.versions[pick.picked - 1]) } }
@@ -282,14 +269,49 @@ private struct ModePicker: View {
 private struct InfoColumn: View {
     let element: LibraryIndex.Element
     let pick: LibraryIndex.Pick
+    let model: LibraryModel
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             LibraryTokens.surface
-            ScrollView(.vertical) { content }
+            VStack(spacing: 0) {
+                paging.frame(height: LibraryTokens.titleBar)
+                ScrollView(.vertical) { content }
+            }
         }
         .overlay(alignment: .leading) { Rectangle().fill(contrast == .increased ? LibraryTokens.ink : LibraryTokens.hairline).frame(width: 1) }
+    }
+
+    /// R192: which element of the list this is, and the ones above and below it there. The versions are paged in the strip.
+    @ViewBuilder private var paging: some View {
+        HStack(spacing: 0) {
+            if let place = model.place, place.count > 1 {
+                Text(LibraryText.place(place.number, of: place.count))
+                    .font(LibraryTokens.small)
+                    .monospacedDigit()
+                    .foregroundStyle(LibraryTokens.secondary)
+                Spacer()
+                chevron("chevron.up", label: "Previous element", to: place.previous)
+                chevron("chevron.down", label: "Next element", to: place.next)
+            }
+        }
+        .padding(.leading, 22)
+        .padding(.trailing, 14)
+    }
+
+    private func chevron(_ symbol: String, label: String, to id: String?) -> some View {
+        Button { model.open(id: id) } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .medium))
+                .frame(width: LibraryTokens.choice, height: LibraryTokens.choice)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(id == nil)
+        .opacity(id == nil ? 0.35 : 1)
+        .help(label)
+        .accessibilityLabel(label)
     }
 
     private var content: some View {
@@ -351,7 +373,6 @@ private struct InfoColumn: View {
             }
             .font(LibraryTokens.body)
             .padding(.horizontal, 22)
-            .padding(.top, LibraryTokens.titleBar)
             .padding(.bottom, 24)
             .frame(maxWidth: .infinity, alignment: .leading)
     }

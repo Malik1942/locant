@@ -85,12 +85,14 @@ final class LibraryModel {
 
     func back() { page = .list }
 
-    /// R192: ‹ and › go to the element before or after this one in the list's order.
-    func neighbor(_ step: Int) -> LibraryIndex.Element? {
-        guard let element else { return nil }
-        let near = index.neighbors(of: element.id, project: project, query: query)
-        guard let id = step < 0 ? near.previous : near.next else { return nil }
-        return index.elements.first { $0.id == id }
+    /// R192: where the open element stands in the list as it is filtered.
+    var place: LibraryIndex.Place? {
+        element.flatMap { index.place(of: $0.id, project: project, query: query) }
+    }
+
+    /// R192: opens another element of the list from the element page.
+    func open(id: String?) {
+        if let element = index.elements.first(where: { $0.id == id }) { open(element) }
     }
 
     func updatePick(_ change: (inout LibraryIndex.Pick) -> Void) {

@@ -110,7 +110,7 @@ project has a name. The menu says "More", or the project chosen in it, which the
 match leaves, and a day with nothing left leaves with it.
 
 **R192. The element page.**
-- **Top:** Library (back), ‹ and › to the next element in the list's order, Export, and Settings (R188).
+- **Top:** Library (back), Export, and Settings (R188).
 - **The stage** compares two versions. The picked one is on the right. The one before it is on the left until another
   is chosen. The first has none before it: it is compared with the second and stays on the left, so ← from the second moves
   the blue and no picture. Each has its number and its date above it. Both are drawn at one scale with the elements' top left corners
@@ -125,7 +125,10 @@ match leaves, and a day with nothing left leaves with it.
   one version the stage shows it alone and the modes are hidden.
 - **The strip** holds every version, as in the list, each with its date and time: no day stands beside it here. A click picks one, ⌥-click the one to compare it with; ← and → move the
   picked one.
-- **The info column,** 288 pt: the name, "6 versions", First, Latest, Source (a click opens the file where it is; one that opening would run, such as an app, an executable, or a script, is shown in Finder instead), and,
+- **The info column,** 288 pt. Its first line, level with the top row, says which element of the list this is, "Element 2 of
+  79", counted among those the filter and the search leave, with ⌃ and ⌄ to the one above and below it there; ↑ and ↓ do the
+  same, also when the column is hidden. With one element the line is empty. Until Dec 27 these were ‹ and › beside Library,
+  where they read as back and forward through the window's pages, or as paging the versions (Malik). Below it: the name, "6 versions", First, Latest, Source (a click opens the file where it is; one that opening would run, such as an app, an executable, or a script, is shown in Finder instead), and,
   when the version recorded one, its code change ("3 files, +12 −4"); web captures record none today. Below, the notes, newest
   first, each with the number of the version it was written on. The column hides when the window is narrower than 960 pt.
 - **With one version** the page says each thing once. The date stands above the picture and nowhere else: no "1 version", First,
@@ -460,6 +463,8 @@ Each step is a green build and its own commit or two. A step that overruns takes
   Dock step; one that is not active, as after a click in the menu, is activated at once (R254).
 - `LibraryWindow.makeWindow`: the hosting view measures nothing for the window's size, and two constraints on its safe area
   hold `LibraryTokens.windowMinimum` (R255).
+- `LibraryIndex.place(of:)`: the number, the count, and the ones beside it among those the list shows, and none for an element it
+  does not show (R192).
 - `ListPointer`: the pointer coming onto a picture tells that one and the one left behind, and no other. `SinglesNote`: a new
   note lays out nothing around it (R263).
 - `LibraryPictures`: up to four pictures decode at once and no more; a picture asked for twice at once decodes once, and a kept
