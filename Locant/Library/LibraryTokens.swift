@@ -14,6 +14,9 @@ enum LibraryTokens {
     /// The one you point at: the corners and the picked number. The ends of the icon's light and dark gradients, fixed,
     /// never the system accent (Malik, Dec 20). Nothing else in the window is blue.
     static let blue = dynamic(light: 0x0060DF, dark: 0x1F86F0)
+    /// A control that holds a choice, and the choice in it (R196.4).
+    static let track = dynamic(light: 0xE2E2E6, dark: 0x2B2B2D)
+    static let chosen = dynamic(light: 0xFFFFFF, dark: 0x545456)
 
     // MARK: The corners (R196.1): the icon's two selection corners
 
@@ -119,6 +122,21 @@ struct LibraryGlass: ViewModifier {
     }
 }
 
+/// R196.4: a control that holds a choice stands out from the ground by itself. As glass it was 1.03 to 1 on the light ground,
+/// and its choices read as loose words.
+struct ChoiceTrack: ViewModifier {
+    func body(content: Content) -> some View {
+        content.padding(3).background(LibraryTokens.track, in: Capsule())
+    }
+}
+
+/// The choice in a `ChoiceTrack`, raised a little.
+struct ChosenCapsule: View {
+    var body: some View {
+        Capsule().fill(LibraryTokens.chosen).shadow(color: .black.opacity(0.14), radius: 2, y: 1)
+    }
+}
+
 /// R261: a faint line inside a small picture's edge, so a white one ends on the light ground and a black one on the dark.
 struct PictureEdge: ViewModifier {
     let radius: CGFloat
@@ -148,6 +166,7 @@ private struct HUDMaterial: NSViewRepresentable {
 
 extension View {
     func libraryGlass() -> some View { modifier(LibraryGlass()) }
+    func choiceTrack() -> some View { modifier(ChoiceTrack()) }
 
     /// A menu whose label is drawn as given, in the ink of the buttons beside it; the borderless style draws it grayer.
     func libraryMenu() -> some View { menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize() }

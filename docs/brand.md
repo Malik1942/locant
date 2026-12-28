@@ -22,7 +22,8 @@ carries it with four things Locant already has (below). Everything Point draws s
   and "after".
 - **Locant Blue means the one you point at.** `#0060DF` light, `#1F86F0` dark, for the corners and the numbers only; the
   compared version is the secondary color. Fixed, not the system accent. `#0A84FF` is the site's and is not used in the app.
-- **The ball's glass** under the controls: `NSGlassEffectView` on macOS 26, `.hudWindow` on macOS 15.
+- **The ball's glass** under the controls: `NSGlassEffectView` on macOS 26, `.hudWindow` on macOS 15. A control that holds
+  a choice stands on a track instead, `#E2E2E6` light and `#2B2B2D` dark, the choice raised on it in `#FFFFFF` and `#545456`.
 - **Pictures** fill their place in their own proportions. Corners are 8 pt, and less on a picture under 67 pt tall: 12 percent
   of its height, 3 pt at least.
 - **The rest is the site's**: ground, surface, ink, secondary, and hairline below, light and dark; the system face, small:

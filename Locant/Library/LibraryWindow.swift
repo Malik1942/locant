@@ -22,7 +22,8 @@ final class LibraryModel {
     var project: String?
     var query = ""
     var page: Page = .list
-    var mode: Mode = .sideBySide
+    /// R192: kept in `defaults`, so an element opens in the way of comparing you used last, also after Locant quits.
+    var mode: Mode { didSet { defaults?.set(mode.rawValue, forKey: Self.modeKey) } }
     var zoom: Double = 1
     @ObservationIgnored let folder: () -> URL
     /// R193, set by the window: Move to Trash, and Export of the given versions.
@@ -30,11 +31,17 @@ final class LibraryModel {
     @ObservationIgnored var export: (LibraryIndex.Element, [LibraryIndex.Version]) -> Void = { _, _ in }
     @ObservationIgnored var undo: () -> Void = {}
     @ObservationIgnored private let paths: Paths
+    @ObservationIgnored private let defaults: UserDefaults?
     @ObservationIgnored private var loading: Task<Void, Never>?
 
-    init(folder: @escaping () -> URL, paths: Paths = .disk) {
+    static let modeKey = "libraryMode"
+
+    /// Without `defaults`, as in tests and drawings, the mode is not kept.
+    init(folder: @escaping () -> URL, paths: Paths = .disk, defaults: UserDefaults? = nil) {
         self.folder = folder
         self.paths = paths
+        self.defaults = defaults
+        mode = defaults?.string(forKey: Self.modeKey).flatMap(Mode.init) ?? .sideBySide
     }
 
     var days: [LibraryIndex.Day] { index.days(project: project, query: query) }
@@ -174,7 +181,7 @@ final class LibraryWindow: NSObject, NSWindowDelegate {
     private let undoManager = UndoManager()
 
     init(folder: @escaping () -> URL, point: @escaping () -> Void) {
-        model = LibraryModel(folder: folder)
+        model = LibraryModel(folder: folder, defaults: .standard)
         self.point = point
         super.init()
         model.trash = { [weak self] element, version in self?.trash(version, of: element) }

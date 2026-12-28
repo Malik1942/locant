@@ -255,7 +255,7 @@ private struct Stage: View {
     }
 }
 
-/// R192: Side by side, Slide, and Flip, floating on the glass.
+/// R192: Side by side, Slide, and Flip.
 private struct ModePicker: View {
     @Binding var mode: LibraryModel.Mode
 
@@ -267,14 +267,13 @@ private struct ModePicker: View {
                         .fontWeight(mode == item ? .semibold : .regular)
                         .padding(.horizontal, 14)
                         .frame(height: 28)
-                        .background { if mode == item { Capsule().fill(LibraryTokens.surface) } }
+                        .background { if mode == item { ChosenCapsule() } }
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(3)
-        .libraryGlass()
+        .choiceTrack()
     }
 }
 

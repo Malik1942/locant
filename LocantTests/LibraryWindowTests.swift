@@ -70,6 +70,41 @@ final class LibraryWindowTests: XCTestCase {
         XCTAssertEqual(minimum.first { $0.firstAttribute == .height }?.constant, LibraryTokens.windowMinimum.height)
     }
 
+    /// R192: the element page opens in the mode it was left in, also after Locant quits.
+    @MainActor
+    func testTheModeIsKept() throws {
+        let name = "library-mode-\(UUID().uuidString)", defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        func model() -> LibraryModel { LibraryModel(folder: { URL(filePath: "/nowhere") }, defaults: defaults) }
+        XCTAssertEqual(model().mode, .sideBySide)
+        model().mode = .slide
+        XCTAssertEqual(model().mode, .slide)
+        defaults.set("Overlay", forKey: LibraryModel.modeKey)
+        XCTAssertEqual(model().mode, .sideBySide, "a mode this version does not have")
+    }
+
+    /// R196.4: the two controls that hold a choice stand out from the ground, and the choice from the control. As glass
+    /// they were 1.03 to 1 on the light ground: three loose words.
+    @MainActor
+    func testAControlWithAChoiceStandsOutFromTheGround() throws {
+        func luminance(_ color: Color, _ look: NSAppearance.Name) throws -> Double {
+            var found: NSColor?
+            NSAppearance(named: look)?.performAsCurrentDrawingAppearance { found = NSColor(color).usingColorSpace(.sRGB) }
+            let c = try XCTUnwrap(found)
+            func part(_ v: CGFloat) -> Double { v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+            return 0.2126 * part(c.redComponent) + 0.7152 * part(c.greenComponent) + 0.0722 * part(c.blueComponent)
+        }
+        for look in [NSAppearance.Name.aqua, .darkAqua] {
+            let (ground, track) = (try luminance(LibraryTokens.ground, look), try luminance(LibraryTokens.track, look))
+            let (chosen, ink) = (try luminance(LibraryTokens.chosen, look), try luminance(LibraryTokens.ink, look))
+            func ratio(_ a: Double, _ b: Double) -> Double { (max(a, b) + 0.05) / (min(a, b) + 0.05) }
+            XCTAssertGreaterThan(ratio(track, ground), 1.15, "\(look.rawValue)")
+            XCTAssertGreaterThan(ratio(chosen, track), 1.25, "\(look.rawValue)")
+            XCTAssertGreaterThan(ratio(ink, track), 4.5, "\(look.rawValue)")
+            XCTAssertGreaterThan(ratio(ink, chosen), 4.5, "\(look.rawValue)")
+        }
+    }
+
     /// R192: in Slide the two pictures meet at the line, whichever is the narrower, and each shows on its own side only.
     @MainActor
     func testSlideShowsEachPictureOnItsOwnSideOfTheLine() throws {

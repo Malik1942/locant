@@ -114,7 +114,8 @@ match leaves, and a day with nothing left leaves with it.
 - **The stage** compares two versions. The picked one is on the right. The one before it is on the left until another
   is chosen. The first has none before it: it is compared with the second and stays on the left, so ← from the second moves
   the blue and no picture. Each has its number and its date above it. Both are drawn at one scale with the elements' top left corners
-  level, so a change in size shows as one. Side by side, Slide, and Flip are today's three modes, and zoom stays. In
+  level, so a change in size shows as one. Side by side, Slide, and Flip are today's three modes, and
+  zoom stays. Side by side comes first; after that the page opens in the mode used last, also after Locant quits. In
   Slide each picture shows on its own side of the line, whichever is the narrower. The line is white, 1 pt, with a soft
   shade on both sides, and goes out toward the ends, the same in both appearances: on a picture of any gray some part of it
   has WCAG's 3 to 1 for a control. A grip in its middle, 5 by 40 pt, says it can be moved. A press anywhere on the pictures
@@ -175,6 +176,8 @@ numbers its marks in Locant Blue.
    4.64:1 on the dark surface. `#0A84FF`, used nowhere in the app, is not added. It is fixed, not the system accent. The
    compared version is the secondary color. Nothing else in the window is blue.
 4. **The ball's glass.** Controls float on the ball's material: `NSGlassEffectView` on macOS 26, `.hudWindow` on macOS 15.
+   The two that hold a choice, the project filter and the ways to compare, stand on a track of their own instead, with the
+   choice raised on it (Malik, Dec 27): as glass they were 1.03 to 1 on the light ground, and read as loose words.
 
 **R197. The rest stays quiet, because the pictures are the content.**
 - Ground, surface, ink, secondary, and hairline are the site's values in `docs/brand.md`, light and dark.
@@ -419,6 +422,8 @@ Each step is a green build and its own commit or two. A step that overruns takes
 - `LibraryExport`: size, and that no note text is drawn.
 - `LibraryIndex.tileSize` and `LibraryIndex.tile`: the capture's proportions within the limits, never stretched, no ground beside
   the picture, and the element in sight where the picture is cut; `LibraryTokens.radius`: less on a lower picture (R261).
+- `LibraryModel.mode`: kept across models, and Side by side for a mode this version does not have (R192). `LibraryTokens.track`
+  and `chosen`: they stand out from the ground and from each other in both appearances (R196).
 - `LibraryText.note` and `LibraryText.singles(_:pointed:)`: one line, not the name again, and the name when there is no note;
   `Flow`: the last item's width does not depend on its text, and it moves to its own line under 240 pt (R262).
 - `LibraryText.heading`: the note leads with the name under it; with no note, or a note that is the name, the name leads alone.
@@ -469,4 +474,5 @@ nothing is pointed at was not: blue means the one you point at (R196.3).
 Later that day, on the first build with both: the type was too large and not the brand he likes. Two quieter versions were
 drawn from the code on his own captures, the same sizes in both. He took the one where the note leads (R197, R262).
 
-The same day, on drawings of the list and the element page: the small pictures in their own proportions (R261).
+The same day, on drawings of the list and the element page: the small pictures in their own proportions (R261), and the
+track under the controls that hold a choice without symbols beside its words (R196.4). The mode is kept (R192).

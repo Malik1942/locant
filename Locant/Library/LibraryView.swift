@@ -386,8 +386,7 @@ private struct ProjectFilter: View {
                 .libraryMenu()
             }
         }
-        .padding(3)
-        .libraryGlass()
+        .choiceTrack()
     }
 
     private func item(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
@@ -402,7 +401,7 @@ private struct ProjectFilter: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 28)
-        .background { if selected { Capsule().fill(LibraryTokens.surface) } }
+        .background { if selected { ChosenCapsule() } }
         .contentShape(Capsule())
     }
 }
