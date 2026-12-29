@@ -194,6 +194,14 @@ final class LibraryIndexTests: XCTestCase {
         XCTAssertTrue(element.matches("  "), "an empty search keeps everything")
     }
 
+    /// The words of a search were one phrase in one place: a project with a word of a note, or two words apart in a note, found
+    /// nothing (Dec 28, 2026).
+    func testASearchFindsItsWordsWhereverTheyStand() throws {
+        let element = try XCTUnwrap(build([source("20261211-090000-aaaa", at: "2026-12-11T09:00:00-08:00", note: "make the corners rounder")]).elements.first)
+        for query in ["make rounder", "ROUNDER  corners", "oryne corners", " rounder save "] { XCTAssertTrue(element.matches(query), query) }
+        XCTAssertFalse(element.matches("rounder noodles"), "every word counts")
+    }
+
     // MARK: The list (R189, R191)
 
     private var pacific: Calendar {

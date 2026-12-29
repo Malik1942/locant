@@ -117,8 +117,9 @@ role. Never more than one line.
 menu. A project is the folder's name (R202). A page's port with no known project goes in the menu too, last, unless no
 project has a name. The menu says "More", or the project chosen in it, which then has the same capsule as any chosen one and a
 check in the menu. The
-filter starts where the list's pictures do, 160 pt from the window's edge. Search (⌘F) matches names, notes, pages, and source files; what does not
-match leaves, and a day with nothing left leaves with it. With words in it the field ends with a clear button: Esc clears it
+filter starts where the list's pictures do, 160 pt from the window's edge. Search (⌘F) matches names, notes, pages, projects, and source files,
+and each of its words may stand in any of them; until Dec 28 they were one phrase in one place, and a project with a word of a
+note found nothing. What does not match leaves, and a day with nothing left leaves with it. With words in it the field ends with a clear button: Esc clears it
 only while it has the focus, and a search stays while an element is open. With no captures there is neither filter nor search.
 
 **R192. The element page.**
@@ -521,7 +522,7 @@ Each step is a green build and its own commit or two. A step that overruns takes
 - `ElementIdentity`: each row of R201's table, each exclusion under it, worktree paths, pages, and the order of strength; two
   elements with one label and different identifiers stay two.
 - `LibraryIndex`: numbering, a capture that looks the same adding its note, an old iteration left out, the day of a row,
-  names (R190), projects (R202), and what each kind of Move to Trash takes (R193).
+  names (R190), what a search finds (R191), projects (R202), and what each kind of Move to Trash takes (R193).
 - `ElementRefinder`: no match, one, several, several with a row, a different page; and that nothing nearby is returned.
 - `ImageDiff`: the 2 px rule and two scales. `Lifecycle`: R207. The schema: old sidecars and the new keys decode.
 - `LibraryExport`: size, and that no note text is drawn.

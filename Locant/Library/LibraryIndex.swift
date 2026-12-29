@@ -75,12 +75,13 @@ struct LibraryIndex: Sendable, Equatable {
         var latest: Date { versions.last?.date ?? .distantPast }
         var first: Date { versions.first?.date ?? .distantPast }
 
-        /// R191: a search matches names, notes, pages, and source files; an empty one keeps everything.
+        /// R191: a search matches names, notes, pages, projects, and source files, each of its words in any of them; an empty one
+        /// keeps everything.
         func matches(_ query: String) -> Bool {
-            let words = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            let words = query.split(whereSeparator: \.isWhitespace)
             guard !words.isEmpty else { return true }
-            return ([name, page, project, sourceLine ?? "", sourceFile ?? ""] + notes.map(\.text))
-                .contains { $0.localizedCaseInsensitiveContains(words) }
+            let texts = [name, page, project, sourceLine ?? "", sourceFile ?? ""] + notes.map(\.text)
+            return words.allSatisfy { word in texts.contains { $0.localizedCaseInsensitiveContains(word) } }
         }
     }
 
