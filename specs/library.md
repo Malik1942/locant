@@ -200,7 +200,8 @@ only while it has the focus, and a search stays while an element is open. With n
 
 **R193. Taking it out.**
 - **Export** saves a PNG of either this comparison or all versions in a row, with numbers and dates, on the window's
-  ground, at twice the size. Over an element narrower than its number and date, the column is as wide as those. It carries no Locant name or mark, and no notes: it goes into someone's own work.
+  ground, at twice the size, or less for a row that would be over 16,384 pixels long, the most SwiftUI draws: until Dec 28 six
+  versions 1,400 pt wide could not be saved. Over an element narrower than its number and date, the column is as wide as those. It carries no Locant name or mark, and no notes: it goes into someone's own work.
   The button says "Export" with no ellipsis: it opens a menu. Its two items, which ask where to save, have one (Malik,
   Dec 27: the ellipsis read as a word cut off). With one version, or two, both items are the same picture: there is no menu, and
   Export asks where to save at once. One version alone has its date over it and no number, as on its page. The picked version's
@@ -525,7 +526,7 @@ Each step is a green build and its own commit or two. A step that overruns takes
   names (R190), what a search finds (R191), projects (R202), and what each kind of Move to Trash takes (R193).
 - `ElementRefinder`: no match, one, several, several with a row, a different page; and that nothing nearby is returned.
 - `ImageDiff`: the 2 px rule and two scales. `Lifecycle`: R207. The schema: old sidecars and the new keys decode.
-- `LibraryExport`: size, and that no note text is drawn.
+- `LibraryExport`: size, also of a row too long for twice the size, and that no note text is drawn.
 - `LibraryIndex.tileSize` and `LibraryIndex.tile`: the capture's proportions within the limits, never stretched, no ground beside
   the picture, and the element in sight where the picture is cut; `LibraryTokens.radius`: less on a lower picture (R261).
 - `LibraryModel.mode`: kept across models, and Side by side for a mode this version does not have (R192). `LibraryTokens.track`

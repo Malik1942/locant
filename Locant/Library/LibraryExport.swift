@@ -2,12 +2,15 @@ import AppKit
 import SwiftUI
 
 /// specs/library.md R193: Export saves a PNG of this comparison or of every version in a row, with numbers and dates, on
-/// the window's ground, at twice the size. It carries no Locant name or mark, and no notes: it goes into someone's own work.
+/// the window's ground, at twice the size, or less for a row too long for that. It carries no Locant name or mark, and no notes:
+/// it goes into someone's own work.
 enum LibraryExport {
     static let margin: CGFloat = 32
     static let gap: CGFloat = 24
     /// The number and date above each picture.
     static let heading: CGFloat = 48
+    /// The most pixels SwiftUI draws on a side. Past that its picture is empty, and no PNG comes of it.
+    static let longest: CGFloat = 16384
 
     /// The number is nil for the one version of an element.
     typealias Label = (number: String?, date: String)
@@ -49,7 +52,7 @@ enum LibraryExport {
         let view = ExportView(versions: versions, picked: picked, labels: labels, placed: placed)
             .environment(\.colorScheme, dark ? .dark : .light)
         let renderer = ImageRenderer(content: view)
-        renderer.scale = 2
+        renderer.scale = min(2, longest / max(placed.size.width, placed.size.height))
         guard let image = renderer.cgImage else { return nil }
         return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
     }

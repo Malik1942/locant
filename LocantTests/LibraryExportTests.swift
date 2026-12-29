@@ -41,6 +41,21 @@ final class LibraryExportTests: XCTestCase {
         XCTAssertEqual(LibraryExport.labels([a, b], calendar: Calendar.current).map(\.date).count, 2)
     }
 
+    /// SwiftUI draws nothing past 16,384 pixels on a side, and Export then said that the file could not be saved, and not why: six
+    /// versions 1,400 pt wide were enough (Dec 28, 2026).
+    func testARowTooLongForTwiceTheSizeIsSmaller() throws {
+        let frame = Frame(x: 0, y: 0, w: 1400, h: 20)
+        let row = (1...6).map { (version($0, crop: frame, frame: frame), image(width: 2800, height: 40)) }
+        let png = try XCTUnwrap(LibraryExport.png(row, picked: 6, dark: false))
+        let drawn = try XCTUnwrap(ImageDiff.image(fromPNG: png))
+        XCTAssertEqual(drawn.width, 16384)
+        // The last picture is there: red, up to the margin.
+        let place = NSBitmapImageRep(cgImage: drawn), scale = CGFloat(drawn.width) / CGFloat(64 + 1400 * 6 + 24 * 5)
+        let color = try XCTUnwrap(place.colorAt(x: drawn.width - Int(40 * scale), y: Int((LibraryExport.margin + LibraryExport.heading + 10) * scale)))
+        XCTAssertGreaterThan(color.redComponent, 0.9)
+        XCTAssertLessThan(color.greenComponent, 0.3)
+    }
+
     /// R196.3: the blue number is the picked version's, as on the page. It was the last one's: with version 1 picked, the page has a
     /// blue 1 and a gray 2, and the file had them the other way round.
     func testTheBlueNumberIsThePickedOnes() throws {
