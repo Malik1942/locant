@@ -248,6 +248,8 @@ private struct Comparison: View {
             held?.place = scrolled
             scroll.scrollTo(point: scrolled)
         }
+        // Another element opens with Slide's line in the middle, as it opens at its own size.
+        .onChange(of: element.id) { line = SlideLine() }
     }
 
     private static let space = "stage"

@@ -795,6 +795,32 @@ final class LibraryWindowTests: XCTestCase {
         XCTAssertTrue(saysSo(), "\(column())")
     }
 
+    /// R192: Slide's line is one element's. Dragged to 93% on one, it opened the next with 15 pt of its right picture (Dec 28, 2026).
+    @MainActor
+    func testSlidesLineIsInTheMiddleOfEachElement() async throws {
+        let small = CGSize(width: 300, height: 200)
+        let (model, window) = try await threeCards(and: [capture("Bar", at: "2026-10-01T09:00:00-07:00", size: small),
+                                                         capture("Bar", at: "2026-10-02T09:00:00-07:00", size: small)])
+        try await show(model, window, .slide)
+        let cell = try slide(window)
+        try await press(window, at: NSPoint(x: cell.minX + cell.width * 0.9, y: cell.minY + 60), settling: 0)
+        await still(window) { abs((grip(window)?.midX ?? 0) - cell.minX - cell.width * 0.9) < 1 }
+        model.updatePick { $0.move(by: -1) }
+        await settle(window)
+        XCTAssertEqual(try XCTUnwrap(grip(window)).midX, cell.minX + cell.width * 0.9, accuracy: 1, "another version of the same element is seen as this one was")
+        // The other one, from its first sight on, and then the first again.
+        for (name, wide) in [("Bar", small.width), ("Card", cell.width)] {
+            model.open(try XCTUnwrap(model.index.elements.first { $0.name == name }))
+            var places: [CGFloat] = []
+            for _ in 0..<30 {
+                await settle(window, times: 1)
+                if let now = try? slide(window), abs(now.width - wide) < 1, let grip = grip(window) { places.append(grip.midX - now.midX) }
+            }
+            XCTAssertGreaterThan(places.count, 15, name)
+            XCTAssertTrue(places.allSatisfy { abs($0) < 1 }, "\(name): \(places)")
+        }
+    }
+
     /// R194: with a project chosen, a search that finds nothing there says where it looked, and leads to what the others have. "No
     /// matches" stood there while All had 3 (Dec 28, 2026).
     @MainActor

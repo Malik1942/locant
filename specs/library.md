@@ -145,7 +145,8 @@ only while it has the focus, and a search stays while an element is open. With n
   has WCAG's 3 to 1 for a control. A grip in its middle, 5 by 40 pt, says it can be moved. A press anywhere on the pictures
   sends the line there on the corners' spring (R196.1); a drag moves it by as much as the pointer, also while it is on its
   way; and the grip grows to 7 by 48 pt while the pointer is within 14 pt of the line or holds it. With Reduce Motion the
-  line is there at once. With
+  line is there at once. Another element opens with the line in the middle, as it opens at its own size: until Dec 28 it stayed, and
+  at 93% it left 15 pt of the next element's second version. With
   one version the stage shows it alone and the modes are hidden.
 - **The strip** holds every version, as in the list, each with its date and time: no day stands beside it here. A click brings one to the selected side, ⌥-click to the
   compared one's.
