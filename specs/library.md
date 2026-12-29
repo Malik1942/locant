@@ -129,6 +129,7 @@ only while it has the focus, and a search stays while an element is open. With n
   the 75 elements with one version were drawn past their pixels, 28 of them at twice. The cost, accepted: a small element is
   small, and ⌘+ enlarges it. Zoomed in, the pictures stop at the stage's margins, 44 pt left and right, and in Side by side one
   scroll moves both, so they always show the same place. The zoom is the open element's: another one opens at its own size.
+  No scroll bar lies on them: with a mouse it is always there, and covered 16 pt of each.
   A zoom keeps the middle of what shows where it is, and a pinch what is under the fingers, as far as the picture goes; so do
   another way to compare and another window size (`LibraryIndex.Fit`). Until Dec 28 it grew from the top left: after four ⌘+ the
   middle of 31 of the 75 single pictures was out of sight. A pinch is heard on the two sides as well: they are buttons, and those

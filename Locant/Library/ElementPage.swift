@@ -438,6 +438,8 @@ private struct ZoomedScroll: ViewModifier {
 
     func body(content: Content) -> some View {
         content.scrollPosition($position)
+            // They would lie on the pictures: with a mouse they are always there, 16 pt wide.
+            .scrollIndicators(.never)
             .onScrollGeometryChange(for: CGPoint.self) { $0.contentOffset } action: { _, offset in place = offset }
     }
 }

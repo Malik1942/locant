@@ -713,6 +713,23 @@ final class LibraryWindowTests: XCTestCase {
         XCTAssertEqual(said(), [], "no word is no search")
     }
 
+    /// R192: zoomed in with a mouse, scroll bars lay on the pictures: 16 pt of them out of sight (Dec 28, 2026).
+    @MainActor
+    func testNoScrollBarLiesOnAPicture() async throws {
+        let folder = try captures([capture("Card", at: "2026-11-01T09:00:00-08:00"), capture("Card", at: "2026-11-02T09:00:00-08:00"),
+                                   capture("Last", at: "2026-10-31T09:00:00-07:00")])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (model, window) = try await library(folder)
+        for (name, mode) in [("Last", LibraryModel.Mode.sideBySide), ("Card", .sideBySide), ("Card", .slide), ("Card", .flip)] {
+            model.mode = mode
+            model.open(try XCTUnwrap(model.index.elements.first { $0.name == name }))
+            model.zoom = 3
+            await settle(window)
+            let scroll = try XCTUnwrap(scrollers(window).first { overflow($0).width > 20 && overflow($0).height > 20 })
+            XCTAssertFalse(scroll.hasVerticalScroller || scroll.hasHorizontalScroller, "\(name) \(mode)")
+        }
+    }
+
     /// R192: the info column's values start in one place. It depended on the labels an element has: paging through Malik's 79, they moved
     /// at 30 steps of 78, by up to 27 pt (Dec 28, 2026).
     @MainActor
