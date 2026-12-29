@@ -54,9 +54,7 @@ struct LibraryList: View {
             } else if model.index.elements.isEmpty {
                 LibraryEmpty(point: point)
             } else if days.isEmpty {
-                Spacer()
-                Text("No matches").foregroundStyle(LibraryTokens.secondary)
-                Spacer()
+                NoMatches(model: model)
             } else {
                 ScrollViewReader { list in
                     ScrollView(.vertical) {
@@ -639,6 +637,31 @@ private struct LibraryEmpty: View {
             Spacer()
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// R194: a search that finds nothing. When a project is chosen and the others have some, it says where it looked and leads to them.
+private struct NoMatches: View {
+    let model: LibraryModel
+
+    var body: some View {
+        let elsewhere = model.project == nil ? 0 : model.index.ordered(project: nil, query: model.query).count
+        VStack(spacing: 18) {
+            Text(LibraryText.noMatches(in: elsewhere > 0 ? model.project : nil)).foregroundStyle(LibraryTokens.secondary)
+            if elsewhere > 0 {
+                Button { model.project = nil } label: {
+                    Text(LibraryText.inAll(elsewhere))
+                        .padding(.horizontal, 18)
+                        .frame(height: LibraryTokens.control)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .libraryGlass()
+            }
+        }
+        .lineLimit(1)
+        .padding(.horizontal, 24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

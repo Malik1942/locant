@@ -795,6 +795,37 @@ final class LibraryWindowTests: XCTestCase {
         XCTAssertTrue(saysSo(), "\(column())")
     }
 
+    /// R194: with a project chosen, a search that finds nothing there says where it looked, and leads to what the others have. "No
+    /// matches" stood there while All had 3 (Dec 28, 2026).
+    @MainActor
+    func testASearchThatFindsNothingInAProjectLeadsToAll() async throws {
+        var other = capture("Chip", at: "2026-10-01T09:00:00-07:00")
+        other.source.app = AppInfo(bundleId: "com.example.chips", name: "Chips")
+        let (model, window) = try await threeCards(and: [other])
+        /// Presses down the middle of the window, where the words are, until the project changes.
+        func pressed() async throws -> Bool {
+            for y in stride(from: 140, to: window.frame.height - 20, by: 12) {
+                try await press(window, at: NSPoint(x: window.frame.width / 2, y: y), settling: 1)
+                if model.project == nil { return true }
+            }
+            return false
+        }
+        model.project = "Cards"
+        model.query = "nowhere"
+        await settle(window)
+        let none = try XCTUnwrap(words(window).first { $0.minY > 200 })
+        let led = try await pressed()
+        XCTAssertFalse(led, "All has none either: there is nothing to lead to")
+        model.query = "Chip"
+        await settle(window)
+        let here = try XCTUnwrap(words(window).first { $0.minY > 200 })
+        XCTAssertGreaterThan(here.width, none.width + 40, "it names the project")
+        let leads = try await pressed()
+        XCTAssertTrue(leads)
+        XCTAssertEqual(model.query, "Chip")
+        XCTAssertEqual(model.days.flatMap(\.singles).map(\.name), ["Chip"])
+    }
+
     // MARK: The menu bar (R199)
 
     /// R199: the menu bar that comes with the Library is true for it. It read "Hide Settings" though it put the Library away, Help

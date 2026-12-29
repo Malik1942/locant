@@ -214,7 +214,8 @@ only while it has the focus, and a search stays while an element is open. With n
 
 **R194. Empty.** The two corners around an empty space, "Point, don't describe.", one line, "Elements you point at in apps
 you build appear here, with every version Locant saves.", and a Point button. A search with no result is the line "No
-matches".
+matches". When a project is chosen and the others have some, the line is "No matches in oryne", and a button under it, "Show 3 in
+All", goes there with the same search. Until Dec 28 it did not say where it had looked.
 
 ## 2. The look
 

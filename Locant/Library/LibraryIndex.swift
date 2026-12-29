@@ -577,6 +577,9 @@ enum LibraryText {
     static func elements(_ count: Int) -> String { count == 1 ? "1 element" : "\(count) elements" }
     static func versions(_ count: Int) -> String { count == 1 ? "1 version" : "\(count) versions" }
     static func singles(_ count: Int) -> String { "\(count) with one version" }
+    /// R194: a search with no result, in one project or in all of them, and the way to what the others have.
+    static func noMatches(in project: String?) -> String { project.map { "No matches in \($0)" } ?? "No matches" }
+    static func inAll(_ count: Int) -> String { "Show \(count) in All" }
 
     /// R262: an element's latest note on one line, as the list shows it; nil when it has none or when it is also its name.
     static func note(of element: LibraryIndex.Element) -> String? {
