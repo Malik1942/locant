@@ -773,26 +773,27 @@ final class LibraryWindowTests: XCTestCase {
     /// (Dec 28, 2026). One that goes while its page is open is found out by the click.
     @MainActor
     func testASourceFileThatIsGoneSaysSo() async throws {
-        let file = FileManager.default.temporaryDirectory.appending(path: "Card-\(UUID().uuidString).swift")
+        let folder = FileManager.default.temporaryDirectory.appending(path: "gone-\(UUID().uuidString)"), file = folder.appending(path: "Card.swift")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
         try Data("x".utf8).write(to: file)
-        defer { try? FileManager.default.removeItem(at: file) }
         var linked = capture("Linked", at: "2026-10-01T09:00:00-07:00")
         linked.element?.sourceHint = SourceHint(kind: .only, strings: ["Linked"], places: [SourcePlace(file: file.path(percentEncoded: false), lines: [12])],
                                                 fileCount: 1)
         let (model, window) = try await threeCards(and: [linked])
-        let note = NSHostingView(rootView: Text("File not found").font(LibraryTokens.small)).fittingSize
-        func column() -> [CGRect] { words(window).filter { $0.minX > LibraryTokens.windowSize.width - LibraryTokens.infoColumn } }
-        func saysSo() -> Bool { column().contains { abs($0.width - note.width) <= 1 && abs($0.height - note.height) <= 1 } }
+        func find(_ text: String, _ font: Font) -> CGRect? {
+            let size = NSHostingView(rootView: Text(text).font(font)).fittingSize, column = LibraryTokens.windowSize.width - LibraryTokens.infoColumn
+            return words(window).first { $0.minX > column && abs($0.width - size.width) <= 1 && abs($0.height - size.height) <= 1 }
+        }
         model.open(try XCTUnwrap(model.index.elements.first { $0.name == "Linked" }))
         await settle(window)
-        XCTAssertFalse(saysSo())
-        // The source line, two rows below the page's top row: its own words in the mono face.
-        let line = NSHostingView(rootView: Text("\(file.lastPathComponent):12").font(LibraryTokens.mono)).fittingSize
-        let link = try XCTUnwrap(column().first { $0.height > line.height && $0.width > 100 }, "\(column())")
+        XCTAssertNil(find("File not found", LibraryTokens.small))
+        let link = try XCTUnwrap(find("Card.swift:12", LibraryTokens.mono), "\(words(window))")
         try FileManager.default.removeItem(at: file)
-        try await press(window, at: NSPoint(x: link.minX + 20, y: link.minY + 5), settling: 1)
-        await still(window) { saysSo() }
-        XCTAssertTrue(saysSo(), "\(column())")
+        try await press(window, at: NSPoint(x: link.midX, y: link.midY), settling: 1)
+        await still(window) { find("File not found", LibraryTokens.small) != nil }
+        XCTAssertNotNil(find("File not found", LibraryTokens.small), "\(words(window))")
+        XCTAssertEqual(try XCTUnwrap(find("Card.swift:12", LibraryTokens.mono)).minY, link.minY, accuracy: 0.5, "the line stays where it was")
     }
 
     /// R192: Slide's line is one element's. Dragged to 93% on one, it opened the next with 15 pt of its right picture (Dec 28, 2026).

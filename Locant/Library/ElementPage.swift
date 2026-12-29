@@ -589,7 +589,8 @@ private struct InfoColumn: View {
                     if let line = element.sourceLine {
                         GridRow {
                             label("Source")
-                            source(line)
+                            // Its letters are 2 pt smaller than the label's. In a value of two lines the grid would lift the row by that.
+                            source(line).padding(.top, 2)
                         }
                     }
                     if let change { row("Change", change) }
@@ -677,7 +678,7 @@ private struct InfoColumn: View {
 
 /// specs/library.md R192: what a click on Source does with its file. The path comes from a sidecar, which anyone can
 /// write, and opening a file in its app can run it: an app or another package, a file marked executable, a script Terminal
-/// or a launcher runs, Terminal settings. Those are shown in Finder instead; a missing file does nothing.
+/// or a launcher runs, Terminal settings. Those are shown in Finder instead; for a missing file there is nothing to open.
 enum SourceClick: Equatable {
     case open, showInFinder, nothing
 
