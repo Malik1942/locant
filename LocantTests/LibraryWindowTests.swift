@@ -713,6 +713,39 @@ final class LibraryWindowTests: XCTestCase {
         XCTAssertEqual(said(), [], "no word is no search")
     }
 
+    /// R189: Today, Yesterday, and a date without its year are said from the day it is, also in a Library left open past midnight, and in
+    /// one opened again the next day with nothing new. It went on saying Today of the day before (Dec 28, 2026).
+    @MainActor
+    func testTheDatesFollowTheDay() async throws {
+        let folder = try captures([capture("Card", at: "2026-12-29T12:00:00-08:00"), capture("Card", at: "2026-12-30T12:00:00-08:00"),
+                                   capture("Bar", at: "2026-12-31T12:00:00-08:00")])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let newYearsEve = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-31T12:30:00-08:00"))
+        var now = newYearsEve
+        func opened(on element: Bool) async throws -> (LibraryModel, NSWindow) {
+            let (model, window) = try await library(folder, now: { now })
+            if element { model.open(try XCTUnwrap(model.index.elements.first { $0.versions.count == 2 })) }
+            await settle(window)
+            return (model, window)
+        }
+        func said(_ window: NSWindow) -> [String] { words(window).map { "\($0.integral)" }.sorted() }
+        for (what, element) in [("opened again the next day", false), ("left open", false), ("left open on an element", true)] {
+            now = newYearsEve
+            let (model, window) = try await opened(on: element)
+            now = newYearsEve.addingTimeInterval(24 * 60 * 60)
+            let fresh = said(try await opened(on: element).1)
+            XCTAssertNotEqual(said(window), fresh, "\(what): the year is another one")
+            if what == "opened again the next day" {
+                model.reload()
+            } else {
+                // macOS tells of a new day on a thread of its own.
+                await Task.detached { NotificationCenter.default.post(name: .NSCalendarDayChanged, object: nil) }.value
+            }
+            await settle(window)
+            XCTAssertEqual(said(window), fresh, what)
+        }
+    }
+
     /// R192: zoomed in with a mouse, scroll bars lay on the pictures: 16 pt of them out of sight (Dec 28, 2026).
     @MainActor
     func testNoScrollBarLiesOnAPicture() async throws {
@@ -1184,8 +1217,8 @@ final class LibraryWindowTests: XCTestCase {
 
     /// The Library over `folder`, read and laid out, in a window that is never shown.
     @MainActor
-    private func library(_ folder: URL, point: @escaping () -> Void = {}) async throws -> (LibraryModel, NSWindow) {
-        let model = LibraryModel(folder: { folder })
+    private func library(_ folder: URL, point: @escaping () -> Void = {}, now: @escaping () -> Date = { .now }) async throws -> (LibraryModel, NSWindow) {
+        let model = LibraryModel(folder: { folder }, now: now)
         let window = LibraryWindow.makeWindow(LibraryRoot(model: model, point: point))
         model.reload()
         for _ in 0..<100 where !model.loaded { try await Task.sleep(for: .milliseconds(20)) }

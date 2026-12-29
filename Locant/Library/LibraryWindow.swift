@@ -19,6 +19,8 @@ final class LibraryModel {
 
     private(set) var index = LibraryIndex(elements: [])
     private(set) var loaded = false
+    /// R189: the day it is, for Today, Yesterday, and the year of a date. Kept here so that the words change when it does.
+    private(set) var today: Date
     var project: String?
     var query = ""
     var page: Page = .list
@@ -38,15 +40,18 @@ final class LibraryModel {
     @ObservationIgnored var find: () -> Void = {}
     @ObservationIgnored private let paths: Paths
     @ObservationIgnored private let defaults: UserDefaults?
+    @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var loading: Task<Void, Never>?
 
     static let modeKey = "libraryMode"
 
     /// Without `defaults`, as in tests and drawings, the mode is not kept.
-    init(folder: @escaping () -> URL, paths: Paths = .disk, defaults: UserDefaults? = nil) {
+    init(folder: @escaping () -> URL, paths: Paths = .disk, defaults: UserDefaults? = nil, now: @escaping () -> Date = { .now }) {
         self.folder = folder
         self.paths = paths
         self.defaults = defaults
+        self.now = now
+        today = Calendar.current.startOfDay(for: now())
         mode = defaults?.string(forKey: Self.modeKey).flatMap(Mode.init) ?? .sideBySide
     }
 
@@ -65,7 +70,14 @@ final class LibraryModel {
         return pick
     }
 
+    /// R189: what day it is, read each time the Library opens or reads the captures, and when a new day begins.
+    func readDay() {
+        let day = Calendar.current.startOfDay(for: now())
+        if day != today { today = day }
+    }
+
     func reload() {
+        readDay()
         loading?.cancel()
         let (folder, paths) = (folder(), paths)
         loading = Task { [weak self] in

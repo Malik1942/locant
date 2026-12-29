@@ -65,7 +65,9 @@ Settings button (`gearshape`), which opens Settings (asked for Dec 17).
 
 **R189. The list.**
 - **The rail:** a hairline with a dot per day, newest first; left of it, the date and "9 elements". Today and Yesterday
-  are written as words, other days as "Dec 11", with the year when it is not this one.
+  are written as words, other days as "Dec 11", with the year when it is not this one. What day it is gets read again each time
+  the Library opens and when a new day begins. Until Dec 28 it was not: opened again the next day with nothing new in it, the
+  list still said Today of the day before.
 - **An element with versions** is one row on the day of its latest version: its latest note, and under it its name, its page
   or app, and its source line in the mono face (R262); below, its versions from first to latest, left to right. Each version
   is its picture, its number, and its time, with the date when it is from another day, and with the year when it is not
@@ -537,7 +539,7 @@ Each step is a green build and its own commit or two. A step that overruns takes
   show it; an app is never looked for behind the copy in front (R260).
 - `LibraryWindow.activation(regular:active:)`: a regular Locant is activated; an accessory Locant that is active takes the
   Dock step; one that is not active, as after a click in the menu, is activated at once (R254).
-- `LibraryRoot`: the list is where it was after an element, and after paging it shows the one seen last (R189); ← and → through
+- `LibraryRoot`: Today, Yesterday, and the years follow the day, in a Library left open and in one opened again (R189); the list is where it was after an element, and after paging it shows the one seen last (R189); ← and → through
   versions and elements and back, A and D by element, also with Caps Lock, and ↑ and ↓ not taken (R192); zoomed in Side by side, one scroll inside the margins. `LibraryModel.open`:
   the zoom is back at 1 (R189, R192). `LibraryIndex.stageScale`: never past a picture's own pixels, on screens of one and two pixels
   to a point. `Element.pageTitle`, `Pick.showsAll`, and an export of one version without a number (R192, R193).

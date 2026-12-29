@@ -81,8 +81,8 @@ struct ElementPage: View {
                 ForEach(element.versions) { version in
                     let mark: VersionTile.Mark? = version.number == pick.picked ? .picked : version.number == pick.compared ? .compared : nil
                     VStack(alignment: .leading, spacing: 10) {
-                        VersionTile(element: element, version: version, height: LibraryTokens.stripPicture, marked: mark, corners: corners,
-                                    pointer: pointer, selecting: pick.showsAll ? nil : pick.side,
+                        VersionTile(element: element, version: version, today: model.today, height: LibraryTokens.stripPicture, marked: mark,
+                                    corners: corners, pointer: pointer, selecting: pick.showsAll ? nil : pick.side,
                                     trash: { model.trash(element, version) }) {
                             let number = version.number
                             if NSEvent.modifierFlags.contains(.option) {
@@ -92,7 +92,7 @@ struct ElementPage: View {
                             }
                         }
                         NumberLine(number: version.number, last: version.number == element.versions.count,
-                                   time: LibraryText.date(version.date), color: pick.color(of: version.number),
+                                   time: LibraryText.date(version.date, now: model.today), color: pick.color(of: version.number),
                                    minimum: LibraryIndex.tileSize(version, height: LibraryTokens.stripPicture).width + 16)
                     }
                     .padding(.trailing, 16)
@@ -407,13 +407,13 @@ private struct Comparison: View {
                     .tracking(LibraryTokens.tracking(LibraryTokens.title))
                     .foregroundStyle(pick.color(of: version.number))
             }
-            Text(LibraryText.date(version.date)).font(LibraryTokens.small)
+            Text(LibraryText.date(version.date, now: model.today)).font(LibraryTokens.small)
                 .foregroundStyle(marks(version) ? LibraryTokens.ink : LibraryTokens.secondary)
         }
         .monospacedDigit()
         .lineLimit(1)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(LibraryText.spoken(name: element.name, number: version.number, of: element.versions.count, date: version.date))
+        .accessibilityLabel(LibraryText.spoken(name: element.name, number: version.number, of: element.versions.count, date: version.date, now: model.today))
     }
 
     /// The picture at its place in the cell, on the surface, with nothing behind it (R197).
@@ -585,8 +585,8 @@ private struct InfoColumn: View {
                 }
                 Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 8) {
                     if facts.versions {
-                        row("First", LibraryText.date(element.first))
-                        row("Latest", LibraryText.date(element.latest))
+                        row("First", LibraryText.date(element.first, now: model.today))
+                        row("Latest", LibraryText.date(element.latest, now: model.today))
                     }
                     row(element.pageTitle, element.page)
                     if let line = element.sourceLine {
@@ -614,7 +614,7 @@ private struct InfoColumn: View {
                                 }
                                 VStack(alignment: .leading, spacing: 4) {
                                     if facts.noteDates {
-                                        Text(LibraryText.date(note.date)).font(LibraryTokens.small).foregroundStyle(LibraryTokens.secondary)
+                                        Text(LibraryText.date(note.date, now: model.today)).font(LibraryTokens.small).foregroundStyle(LibraryTokens.secondary)
                                     }
                                     Text(note.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                                 }

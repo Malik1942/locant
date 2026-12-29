@@ -16,6 +16,8 @@ struct LibraryRoot: View {
         .background(LibraryTokens.ground)
         // R193: ⌘Z puts back what Move to Trash took.
         .background { Button("Undo") { model.undo() }.keyboardShortcut("z").hidden() }
+        // R189: a new day began. macOS can say so on any thread.
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in model.readDay() }
         .foregroundStyle(LibraryTokens.ink)
     }
 }
@@ -188,7 +190,7 @@ private struct DayView: View {
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .trailing, spacing: 2) {
-                Text(LibraryText.day(day.date)).font(LibraryTokens.lead)
+                Text(LibraryText.day(day.date, now: model.today)).font(LibraryTokens.lead)
                 Text(LibraryText.elements(day.count)).font(LibraryTokens.small).foregroundStyle(LibraryTokens.secondary)
             }
             .monospacedDigit()
@@ -223,8 +225,8 @@ private struct SinglesLine: View {
     var body: some View {
         Flow(spacing: 10, tailSpacing: 20, tailMinimum: LibraryTokens.singlesText) {
             ForEach(singles) { element in
-                VersionTile(element: element, version: element.versions[0], height: LibraryTokens.singlePicture, corners: corners,
-                            pointer: pointer, trash: { model.trash(element, element.versions[0]) }) { model.open(element) }
+                VersionTile(element: element, version: element.versions[0], today: model.today, height: LibraryTokens.singlePicture,
+                            corners: corners, pointer: pointer, trash: { model.trash(element, element.versions[0]) }) { model.open(element) }
                     // A lower one stands in the middle of its line.
                     .frame(height: LibraryTokens.singlePicture)
                     .background { Shown.area(element.id) }
@@ -348,10 +350,10 @@ private struct RowVersion: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            VersionTile(element: element, version: version, height: LibraryTokens.rowPicture, corners: corners, pointer: pointer,
+            VersionTile(element: element, version: version, today: model.today, height: LibraryTokens.rowPicture, corners: corners, pointer: pointer,
                         trash: { model.trash(element, version) }) { model.open(element, version: version.number) }
             NumberLine(number: version.number, last: version.number == element.versions.count,
-                       time: LibraryText.time(version.date, rowDay: rowDay),
+                       time: LibraryText.time(version.date, rowDay: rowDay, now: model.today),
                        color: pointer.isOn(version.id) ? LibraryTokens.blue : LibraryTokens.ink,
                        minimum: LibraryIndex.tileSize(version, height: LibraryTokens.rowPicture).width + 18)
         }
@@ -396,6 +398,7 @@ struct VersionTile: View {
 
     let element: LibraryIndex.Element
     let version: LibraryIndex.Version
+    let today: Date
     /// Its line's height.
     let height: CGFloat
     /// How the element page marks it. Without that it has the mark of the one the `pointer` is on.
@@ -431,7 +434,7 @@ struct VersionTile: View {
         .onChange(of: selecting) {
             if !reduceMotion, selecting == .picked && marked == .picked || selecting == .compared && marked == .compared { swells += 1 }
         }
-        .accessibilityLabel(LibraryText.spoken(name: element.name, number: version.number, of: element.versions.count, date: version.date))
+        .accessibilityLabel(LibraryText.spoken(name: element.name, number: version.number, of: element.versions.count, date: version.date, now: today))
         // What the corners say in blue and in gray.
         .accessibilityAddTraits(marked == .picked ? .isSelected : [])
         .accessibilityValue(marked == .compared ? "Compared" : "")

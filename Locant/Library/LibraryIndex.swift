@@ -566,7 +566,7 @@ extension LibraryIndex {
 /// R189, R197: the Library's words for days, counts, and times. English, as the app is; the hours as
 /// the Mac is set, 12 or 24.
 enum LibraryText {
-    static func day(_ day: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+    static func day(_ day: Date, now: Date, calendar: Calendar = .current) -> String {
         if calendar.isDate(day, inSameDayAs: now) { return "Today" }
         if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(day, inSameDayAs: yesterday) { return "Yesterday" }
         let sameYear = calendar.component(.year, from: day) == calendar.component(.year, from: now)
@@ -601,17 +601,17 @@ enum LibraryText {
     }
 
     /// A version's time, with its date when it is from another day than its row's.
-    static func time(_ date: Date, rowDay: Date, now: Date = .now, calendar: Calendar = .current, locale: Locale = .current) -> String {
+    static func time(_ date: Date, rowDay: Date, now: Date, calendar: Calendar = .current, locale: Locale = .current) -> String {
         calendar.isDate(date, inSameDayAs: rowDay) ? format(date, hours(locale), calendar) : self.date(date, now: now, calendar: calendar, locale: locale)
     }
 
     /// "Dec 11, 10:19 PM", with the year when it is not this one.
-    static func date(_ date: Date, now: Date = .now, calendar: Calendar = .current, locale: Locale = .current) -> String {
+    static func date(_ date: Date, now: Date, calendar: Calendar = .current, locale: Locale = .current) -> String {
         format(date, dated("MMM d", date, now, calendar) + ", " + hours(locale), calendar)
     }
 
     /// R197: what VoiceOver reads for a version.
-    static func spoken(name: String, number: Int, of count: Int, date: Date, now: Date = .now, calendar: Calendar = .current, locale: Locale = .current) -> String {
+    static func spoken(name: String, number: Int, of count: Int, date: Date, now: Date, calendar: Calendar = .current, locale: Locale = .current) -> String {
         "\(name), version \(number) of \(count), \(format(date, dated("MMMM d", date, now, calendar) + ", " + hours(locale), calendar))"
     }
 
