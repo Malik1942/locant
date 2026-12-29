@@ -119,6 +119,10 @@ struct LibraryList: View {
         }
         .padding(.horizontal, 14)
         .frame(minWidth: 150, maxWidth: 260, minHeight: LibraryTokens.control, maxHeight: LibraryTokens.control)
+        // R196.4: the field itself is only as high as its words. It takes the click that brings the window forward, so this does too.
+        .contentShape(Capsule())
+        .onTapGesture { searching = true }
+        .allowsWindowActivationEvents(true)
         .libraryGlass()
         // R191: ⌘F.
         .background { Button("Search") { searching = true }.keyboardShortcut("f").hidden() }

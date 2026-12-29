@@ -895,6 +895,46 @@ final class LibraryWindowTests: XCTestCase {
         }
     }
 
+    /// R196.4: a click counts on the whole glass of the search field too. It is 34 pt high, and the field in it takes one on 16, not on the
+    /// magnifier, nor above, under, or beside the words (Dec 28, 2026). This window is not in front: as on the words, the click that brings
+    /// it forward counts.
+    @MainActor
+    func testTheSearchFieldTakesAClickOnAllOfItsGlass() async throws {
+        func field(_ view: NSView) -> NSTextField? { view as? NSTextField ?? view.subviews.lazy.compactMap(field).first }
+        let folder = try captures([capture("Card", at: "2026-11-01T09:00:00-08:00")])
+        let (model, window) = try await library(folder)
+        showClear(window)
+        defer {
+            window.orderOut(nil)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        for words in ["", "card"] {
+            model.query = words
+            await settle(window)
+            let search = try XCTUnwrap(field(try XCTUnwrap(window.contentView))), place = search.convert(search.bounds, to: nil)
+            let y = window.frame.height - place.midY, down = LibraryTokens.control / 2 - 3
+            let under = NSPoint(x: place.midX, y: y + down)
+            for (what, at) in [("the magnifier", NSPoint(x: place.minX - 12, y: y)), ("the left end", NSPoint(x: place.minX - 29, y: y)),
+                               ("above", NSPoint(x: place.midX, y: y - down)), ("under", under),
+                               ("the right end", NSPoint(x: place.maxX + (words.isEmpty ? 11 : 33), y: y))] {
+                window.makeFirstResponder(nil)
+                try await press(window, at: at, settling: 3)
+                XCTAssertTrue(window.firstResponder is NSText, "\(what), with \"\(words)\" in it")
+                XCTAssertEqual(model.query, words)
+            }
+            guard !words.isEmpty else { continue }
+            // While you type, one beside the words leaves the cursor where it is.
+            (window.firstResponder as? NSText)?.selectedRange = NSRange(location: 2, length: 0)
+            try await press(window, at: under, settling: 3)
+            XCTAssertEqual((window.firstResponder as? NSText)?.selectedRange, NSRange(location: 2, length: 0))
+            // The clear button is no part of the field.
+            window.makeFirstResponder(nil)
+            try await press(window, at: NSPoint(x: place.maxX + 14, y: y), settling: 3)
+            XCTAssertEqual(model.query, "")
+            XCTAssertFalse(window.firstResponder is NSText)
+        }
+    }
+
     // MARK: The menu bar (R199)
 
     /// R199: the menu bar that comes with the Library is true for it. It read "Hide Settings" though it put the Library away, Help
