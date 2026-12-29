@@ -861,6 +861,40 @@ final class LibraryWindowTests: XCTestCase {
         XCTAssertEqual(Set(widths).count, 1, "\(widths)")
     }
 
+    /// R196.4: a click counts on the whole glass of a button. Library's is 74 by 34 pt and took one on 42 by 16, where its word is, and
+    /// the empty Library's Point was the same (Dec 28, 2026).
+    @MainActor
+    func testAGlassButtonTakesAClickOnAllOfItsGlass() async throws {
+        /// Beside a button's word, above it, and under it, 3 pt inside the glass.
+        func places(_ word: CGRect, side: CGFloat) -> [NSPoint] {
+            let across = word.width / 2 + side - 3, down = LibraryTokens.control / 2 - 3
+            return [(-across, 0), (across, 0), (0, -down), (0, down)].map { NSPoint(x: word.midX + $0.0, y: word.midY + $0.1) }
+        }
+        let cards = try captures([capture("Card", at: "2026-11-01T09:00:00-08:00")]), none = try captures([])
+        var points = 0
+        // The Library's own window, whose title bar lies over the top row.
+        let (model, window) = try await library(cards), (_, empty) = try await library(none) { points += 1 }
+        for window in [window, empty] { showClear(window) }
+        defer {
+            for window in [window, empty] { window.orderOut(nil) }
+            for folder in [cards, none] { try? FileManager.default.removeItem(at: folder) }
+        }
+        model.open(model.index.elements[0])
+        await settle(window)
+        let word = try XCTUnwrap(words(window).filter { $0.midY < LibraryTokens.titleBar }.min { $0.minX < $1.minX })
+        for place in places(word, side: 16) {
+            model.open(model.index.elements[0])
+            await settle(window, times: 3)
+            try await press(window, at: place, settling: 3)
+            XCTAssertEqual(model.page, .list, "Library, at \(place)")
+        }
+        let point = try XCTUnwrap(words(empty).max { $0.minY < $1.minY })
+        for (n, place) in places(point, side: 18).enumerated() {
+            try await press(empty, at: place, settling: 3)
+            XCTAssertEqual(points, n + 1, "Point, at \(place)")
+        }
+    }
+
     // MARK: The menu bar (R199)
 
     /// R199: the menu bar that comes with the Library is true for it. It read "Hide Settings" though it put the Library away, Help
@@ -1110,9 +1144,9 @@ final class LibraryWindowTests: XCTestCase {
 
     /// The Library over `folder`, read and laid out, in a window that is never shown.
     @MainActor
-    private func library(_ folder: URL) async throws -> (LibraryModel, NSWindow) {
+    private func library(_ folder: URL, point: @escaping () -> Void = {}) async throws -> (LibraryModel, NSWindow) {
         let model = LibraryModel(folder: { folder })
-        let window = LibraryWindow.makeWindow(LibraryRoot(model: model, point: {}))
+        let window = LibraryWindow.makeWindow(LibraryRoot(model: model, point: point))
         model.reload()
         for _ in 0..<100 where !model.loaded { try await Task.sleep(for: .milliseconds(20)) }
         XCTAssertTrue(model.loaded)

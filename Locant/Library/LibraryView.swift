@@ -628,12 +628,15 @@ private struct LibraryEmpty: View {
                 .tracking(LibraryTokens.tracking(LibraryTokens.title))
             Text("Elements you point at in apps you build appear here, with every version Locant saves.")
                 .foregroundStyle(LibraryTokens.secondary)
-            Button("Point", action: point)
-                .buttonStyle(.plain)
-                .padding(.horizontal, 18)
-                .frame(height: LibraryTokens.control)
-                .libraryGlass()
-                .padding(.top, 4)
+            Button(action: point) {
+                Text("Point")
+                    .padding(.horizontal, 18)
+                    .frame(height: LibraryTokens.control)
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .libraryGlass()
+            .padding(.top, 4)
             Spacer()
         }
         .frame(maxWidth: .infinity)

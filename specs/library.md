@@ -250,6 +250,8 @@ numbers its marks in Locant Blue.
    choice raised on it (Malik, Dec 27): as glass they were 1.03 to 1 on the light ground, and read as loose words. The choice
    has the weight of the others, so the words stand still when it changes (Dec 28).
    Every control of the top row is 34 pt high, as the track is; the glass ones were 32 (Malik, Dec 27).
+   A click counts on the whole glass of a button. Until Dec 28 it counted on the words alone of two: Library on an element's page,
+   42 by 16 pt of its 74 by 34, and Point in an empty Library.
 
 **R197. The rest stays quiet, because the pictures are the content.**
 - Ground, surface, ink, secondary, and hairline are the site's values in `docs/brand.md`, light and dark.

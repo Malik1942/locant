@@ -35,11 +35,14 @@ struct ElementPage: View {
 
     private func top(_ element: LibraryIndex.Element) -> some View {
         HStack(spacing: 10) {
-            Button("Library") { model.back() }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 16)
-                .frame(height: LibraryTokens.control)
-                .libraryGlass()
+            Button { model.back() } label: {
+                Text("Library")
+                    .padding(.horizontal, 16)
+                    .frame(height: LibraryTokens.control)
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .libraryGlass()
             Spacer()
             export(element)
             SettingsButton()
