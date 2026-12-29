@@ -54,16 +54,53 @@ enum LibraryExport {
         return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
     }
 
-    /// Asks where to save, then writes the PNG there.
+    /// The file's name: the element's, cut between words when it is longer than 60 characters, and the versions' numbers. Names come
+    /// from pages, and one can be a whole caption: macOS did not write a name of 299 (R193).
+    static func fileName(_ name: String, numbers: [Int]) -> String {
+        let limit = 60, end = (numbers.count > 1 ? " " + numbers.map(String.init).joined(separator: "-") : "") + ".png"
+        var short = name
+        if name.count > limit {
+            let word = name.prefix(limit + 1).lastIndex(where: \.isWhitespace).map { name[..<$0] }
+            // A cut that would leave less than half is made inside the word.
+            short = String(word.flatMap { $0.count * 2 > limit ? $0 : nil } ?? name.prefix(limit))
+            while let last = short.last, " ,;:.-–—([".contains(last) { short.removeLast() }
+        }
+        // macOS takes 255 bytes, and one character can be many.
+        while !short.isEmpty, (short + end).utf8.count > 255 { short.removeLast() }
+        return short + end
+    }
+
+    /// Writes the PNG. When macOS does not, the alert that says why.
+    @MainActor
+    static func write(_ data: Data, to url: URL) -> NSAlert? {
+        do { try data.write(to: url, options: .atomic) } catch { return NSAlert(error: error) }
+        return nil
+    }
+
+    /// The alert for a version's picture that is gone or cannot be read.
+    @MainActor
+    static func unreadable(_ path: String) -> NSAlert {
+        do { _ = try Data(contentsOf: URL(filePath: path)) } catch { return NSAlert(error: error) }
+        return NSAlert(error: CocoaError(.fileReadCorruptFile, userInfo: [NSFilePathErrorKey: path]))
+    }
+
+    @MainActor
+    static func show(_ alert: NSAlert, in window: NSWindow?) {
+        if let window { alert.beginSheetModal(for: window) } else { alert.runModal() }
+    }
+
+    /// Asks where to save, then writes the PNG there. What goes wrong is said.
     @MainActor
     static func save(_ versions: [(version: LibraryIndex.Version, image: CGImage)], picked: Int?, name: String, dark: Bool, in window: NSWindow?) {
-        guard let data = png(versions, picked: picked, dark: dark) else { return }
+        guard let data = png(versions, picked: picked, dark: dark) else { return show(NSAlert(error: CocoaError(.fileWriteUnknown)), in: window) }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.png]
-        panel.nameFieldStringValue = "\(name).png"
+        panel.nameFieldStringValue = name
         let write: (NSApplication.ModalResponse) -> Void = { response in
-            guard response == .OK, let url = panel.url else { return }
-            try? data.write(to: url, options: .atomic)
+            guard response == .OK, let url = panel.url, let alert = Self.write(data, to: url) else { return }
+            // The panel is still there, and a window shows one sheet at a time.
+            panel.orderOut(nil)
+            show(alert, in: window)
         }
         if let window { panel.beginSheetModal(for: window, completionHandler: write) } else { write(panel.runModal()) }
     }

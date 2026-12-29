@@ -378,11 +378,12 @@ final class LibraryWindow: NSObject, NSWindowDelegate {
         Task { [weak self] in
             var pictures: [(version: LibraryIndex.Version, image: CGImage)] = []
             for version in versions {
-                guard let loaded = await LibraryPictures.shared.full(version.imagePath) else { return }
+                guard let loaded = await LibraryPictures.shared.full(version.imagePath) else {
+                    return LibraryExport.show(LibraryExport.unreadable(version.imagePath), in: self?.window)
+                }
                 pictures.append((version, loaded.picture.image))
             }
-            let numbers = versions.count > 1 ? " " + versions.map { "\($0.number)" }.joined(separator: "-") : ""
-            LibraryExport.save(pictures, picked: picked, name: element.name + numbers, dark: dark, in: self?.window)
+            LibraryExport.save(pictures, picked: picked, name: LibraryExport.fileName(element.name, numbers: versions.map(\.number)), dark: dark, in: self?.window)
         }
     }
 

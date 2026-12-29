@@ -197,6 +197,9 @@ only while it has the focus, and a search stays while an element is open. With n
   Dec 27: the ellipsis read as a word cut off). With one version, or two, both items are the same picture: there is no menu, and
   Export asks where to save at once. One version alone has its date over it and no number, as on its page. The picked version's
   number is blue and the others are gray. Until Dec 28 the blue one was the last, also with the first version picked.
+  The file has the element's name, cut between words when it is longer than 60 characters, and the versions' numbers, "Save button
+  3-4". When it cannot be saved, or a version's picture is gone, an alert says why. Until Dec 28 the name was whole: 20 of Malik's 79
+  were longer, macOS refused the longest, 299 characters with ".png", and nothing said so.
 - A version dragged out of the window is its PNG file.
 - A version's context menu: Copy Image, Show in Finder, Move to Trash. ⌫ is Move to Trash for the selected version, with undo. An after
   goes alone, and its entry, found by its picture's file and not its place, leaves the sidecar; a second ⌫ before the

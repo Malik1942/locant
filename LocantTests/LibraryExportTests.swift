@@ -82,4 +82,47 @@ final class LibraryExportTests: XCTestCase {
         XCTAssertEqual(layout.cell.width, 50, "the pictures keep their size")
         XCTAssertEqual(layout.size.width, LibraryExport.margin * 2 + widest * 2 + LibraryExport.gap)
     }
+
+    /// R193: the file has the element's name, short enough to read and for macOS to write. Names come from pages: 20 of Malik's 79 were
+    /// longer than 60 characters, and the longest made a file name of 299, which macOS refused (Dec 28, 2026).
+    func testTheFilesNameIsCutBetweenWords() throws {
+        XCTAssertEqual(LibraryExport.fileName("Save button", numbers: [1]), "Save button.png")
+        XCTAssertEqual(LibraryExport.fileName("Save button", numbers: [3, 4]), "Save button 3-4.png")
+        let sixty = String(repeating: "abcd ", count: 11) + "abcde"
+        XCTAssertEqual(LibraryExport.fileName(sixty, numbers: [1]), "\(sixty).png")
+        XCTAssertEqual(LibraryExport.fileName(sixty + " and more", numbers: [1]), "\(sixty).png")
+        XCTAssertEqual(LibraryExport.fileName("A desk by a window, with a laptop, a lamp, two cups, and, beside them, a cat", numbers: [1, 2]),
+                       "A desk by a window, with a laptop, a lamp, two cups, and 1-2.png")
+        // Nothing to cut between, or too early to be worth it.
+        let chinese = String(repeating: "很长的名字", count: 20)
+        XCTAssertEqual(LibraryExport.fileName(chinese, numbers: [1]), "\(chinese.prefix(60)).png")
+        let address = "See example.com/" + String(repeating: "a", count: 90)
+        XCTAssertEqual(LibraryExport.fileName(address, numbers: [1]), "\(address.prefix(60)).png")
+        // macOS counts bytes, and one character can be many.
+        let folder = FileManager.default.temporaryDirectory.appending(path: "export-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for name in [String(repeating: "👨‍👩‍👧‍👦", count: 80), String(repeating: "क्षि", count: 80), String(repeating: "é", count: 300)] {
+            let made = LibraryExport.fileName(name, numbers: [3, 4])
+            XCTAssertTrue(made.hasSuffix(" 3-4.png"), made)
+            XCTAssertNoThrow(try Data().write(to: folder.appending(path: made), options: .atomic), "\(made.utf8.count) bytes")
+        }
+    }
+
+    /// R193: an export that fails says so. Nothing did: the save panel closed and there was no file (Dec 28, 2026).
+    func testAnExportThatFailsSaysSo() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "export-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let good = folder.appending(path: "Save button.png")
+        XCTAssertNil(LibraryExport.write(Data([1]), to: good))
+        XCTAssertEqual(try Data(contentsOf: good), Data([1]))
+        let refused = try XCTUnwrap(LibraryExport.write(Data([1]), to: folder.appending(path: "\(String(repeating: "a", count: 300)).png")))
+        XCTAssertTrue(refused.messageText.contains("aaa"), refused.messageText)
+        // A version's own picture that is gone, and one that is not a picture.
+        for (name, path) in [("gone.png", folder.appending(path: "gone.png")), ("Save button.png", good)] {
+            let alert = LibraryExport.unreadable(path.path(percentEncoded: false))
+            XCTAssertTrue(alert.messageText.contains(name), alert.messageText)
+        }
+    }
 }
