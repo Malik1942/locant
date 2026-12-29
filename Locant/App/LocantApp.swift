@@ -138,6 +138,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             LicensePrompt.askAtLaunch(state.preferences)
             requestPermissionsIfNeeded()
         }
+        // specs/library.md R199: macOS adds Close, ⌘W, to the Window menu itself, but only once a menu has been opened. This is the same item
+        // from the start, and macOS adds no other. Beside a button in `commands` it would.
+        NSApp.windowsMenu?.insertItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w", at: 0)
         state.start()
     }
 

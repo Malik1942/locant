@@ -280,10 +280,10 @@ No hotkey (Malik's call of Oct 1: too many already), and no fifth action on the 
 
 **R199. A window you can switch to.** While the Library is open, Locant has a Dock icon and a place in ⌘Tab; when it
 closes, both go. Help and Settings do not change this. While it is open the app menu's Settings… and ⌘, open Settings. The
-menu bar is Locant's then, and true for the Library: Hide Window (⌘H) puts away the window in front, Help opens Locant's own
-page, Edit has Find (⌘F), and View has Zoom In, Zoom Out, and Actual Size (⌘+, ⌘−, ⌘0), each on when it does something. Until
-Dec 28 it read Hide Settings, Help looked for a help file that Locant does not have, and nothing in the app said that the stage
-can be zoomed. The
+menu bar is Locant's then, and true for the Library: Hide Window (⌘H) puts away the window in front, Close (⌘W) closes it, Help
+opens Locant's own page, Edit has Find (⌘F), and View has Zoom In, Zoom Out, and Actual Size (⌘+, ⌘−, ⌘0), each on when it does
+something. Until Dec 28 it read Hide Settings, ⌘W did nothing before a menu was opened (macOS adds Close only then), Help looked
+for a help file that Locant does not have, and nothing in the app said that the stage can be zoomed. The
 Library never appears in a capture (the existing filter). Switching the activation policy has rough edges (the menu bar may
 need the app activated again; Help or Settings may come forward as the Library closes), so it is tried in a scratch build
 before step 3, and what is found is written here.

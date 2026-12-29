@@ -878,13 +878,32 @@ final class LibraryWindowTests: XCTestCase {
             return nil
         }
         for (key, menu, title) in [("h", "Locant", "Hide Window"), ("f", "Edit", "Find"), ("+", "View", "Zoom In"), ("-", "View", "Zoom Out"),
-                                   ("0", "View", "Actual Size"), ("?", "Help", "Locant Help")] {
+                                   ("0", "View", "Actual Size"), ("w", "Window", "Close"), ("?", "Help", "Locant Help")] {
             let found = try item(key)
             XCTAssertEqual(found?.item.title, title, "⌘\(key)")
             XCTAssertEqual(found?.menu, menu, "⌘\(key)")
         }
         XCTAssertNotEqual(try item("?")?.item.action, #selector(NSApplication.showHelp(_:)), "macOS looks for a help file")
+        XCTAssertEqual(try item("w")?.item.action, #selector(NSWindow.performClose(_:)), "beside any other, macOS puts a second Close")
         for key in ["f", "+", "-", "0"] { XCTAssertEqual(try item(key)?.item.isEnabled, false, "⌘\(key): the Library is not in front") }
+    }
+
+    /// R199: ⌘W closes the window in front. macOS puts Close in the Window menu itself, but not before a menu was opened, and until then the
+    /// key did nothing (Dec 28, 2026).
+    @MainActor
+    func testCommandWClosesTheWindowInFront() async throws {
+        let (_, window) = try await threeCards()
+        // The test's Locant is never in front, so none of its windows is.
+        let inFront = try XCTUnwrap(class_getInstanceMethod(NSApplication.self, #selector(getter: NSApplication.keyWindow)))
+        let answer: @convention(block) (NSApplication) -> NSWindow? = { _ in window }
+        let real = method_setImplementation(inFront, imp_implementationWithBlock(answer))
+        defer { method_setImplementation(inFront, real) }
+        let key = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: 0, context: nil,
+                                                 characters: "w", charactersIgnoringModifiers: "w", isARepeat: false, keyCode: 13))
+        XCTAssertTrue(window.isVisible)
+        XCTAssertTrue(try XCTUnwrap(NSApp.mainMenu).performKeyEquivalent(with: key), "a menu has the key")
+        await settle(window)
+        XCTAssertFalse(window.isVisible)
     }
 
     /// R199: its items for the Library are on when they do something.
