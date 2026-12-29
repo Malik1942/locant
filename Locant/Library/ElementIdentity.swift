@@ -184,6 +184,8 @@ enum ElementIdentity {
 struct Paths: Sendable {
     /// What `.git` is in a folder: nil when there is none, "" for a directory, the file's text for a file.
     var gitEntry: @Sendable (String) -> String?
+    /// Whether a file is gone. One that macOS keeps from Locant is not.
+    var isGone: @Sendable (String) -> Bool = { access($0, F_OK) != 0 && [ENOENT, ENOTDIR].contains(errno) }
 
     static let disk = Paths { folder in
         let git = (folder as NSString).appendingPathComponent(".git")

@@ -181,7 +181,8 @@ only while it has the focus, and a search stays while an element is open. With n
   same, also when the column is hidden, and stand in their tooltips. With one element the line is empty. Until Dec 27 ‹ and › stood
   beside Library, where they read as back and forward through the window's pages, or as paging the versions (Malik). Below it: the name, on two
   lines at most, whole while the pointer rests on it (15 of 79 are longer, up to 295 characters), "6 versions", First, Latest, where
-  it is from as in the list's row (Page, Simulator, or App), Source (a click opens the file where it is; one that opening would run, such as an app, an executable, or a script, is shown in Finder instead), and,
+  it is from as in the list's row (Page, Simulator, or App), Source (a click opens the file where it is; one that opening would run, such as an app, an executable, or a script, is shown in Finder instead;
+  one that is gone is no link and says "File not found": 3 of Malik's 16 were gone, and until Dec 28 a click on them did nothing), and,
   when the version recorded one, its code change ("3 files, +12 −4"); web captures record none today. Below, the notes, newest
   first, each with the number of the version it was written on. The column hides when the window is narrower than 960 pt.
   The labels have one width, the widest one's, so the values start in one place. Until Dec 28 it was the width of the ones an

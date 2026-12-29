@@ -820,6 +820,28 @@ final class LibraryIndexTests: XCTestCase {
         XCTAssertEqual(SourceClick.action(for: folder.appending(path: "Gone.swift")), .nothing)
     }
 
+    /// R192: a source file that is gone is known when the folder is read. One that macOS keeps from Locant is not gone, and neither is
+    /// one named only from its project's folder, which was never a link.
+    func testASourceFileThatIsGoneIsKnown() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "source-gone-\(UUID().uuidString)"), shut = folder.appending(path: "shut")
+        try FileManager.default.createDirectory(at: shut, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: shut.path)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        for file in [folder.appending(path: "Card.swift"), shut.appending(path: "Bar.swift")] { try Data("x".utf8).write(to: file) }
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: shut.path)
+        for (file, gone) in [("Card.swift", false), ("Chip.swift", true), ("Card.swift/Chip.swift", true), ("shut/Bar.swift", false)] {
+            let path = folder.appending(path: file).path(percentEncoded: false)
+            let hint = SourceHint(kind: .only, strings: ["Save"], places: [SourcePlace(file: path, lines: [18])], fileCount: 1)
+            let element = try XCTUnwrap(build([source("20261211-090000-aaaa", at: "2026-12-11T09:00:00-08:00", element: element(hint: hint))]).elements.first)
+            XCTAssertEqual(element.sourceFile, path)
+            XCTAssertEqual(element.sourceGone, gone, file)
+        }
+        let hint = SourceHint(kind: .only, strings: ["Save"], places: [SourcePlace(file: "Views/Chip.swift", lines: [18])], fileCount: 1)
+        XCTAssertEqual(build([source("20261211-090000-aaaa", at: "2026-12-11T09:00:00-08:00", element: element(hint: hint))]).elements.first?.sourceGone, false)
+    }
+
     // MARK: Move to Trash (R193)
 
     func testAnAfterGoesAloneAndLeavesTheSidecar() throws {

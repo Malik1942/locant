@@ -62,6 +62,8 @@ struct LibraryIndex: Sendable, Equatable {
         var sourceLine: String?
         /// The file `sourceLine` names, as recorded (absolute when Locant found it on this Mac).
         var sourceFile: String?
+        /// It was there when the capture was made, and is not now.
+        var sourceGone: Bool
         /// First to latest.
         var versions: [Version]
         /// Newest first.
@@ -167,6 +169,7 @@ struct LibraryIndex: Sendable, Equatable {
             projectIsPort: latest.source.url.flatMap(ElementIdentity.hostAndPort).map { $0 == projects.last ?? nil } ?? false,
             sourceLine: line.map { "\(($0.file as NSString).lastPathComponent)\($0.line.map { ":\($0)" } ?? "")" },
             sourceFile: line?.file,
+            sourceGone: line.map { $0.file.hasPrefix("/") && paths.isGone($0.file) } ?? false,
             versions: versions,
             notes: notes.reversed(),
             role: latest.element?.role ?? "element",

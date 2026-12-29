@@ -752,6 +752,32 @@ final class LibraryWindowTests: XCTestCase {
         XCTAssertEqual(Set(starts.values.flatMap { $0 }).count, 1, "\(starts)")
     }
 
+    /// R192: a source file that is gone is no link, and says so. Of Malik's 16, 3 were gone: they were underlined, and a click did nothing
+    /// (Dec 28, 2026). One that goes while its page is open is found out by the click.
+    @MainActor
+    func testASourceFileThatIsGoneSaysSo() async throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: "Card-\(UUID().uuidString).swift")
+        try Data("x".utf8).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        var linked = capture("Linked", at: "2026-10-01T09:00:00-07:00")
+        linked.element?.sourceHint = SourceHint(kind: .only, strings: ["Linked"], places: [SourcePlace(file: file.path(percentEncoded: false), lines: [12])],
+                                                fileCount: 1)
+        let (model, window) = try await threeCards(and: [linked])
+        let note = NSHostingView(rootView: Text("File not found").font(LibraryTokens.small)).fittingSize
+        func column() -> [CGRect] { words(window).filter { $0.minX > LibraryTokens.windowSize.width - LibraryTokens.infoColumn } }
+        func saysSo() -> Bool { column().contains { abs($0.width - note.width) <= 1 && abs($0.height - note.height) <= 1 } }
+        model.open(try XCTUnwrap(model.index.elements.first { $0.name == "Linked" }))
+        await settle(window)
+        XCTAssertFalse(saysSo())
+        // The source line, two rows below the page's top row: its own words in the mono face.
+        let line = NSHostingView(rootView: Text("\(file.lastPathComponent):12").font(LibraryTokens.mono)).fittingSize
+        let link = try XCTUnwrap(column().first { $0.height > line.height && $0.width > 100 }, "\(column())")
+        try FileManager.default.removeItem(at: file)
+        try await press(window, at: NSPoint(x: link.minX + 20, y: link.minY + 5), settling: 1)
+        await still(window) { saysSo() }
+        XCTAssertTrue(saysSo(), "\(column())")
+    }
+
     // MARK: The menu bar (R199)
 
     /// R199: the menu bar that comes with the Library is true for it. It read "Hide Settings" though it put the Library away, Help

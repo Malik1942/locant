@@ -638,18 +638,27 @@ private struct InfoColumn: View {
         Text(title).foregroundStyle(LibraryTokens.secondary).frame(width: LibraryTokens.infoLabel, alignment: .leading)
     }
 
-    /// R192: a click on Source opens the file where it is, or shows it in Finder when opening would run it (`SourceClick`).
+    /// R192: a click on Source opens the file where it is, or shows it in Finder when opening would run it (`SourceClick`). One that
+    /// is gone is no link, and says so.
     @ViewBuilder
     private func source(_ line: String) -> some View {
-        // No check while drawing: a project in Documents can make that wait on a permission. The click looks, off the main actor.
-        if let file = element.sourceFile, file.hasPrefix("/") {
+        // No check while drawing: a project in Documents can make that wait on a permission. The index looked, and the click looks
+        // again, both off the main actor.
+        if element.sourceGone {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(line).font(LibraryTokens.mono)
+                Text("File not found").font(LibraryTokens.small).foregroundStyle(LibraryTokens.secondary)
+            }
+            .help(element.sourceFile ?? line)
+        } else if let file = element.sourceFile, file.hasPrefix("/") {
             Button {
                 let url = URL(filePath: file)
                 Task {
                     switch await Task.detached(operation: { SourceClick.action(for: url) }).value {
                     case .open: NSWorkspace.shared.open(url)
                     case .showInFinder: NSWorkspace.shared.activateFileViewerSelecting([url])
-                    case .nothing: break
+                    // It went after the index looked.
+                    case .nothing: model.reload()
                     }
                 }
             } label: {
