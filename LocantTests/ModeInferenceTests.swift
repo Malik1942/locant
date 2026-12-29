@@ -211,6 +211,23 @@ final class ModeInferenceTests: XCTestCase {
         XCTAssertEqual(ModeInference.infer(other, environment: environment()).mode, .reference)
     }
 
+    /// R17: the team is the organizational unit of the certificate you sign with. It was looked for under a key that no certificate has, so
+    /// in no release was an app yours by its signature: VocalK, signed and in Applications, was a reference (Dec 28, 2026).
+    func testTheTeamIsReadFromTheCertificate() throws {
+        // Made for this test, with the subject of a Developer ID certificate. Its key is gone.
+        let text = """
+            MIICBjCCAawCCQCr2LMAI9cmCjAKBggqhkjOPQQDAjCBiTEaMBgGCgmSJomT8ixkAQEMClRFQU0xMjM0NTYxNzA1BgNVBAMMLkRldmVsb3BlciBJRCBBcHBs
+            aWNhdGlvbjogU29tZW9uZSAoVEVBTTEyMzQ1NikxEzARBgNVBAsMClRFQU0xMjM0NTYxEDAOBgNVBAoMB1NvbWVvbmUxCzAJBgNVBAYTAlVTMCAXDTI2MTIy
+            OTAzMTcxOFoYDzIxMjYxMjA1MDMxNzE4WjCBiTEaMBgGCgmSJomT8ixkAQEMClRFQU0xMjM0NTYxNzA1BgNVBAMMLkRldmVsb3BlciBJRCBBcHBsaWNhdGlv
+            bjogU29tZW9uZSAoVEVBTTEyMzQ1NikxEzARBgNVBAsMClRFQU0xMjM0NTYxEDAOBgNVBAoMB1NvbWVvbmUxCzAJBgNVBAYTAlVTMFkwEwYHKoZIzj0CAQYI
+            KoZIzj0DAQcDQgAECP34fTsuhYMH8BE0HdTKrR/crxfume7Mp/uFOSfuxrpNd4A+NNrnXZOZKEeoPoGU6y5fKg9n0Q3LeAYsH1g41DAKBggqhkjOPQQDAgNI
+            ADBFAiEA3eg61Xe2g7NzzHMVnX1bvo4ivzibFj0+mzGQJ10HL2oCIEOsC5ocMxCk4C6LgG5ODkcrB8ZYzT/2xwB3XPS97rmc
+            """
+        let data = try XCTUnwrap(Data(base64Encoded: text, options: .ignoreUnknownCharacters))
+        let certificate = try XCTUnwrap(SecCertificateCreateWithData(nil, data as CFData))
+        XCTAssertEqual(CodeSigning.organizationalUnit(of: certificate), "TEAM123456")
+    }
+
     // 7
     func testNothingMatchesIsReferenceWithoutRoot() {
         let s = ModeSignals(bundleId: "com.anthropic.claudefordesktop", bundlePath: "/Applications/Claude.app", teamID: "Q6L7ARMD6X")
