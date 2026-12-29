@@ -36,14 +36,22 @@ struct LocantApp: App {
         }
         .windowResizability(.contentSize)
         .commands {
+            // This menu bar shows while the Library is open (specs/library.md R199). Without it only the keys matter.
             // ⌘H in a UIElement app would hide every window, ball included, with no Dock icon to
-            // bring them back. In Settings it puts the window away instead; Settings… reopens it.
+            // bring them back. It puts the window in front away instead; Settings… and Library reopen theirs.
             CommandGroup(replacing: .appVisibility) {
-                Button("Hide Settings") { NSApp.keyWindow?.orderOut(nil) }
+                Button("Hide Window") { NSApp.keyWindow?.orderOut(nil) }
                     .keyboardShortcut("h")
             }
+            CommandGroup(replacing: .textEditing) { LibraryFindItem(model: delegate.state.library.model) }
+            CommandGroup(before: .toolbar) { LibraryZoomItems(model: delegate.state.library.model) }
+            // The generated item looks for a help file, and Locant has none.
+            CommandGroup(replacing: .help) {
+                Button("Locant Help") { delegate.state.showHelp() }
+                    .keyboardShortcut("?")
+            }
             // The generated Window menu's Minimize did nothing for the Settings window; these act
-            // on the key window directly. The menu is invisible in a UIElement app; only the keys matter.
+            // on the key window directly.
             CommandGroup(replacing: .windowSize) {
                 Button("Minimize") { NSApp.keyWindow?.miniaturize(nil) }
                     .keyboardShortcut("m")

@@ -130,8 +130,8 @@ final class AppState {
     /// quick Returns can overlap.
     @ObservationIgnored private var pastesInFlight = 0
     /// specs/library.md R188: the Library, which replaces the Before & After window.
-    @ObservationIgnored private lazy var library = LibraryWindow(folder: { [unowned self] in preferences.captureFolderURL },
-                                                              point: { [unowned self] in beginCapture() })
+    @ObservationIgnored private(set) lazy var library = LibraryWindow(folder: { [unowned self] in preferences.captureFolderURL },
+                                                                   point: { [unowned self] in beginCapture() })
     @ObservationIgnored private let help = HelpWindow()
     @ObservationIgnored private let whatsNew = WhatsNewWindow()
     /// R25: the last ten picked colors, in memory only.

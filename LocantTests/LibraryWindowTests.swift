@@ -692,6 +692,87 @@ final class LibraryWindowTests: XCTestCase {
         }
     }
 
+    // MARK: The menu bar (R199)
+
+    /// R199: the menu bar that comes with the Library is true for it. It read "Hide Settings" though it put the Library away, Help
+    /// looked for a file that is not there, and ⌘F and the zoom were in no menu (Dec 28, 2026).
+    @MainActor
+    func testTheMenuBarIsTrueForTheLibrary() throws {
+        /// The item that shows a key, and the menu it is in.
+        func item(_ key: String) throws -> (menu: String, item: NSMenuItem)? {
+            for menu in try XCTUnwrap(NSApp.mainMenu).items.compactMap(\.submenu) {
+                menu.update()
+                if let item = menu.items.first(where: { $0.keyEquivalent == key && $0.keyEquivalentModifierMask == .command && !$0.isHidden }) {
+                    return (menu.title, item)
+                }
+            }
+            return nil
+        }
+        for (key, menu, title) in [("h", "Locant", "Hide Window"), ("f", "Edit", "Find"), ("+", "View", "Zoom In"), ("-", "View", "Zoom Out"),
+                                   ("0", "View", "Actual Size"), ("?", "Help", "Locant Help")] {
+            let found = try item(key)
+            XCTAssertEqual(found?.item.title, title, "⌘\(key)")
+            XCTAssertEqual(found?.menu, menu, "⌘\(key)")
+        }
+        XCTAssertNotEqual(try item("?")?.item.action, #selector(NSApplication.showHelp(_:)), "macOS looks for a help file")
+        for key in ["f", "+", "-", "0"] { XCTAssertEqual(try item(key)?.item.isEnabled, false, "⌘\(key): the Library is not in front") }
+    }
+
+    /// R199: its items for the Library are on when they do something.
+    @MainActor
+    func testTheMenuBarsItemsAreOnWhenTheyDoSomething() async throws {
+        let (model, window) = try await threeCards()
+        let menu = NSHostingMenu(rootView: Group { LibraryFindItem(model: model); LibraryZoomItems(model: model) })
+        func on() async -> [String] {
+            await settle(window, times: 3)
+            menu.update()
+            return menu.items.filter(\.isEnabled).map(\.title)
+        }
+        func choose(_ title: String, times: Int = 1) async throws {
+            for _ in 0..<times {
+                _ = await on()
+                let index = menu.indexOfItem(withTitle: title)
+                if try XCTUnwrap(menu.item(at: index)).isEnabled { menu.performActionForItem(at: index) }
+            }
+        }
+        var items = await on()
+        XCTAssertEqual(items, [], "another window is in front")
+        model.isKey = true
+        items = await on()
+        XCTAssertEqual(items, ["Find"])
+        XCTAssertFalse(window.firstResponder is NSText)
+        try await choose("Find")
+        await settle(window)
+        XCTAssertTrue(window.firstResponder is NSText, "the cursor is in the search field")
+
+        model.open(model.index.elements[0])
+        items = await on()
+        XCTAssertEqual(items, ["Zoom In", "Zoom Out"])
+        try await choose("Zoom In")
+        XCTAssertEqual(model.zoom, 1.25)
+        items = await on()
+        XCTAssertEqual(items, ["Zoom In", "Zoom Out", "Actual Size"])
+        try await choose("Zoom In", times: 8)
+        XCTAssertEqual(model.zoom, 4)
+        items = await on()
+        XCTAssertEqual(items, ["Zoom Out", "Actual Size"])
+        try await choose("Zoom Out", times: 12)
+        XCTAssertEqual(model.zoom, 0.5)
+        items = await on()
+        XCTAssertEqual(items, ["Zoom In", "Actual Size"])
+        try await choose("Actual Size")
+        XCTAssertEqual(model.zoom, 1)
+        model.isKey = false
+        items = await on()
+        XCTAssertEqual(items, [])
+
+        let library = LibraryWindow(folder: { URL(filePath: "/nowhere") }, point: {})
+        library.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification))
+        XCTAssertTrue(library.model.isKey)
+        library.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification))
+        XCTAssertFalse(library.model.isKey)
+    }
+
     /// R191: with no captures there is nothing to search, as there is nothing to filter.
     @MainActor
     func testAnEmptyLibraryHasNoSearch() async throws {

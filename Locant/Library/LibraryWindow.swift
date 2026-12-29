@@ -26,11 +26,16 @@ final class LibraryModel {
     var mode: Mode { didSet { defaults?.set(mode.rawValue, forKey: Self.modeKey) } }
     /// The open element's; another one opens at its own size (R192).
     var zoom: Double = 1
+    static let zooms = 0.5...4.0
+    /// R199: the window is the key one. The menu bar's items for it are off when it is not.
+    var isKey = false
     @ObservationIgnored let folder: () -> URL
     /// R193, set by the window: Move to Trash, and Export of the given versions.
     @ObservationIgnored var trash: (LibraryIndex.Element, LibraryIndex.Version) -> Void = { _, _ in }
     @ObservationIgnored var export: (LibraryIndex.Element, [LibraryIndex.Version]) -> Void = { _, _ in }
     @ObservationIgnored var undo: () -> Void = {}
+    /// R191, set by the list: the cursor goes to the search field.
+    @ObservationIgnored var find: () -> Void = {}
     @ObservationIgnored private let paths: Paths
     @ObservationIgnored private let defaults: UserDefaults?
     @ObservationIgnored private var loading: Task<Void, Never>?
@@ -106,6 +111,11 @@ final class LibraryModel {
         } else if let id = step > 0 ? place.next : place.previous, let element = index.elements.first(where: { $0.id == id }) {
             open(element, version: step > 0 ? 1 : nil)
         }
+    }
+
+    /// R192: one step closer or farther, 1 or -1.
+    func zoom(by step: Int) {
+        zoom = min(max(step > 0 ? zoom * 1.25 : zoom / 1.25, Self.zooms.lowerBound), Self.zooms.upperBound)
     }
 
     func updatePick(_ change: (inout LibraryIndex.Pick) -> Void) {
@@ -373,9 +383,44 @@ final class LibraryWindow: NSObject, NSWindowDelegate {
         }
     }
 
+    func windowDidBecomeKey(_ notification: Notification) { model.isKey = true }
+
+    func windowDidResignKey(_ notification: Notification) { model.isKey = false }
+
     func windowWillClose(_ notification: Notification) {
         // R199: the Dock icon and the ⌘Tab place go with the window.
         NSApp.setActivationPolicy(.accessory)
         model.back()
+    }
+}
+
+// MARK: - The menu bar (R199)
+
+/// Where ⌘F is found. The window takes the key itself, before the menu bar does.
+struct LibraryFindItem: View {
+    let model: LibraryModel
+
+    var body: some View {
+        Button("Find") { model.find() }
+            .keyboardShortcut("f")
+            .disabled(!model.isKey || model.page != .list || model.index.elements.isEmpty)
+    }
+}
+
+/// Where the open element's zoom is found: ⌘+, ⌘−, and ⌘0.
+struct LibraryZoomItems: View {
+    let model: LibraryModel
+
+    var body: some View {
+        let off = !model.isKey || model.page == .list
+        Button("Zoom In") { model.zoom(by: 1) }
+            .keyboardShortcut("+")
+            .disabled(off || model.zoom >= LibraryModel.zooms.upperBound)
+        Button("Zoom Out") { model.zoom(by: -1) }
+            .keyboardShortcut("-")
+            .disabled(off || model.zoom <= LibraryModel.zooms.lowerBound)
+        Button("Actual Size") { model.zoom = 1 }
+            .keyboardShortcut("0")
+            .disabled(off || model.zoom == 1)
     }
 }

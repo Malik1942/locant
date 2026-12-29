@@ -118,8 +118,8 @@ struct ElementPage: View {
             // R193: ⌫ is Move to Trash for the selected version.
             Button("") { if let pick = model.pick { model.trash(element, element.versions[pick.selected - 1]) } }
                 .keyboardShortcut(.delete, modifiers: [])
-            Button("") { model.zoom = min(model.zoom * 1.25, 4) }.keyboardShortcut("=")
-            Button("") { model.zoom = max(model.zoom / 1.25, 0.5) }.keyboardShortcut("-")
+            Button("") { model.zoom(by: 1) }.keyboardShortcut("=")
+            Button("") { model.zoom(by: -1) }.keyboardShortcut("-")
             Button("") { model.zoom = 1 }.keyboardShortcut("0")
         }
         .hidden()
@@ -235,7 +235,7 @@ private struct Comparison: View {
         // Simultaneous: a button keeps a pinch on it from a plain gesture around it, and the two sides are buttons.
         .simultaneousGesture(MagnifyGesture().onChanged { value in
             if held == nil { held = (value.startLocation, sideBySide && value.startLocation.x > size.width / 2 ? 1 : 0, scrolled) }
-            pinch = min(max(value.magnification, 0.5 / scene.zoom), 4 / scene.zoom)
+            pinch = min(max(value.magnification, LibraryModel.zooms.lowerBound / scene.zoom), LibraryModel.zooms.upperBound / scene.zoom)
         }.onEnded { _ in
             model.zoom = scene.zoom * pinch
             pinch = 1

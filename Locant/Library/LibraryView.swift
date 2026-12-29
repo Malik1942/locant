@@ -124,6 +124,7 @@ struct LibraryList: View {
         .libraryGlass()
         // R191: ⌘F.
         .background { Button("Search") { searching = true }.keyboardShortcut("f").hidden() }
+        .onAppear { model.find = { searching = true } }
     }
 }
 
