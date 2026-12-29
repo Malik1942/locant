@@ -247,7 +247,8 @@ numbers its marks in Locant Blue.
    wherever it stands on its page: over the picture, in the strip, and beside a note.
 4. **The ball's glass.** Controls float on the ball's material: `NSGlassEffectView` on macOS 26, `.hudWindow` on macOS 15.
    The two that hold a choice, the project filter and the ways to compare, stand on a track of their own instead, with the
-   choice raised on it (Malik, Dec 27): as glass they were 1.03 to 1 on the light ground, and read as loose words.
+   choice raised on it (Malik, Dec 27): as glass they were 1.03 to 1 on the light ground, and read as loose words. The choice
+   has the weight of the others, so the words stand still when it changes (Dec 28).
    Every control of the top row is 34 pt high, as the track is; the glass ones were 32 (Malik, Dec 27).
 
 **R197. The rest stays quiet, because the pictures are the content.**

@@ -852,6 +852,14 @@ final class LibraryWindowTests: XCTestCase {
         XCTAssertEqual(model.days.flatMap(\.singles).map(\.name), ["Chip"])
     }
 
+    /// R192: the ways to compare stand still while one of them is chosen, as the projects do. The chosen one was bolder, so the words moved
+    /// by up to 2 pt (Dec 28, 2026).
+    @MainActor
+    func testTheWaysToCompareStayInPlace() {
+        let widths = LibraryModel.Mode.allCases.map { NSHostingView(rootView: ModePicker(mode: .constant($0)).fixedSize()).fittingSize.width }
+        XCTAssertEqual(Set(widths).count, 1, "\(widths)")
+    }
+
     // MARK: The menu bar (R199)
 
     /// R199: the menu bar that comes with the Library is true for it. It read "Hide Settings" though it put the Library away, Help

@@ -492,7 +492,7 @@ private struct SharedScroll: View {
 }
 
 /// R192: Side by side, Slide, and Flip.
-private struct ModePicker: View {
+struct ModePicker: View {
     @Binding var mode: LibraryModel.Mode
 
     var body: some View {
@@ -500,7 +500,6 @@ private struct ModePicker: View {
             ForEach(LibraryModel.Mode.allCases) { item in
                 Button { mode = item } label: {
                     Text(item.rawValue)
-                        .fontWeight(mode == item ? .semibold : .regular)
                         .padding(.horizontal, 14)
                         .frame(height: LibraryTokens.choice)
                         .background { if mode == item { ChosenCapsule() } }
