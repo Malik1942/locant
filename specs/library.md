@@ -102,6 +102,8 @@ until it was whole. In the list and in the strip (`LibraryIndex.tileSize`, `Libr
 - **The line of elements with one version** shows the note of the one under the pointer where "8 with one version" stands, and
   its name when it has no note. It stays until the pointer is on another or leaves the line, so it does not flicker in the
   gaps between pictures. Of Malik's 79 elements on Dec 27, 75 had one version, and 72 of those had a note.
+  In a search a line with one picture shows them at once. Of 65 results of 15 words from his notes, 54 were a picture and no word
+  (Dec 28).
 - **The place does not move.** The count or note takes what is left of the last line of pictures, and a line of its own below
   them when less than 240 pt is left. Its width never depends on its text, and its height is the note's whichever stands
   there, so nothing shifts under the pointer.

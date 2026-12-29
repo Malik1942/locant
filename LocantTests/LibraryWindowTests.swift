@@ -692,6 +692,27 @@ final class LibraryWindowTests: XCTestCase {
         }
     }
 
+    /// R262: with a search, a line with one picture says its note at once. Of 65 results of 15 words from Malik's notes, 54 were a picture
+    /// and no word (Dec 28, 2026).
+    @MainActor
+    func testWithASearchALineWithOnePictureSaysItsNote() async throws {
+        let folder = try captures([capture("Card", at: "2026-11-01T09:00:00-08:00"), capture("Bar", at: "2026-11-02T09:00:00-08:00"),
+                                   capture("Chip", at: "2026-11-02T10:00:00-08:00", id: "chip")])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (model, window) = try await library(folder)
+        let note = NSHostingView(rootView: Text("rounder").font(LibraryTokens.body)).fittingSize.width
+        /// The words beside the pictures, by how wide they are.
+        func said() -> [CGFloat] { words(window).filter { $0.minX > LibraryTokens.listLeading + 20 && $0.minY > 120 }.map(\.width) }
+        XCTAssertEqual(said(), [], "they are pointed at")
+        model.query = "round"
+        await settle(window)
+        XCTAssertEqual(said().count, 1, "the day with two pictures says nothing more")
+        XCTAssertEqual(said().first ?? 0, note, accuracy: 1)
+        model.query = "  "
+        await settle(window)
+        XCTAssertEqual(said(), [], "no word is no search")
+    }
+
     // MARK: The menu bar (R199)
 
     /// R199: the menu bar that comes with the Library is true for it. It read "Hide Settings" though it put the Library away, Help
@@ -899,6 +920,12 @@ final class LibraryWindowTests: XCTestCase {
     @MainActor
     private func pictureFrames(_ window: NSWindow) -> [CGRect] {
         layers(window) { $0.bounds.height > 30 && String(describing: type(of: $0)) == "ImageLayer" }.map(\.frame)
+    }
+
+    /// Where words are drawn.
+    @MainActor
+    private func words(_ window: NSWindow) -> [CGRect] {
+        layers(window) { String(describing: type(of: $0)) == "CGDrawingLayer" }.map(\.frame)
     }
 
     /// Slide's pictures in the window, and its grip.

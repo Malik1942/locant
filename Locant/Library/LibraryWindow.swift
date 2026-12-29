@@ -52,6 +52,9 @@ final class LibraryModel {
 
     var days: [LibraryIndex.Day] { index.days(project: project, query: query) }
 
+    /// R191: there are words to look for.
+    var isSearching: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
     var element: LibraryIndex.Element? {
         guard case .element(let id, _) = page else { return nil }
         return index.elements.first { $0.id == id }

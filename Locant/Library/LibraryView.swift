@@ -227,7 +227,7 @@ private struct SinglesLine: View {
                     .frame(height: LibraryTokens.singlePicture)
                     .background { Shown.area(element.id) }
             }
-            SinglesNote(singles: singles, count: alone ? nil : singles.count, pointer: pointer, last: last)
+            SinglesNote(singles: singles, count: alone ? nil : singles.count, found: model.isSearching, pointer: pointer, last: last)
         }
         .contentShape(Rectangle())
         .onHover { if !$0 { last.element = nil } }
@@ -245,23 +245,26 @@ final class LastPointed {
 struct SinglesNote: View {
     let singles: [LibraryIndex.Element]
     let count: Int?
+    /// R262: a search found them. One alone says at once what it is; several still take the pointer to tell apart.
+    var found = false
     let pointer: ListPointer
     let last: LastPointed
 
     var body: some View {
         Color.clear
             .frame(height: LibraryTokens.singlesLine)
-            .overlay(alignment: .leading) { Words(singles: singles, count: count, pointer: pointer, last: last) }
+            .overlay(alignment: .leading) { Words(singles: singles, count: count, found: found, pointer: pointer, last: last) }
     }
 
     private struct Words: View {
         let singles: [LibraryIndex.Element]
         let count: Int?
+        let found: Bool
         let pointer: ListPointer
         let last: LastPointed
 
         var body: some View {
-            SinglesText(count: count, pointed: singles.first { $0.id == last.element })
+            SinglesText(count: count, pointed: found && singles.count == 1 ? singles[0] : singles.first { $0.id == last.element })
                 .onChange(of: singles.first { pointer.isOn($0.versions[0].id) }?.id) { _, element in
                     if let element { last.element = element }
                 }
