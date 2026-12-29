@@ -577,7 +577,7 @@ private struct InfoColumn: View {
                         .foregroundStyle(LibraryTokens.secondary)
                         .padding(.top, 2)
                 }
-                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 20, verticalSpacing: 8) {
+                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 8) {
                     if facts.versions {
                         row("First", LibraryText.date(element.first))
                         row("Latest", LibraryText.date(element.latest))
@@ -585,7 +585,7 @@ private struct InfoColumn: View {
                     row(element.pageTitle, element.page)
                     if let line = element.sourceLine {
                         GridRow {
-                            Text("Source").foregroundStyle(LibraryTokens.secondary)
+                            label("Source")
                             source(line)
                         }
                     }
@@ -629,9 +629,13 @@ private struct InfoColumn: View {
 
     private func row(_ title: String, _ value: String) -> some View {
         GridRow {
-            Text(title).foregroundStyle(LibraryTokens.secondary)
+            label(title)
             Text(value)
         }
+    }
+
+    private func label(_ title: String) -> some View {
+        Text(title).foregroundStyle(LibraryTokens.secondary).frame(width: LibraryTokens.infoLabel, alignment: .leading)
     }
 
     /// R192: a click on Source opens the file where it is, or shows it in Finder when opening would run it (`SourceClick`).

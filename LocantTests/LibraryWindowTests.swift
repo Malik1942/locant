@@ -713,6 +713,45 @@ final class LibraryWindowTests: XCTestCase {
         XCTAssertEqual(said(), [], "no word is no search")
     }
 
+    /// R192: the info column's values start in one place. It depended on the labels an element has: paging through Malik's 79, they moved
+    /// at 30 steps of 78, by up to 27 pt (Dec 28, 2026).
+    @MainActor
+    func testTheInfoColumnsValuesStayInPlace() async throws {
+        func quiet(_ label: String, at time: String, _ change: (inout Capture) -> Void = { _ in }) -> Capture {
+            var made = capture(label, at: time)
+            made.note = ""
+            change(&made)
+            return made
+        }
+        let folder = try captures([
+            quiet("One", at: "2026-11-01T09:00:00-08:00"),
+            quiet("Two", at: "2026-11-02T09:00:00-08:00"), quiet("Two", at: "2026-11-03T09:00:00-08:00"),
+            quiet("Phone", at: "2026-11-04T09:00:00-08:00") { $0.source.simulator = SimulatorInfo(device: "iPhone 17 Pro", appBundleId: nil) },
+            quiet("Source", at: "2026-11-05T09:00:00-08:00") {
+                $0.element?.sourceHint = SourceHint(kind: .only, strings: ["Source"], places: [SourcePlace(file: "Card.swift", lines: [12])], fileCount: 1)
+            },
+        ])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (model, window) = try await library(folder)
+        let text = LibraryTokens.windowSize.width - LibraryTokens.infoColumn + 22
+        var starts: [String: Set<CGFloat>] = [:]
+        for element in model.index.elements {
+            model.open(element)
+            await settle(window)
+            let words = words(window)
+            let labels = words.filter { abs($0.minX - text) < 1 && $0.minY > LibraryTokens.titleBar }
+            if element.name == "Phone" {
+                let whole = NSHostingView(rootView: Text("Simulator").font(LibraryTokens.body)).fittingSize.width
+                XCTAssertTrue(labels.contains { abs($0.width - whole) <= 1 }, "\(labels)")
+            }
+            // A value stands beside its label.
+            starts[element.name] = Set(labels.compactMap { label in words.first { $0.minX > label.maxX && abs($0.midY - label.midY) < 3 }?.minX })
+        }
+        XCTAssertEqual(starts.count, 4)
+        XCTAssertEqual(Set(starts.values.map(\.count)), [1], "\(starts)")
+        XCTAssertEqual(Set(starts.values.flatMap { $0 }).count, 1, "\(starts)")
+    }
+
     // MARK: The menu bar (R199)
 
     /// R199: the menu bar that comes with the Library is true for it. It read "Hide Settings" though it put the Library away, Help

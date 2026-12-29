@@ -57,6 +57,8 @@ enum LibraryTokens {
     static let trackEdge: CGFloat = 3
     static let choice: CGFloat = control - 2 * trackEdge
     static let infoColumn: CGFloat = 288
+    /// The labels in it: as wide as the widest, Simulator, so the values start in one place on every page.
+    static let infoLabel: CGFloat = 58
     /// The info column hides below this window width.
     static let infoColumnMinimumWindow: CGFloat = 960
     /// The ground left and right of the stage's pictures.

@@ -184,6 +184,8 @@ only while it has the focus, and a search stays while an element is open. With n
   it is from as in the list's row (Page, Simulator, or App), Source (a click opens the file where it is; one that opening would run, such as an app, an executable, or a script, is shown in Finder instead), and,
   when the version recorded one, its code change ("3 files, +12 −4"); web captures record none today. Below, the notes, newest
   first, each with the number of the version it was written on. The column hides when the window is narrower than 960 pt.
+  The labels have one width, the widest one's, so the values start in one place. Until Dec 28 it was the width of the ones an
+  element has, and the values moved at 30 of the 78 steps through Malik's elements, by up to 27 pt.
 - **With one version** the page says each thing once. The date stands above the picture and nowhere else: no "1 version", First,
   Latest, or strip, no number over the picture, which numbered nothing, and no number or date beside a note made with it. Where it is
   from shows here too: the list says that only of elements with versions. When the name is the note's first line (R190), only the
