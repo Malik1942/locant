@@ -89,7 +89,7 @@ enum UpdateCheck {
         /// A newer release the user has not skipped.
         case available(GitHubRelease)
         case upToDate
-        /// Newer, but `skippedUpdateVersion` names it; only Check Now shows it.
+        /// Newer, but `skippedUpdateVersion` names it; only Update shows it.
         case skipped(GitHubRelease)
     }
 

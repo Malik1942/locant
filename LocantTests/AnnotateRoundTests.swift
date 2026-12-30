@@ -237,4 +237,46 @@ final class AnnotateRoundTests: XCTestCase {
         XCTAssertEqual(round.marks.map(\.order), [1, 3])
         XCTAssertEqual(round.marks.map { round.number(of: $0.id) }, [1, 2])
     }
+
+    // MARK: R253, the page
+
+    // A mark's context comes from the window, which gives no address; Point takes it from the element's page. In 1.5.0 a
+    // mark on a local page was written as a reference capture with no URL, and never got a version (Dec 21).
+    func testAMarkHasItsPageAndALocalPageIsFix() {
+        let source = SourceInfo(app: AppInfo(bundleId: "com.google.Chrome", name: "Google Chrome"), window: WindowInfo(title: "Walk"),
+                                url: nil, simulator: nil)
+        let collected = CaptureContext(source: source, frontPID: 42)
+        var page = ElementSnapshot(element: AttributeSet(role: "AXButton"), ancestors: [])
+        page.url = "http://127.0.0.1:8791/page.html"
+
+        let marked = AnnotateSession.markContext(collected, page: page)
+        XCTAssertEqual(marked?.source.url, "http://127.0.0.1:8791/page.html")
+        let signals = ModeClassifier.signals(for: marked!, myApps: [], userTeamIDs: [])
+        XCTAssertEqual(ModeInference.infer(signals).mode, .fix)
+
+        var known = collected
+        known.source.url = "http://localhost:5173/"
+        XCTAssertEqual(AnnotateSession.markContext(known, page: ElementSnapshot(element: AttributeSet(role: "AXButton"), ancestors: []))?.source.url,
+                       "http://localhost:5173/", "an element with no page keeps the window's address")
+        XCTAssertNil(AnnotateSession.markContext(nil, page: page))
+    }
+
+    // MARK: R259, the place in its row
+
+    // Point records where an element stands among the siblings like it (specs/source-hints.md R167). A mark did not, so a
+    // look again could not tell alike rows apart, its text had no Position line, and unnamed rows of one source line joined.
+    func testAMarkHasItsPlaceInItsRow() throws {
+        let rows = [100.0, 140, 180].map { AttributeSet(role: "AXButton", frame: Frame(x: 20, y: $0, w: 200, h: 32)) }
+        let snapshot = ElementSnapshot(element: rows[2], ancestors: [], siblings: rows)
+        XCTAssertEqual(mark(on: try XCTUnwrap(ElementResolver.resolve(snapshot)), in: snapshot).element.row,
+                       RowPosition(index: 3, count: 3, axis: .column))
+
+        let alone = ElementSnapshot(element: rows[0], ancestors: [], siblings: [rows[0]])
+        XCTAssertNil(mark(on: try XCTUnwrap(ElementResolver.resolve(alone)), in: alone).element.row, "nothing like it beside it")
+    }
+
+    private func mark(on element: ResolvedElement, in snapshot: ElementSnapshot) -> AnnotateSession.Live {
+        AnnotateSession.Live(id: UUID(), element: element, snapshot: snapshot, point: .zero, pid: 0, windowID: 0, windowTitle: nil,
+                             picture: Task { throw CancellationError() }, context: Task { nil })
+    }
 }

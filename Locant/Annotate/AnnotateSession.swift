@@ -43,7 +43,10 @@ final class AnnotateSession {
         init(id: UUID, element: ResolvedElement, snapshot: ElementSnapshot?, point: CGPoint, pid: pid_t, windowID: CGWindowID,
              windowTitle: String?, picture: Task<CroppedImage, any Error>, context: Task<CaptureContext?, Never>) {
             self.id = id
-            self.element = element
+            // R259: where it stands among the siblings that look like it (specs/source-hints.md R167), as Point records it.
+            var placed = element
+            placed.row = SourceHints.rowPosition(of: element.frame, rawRole: element.rawRole, among: snapshot?.siblings ?? [])
+            self.element = placed
             self.snapshot = snapshot
             self.point = point
             self.pid = pid
@@ -531,16 +534,17 @@ final class AnnotateSession {
     }
 
     /// Point's ladder with the shapes under the pointer once a sample of their area has landed, and on Device Hub's
-    /// screen the line of text under it (R213). Until then, the ladder without them.
+    /// screen the line of text under it (R213), and what is in a simulator's picture (specs/claude-simulator.md R272).
+    /// Until then, the ladder without them.
     private func shapeLevels(for snapshot: ElementSnapshot?, at point: CGPoint) async -> [ResolvedElement?] {
         guard let snapshot else { return [] }
-        let bound = HitRefiner.simulatedScreen(in: snapshot)
+        let bound = HitRefiner.simulatedScreen(in: snapshot) ?? snapshot.streamedScreen?.cgRect
             ?? Geometry.windowOwner(at: point, windows: windows, excludingPID: ownPID)?.bounds
             ?? SelectionOverlay.displayFrameCG(containing: point)
         sampler.want(bound)
         guard let grid = sampler.image(for: bound) else { return HitRefiner.selectionLevels(for: snapshot, at: point) }
         let (levels, kept) = await ShapeLookup.levels(for: snapshot, at: point, in: grid, bound: bound, memo: shapeMemo,
-                                                      holding: hoverElement)
+                                                      holding: hoverElement, lines: textReader.screenLines(for: snapshot, in: grid))
         guard sampling else { return levels }
         shapeMemo = kept
         return textReader.addingLine(for: snapshot, at: point, in: grid, ahead: levels)
@@ -659,7 +663,7 @@ final class AnnotateSession {
             let isNormalWindow = (window?.layer ?? 0) == 0
             let title: ContextCollector.WindowTitle = isNormalWindow ? .focused : .known(snapshot.flatMap(Self.windowTitle(in:)))
             let reader = reader
-            let context = Task { await ContextCollector.collect(reader: reader, pid: pid, windowTitle: title) }
+            let context = Task { Self.markContext(await ContextCollector.collect(reader: reader, pid: pid, windowTitle: title), page: snapshot) }
             let id = round.startMark()
             let item = Live(id: id, element: element, snapshot: snapshot, point: point, pid: pid, windowID: window?.windowID ?? 0,
                             windowTitle: snapshot.flatMap(Self.windowTitle(in:)), picture: picture, context: context)
@@ -679,6 +683,14 @@ final class AnnotateSession {
             guard turn == generation, round.open?.id == id else { return }
             edit(item, turn: turn)
         }
+    }
+
+    /// R253: a mark's context with its page's address, which the window does not give: Point fills it the same way (v0.8).
+    /// The localhost rule of mode inference reads it, and R218's text shows it.
+    nonisolated static func markContext(_ collected: CaptureContext?, page snapshot: ElementSnapshot?) -> CaptureContext? {
+        guard var context = collected else { return nil }
+        if let url = snapshot?.url { context.source.url = url }
+        return context
     }
 
     private static func windowTitle(in snapshot: ElementSnapshot) -> String? {
@@ -800,14 +812,14 @@ final class AnnotateSession {
         }
     }
 
-    /// R214: a saved mark's note changed; its sidecar is written again once the first write is done.
+    /// R214, R258: a saved mark's note changed; it goes into the sidecar once the first write is done.
     private func rewrite(_ mark: AnnotateRound.Mark) {
         guard let item = live[mark.id], let earlier = item.written else { return }
         let note = mark.note
         item.written = Task.detached {
             guard var capture = await earlier.value else { return nil }
             capture.note = note
-            try? FileStore.rewriteSidecar(of: capture)
+            try? FileStore.saveNote(of: capture)
             return capture
         }
     }

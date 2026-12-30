@@ -36,14 +36,22 @@ struct LocantApp: App {
         }
         .windowResizability(.contentSize)
         .commands {
+            // This menu bar shows while the Library is open (specs/library.md R199). Without it only the keys matter.
             // ⌘H in a UIElement app would hide every window, ball included, with no Dock icon to
-            // bring them back. In Settings it puts the window away instead; Settings… reopens it.
+            // bring them back. It puts the window in front away instead; Settings… and Library reopen theirs.
             CommandGroup(replacing: .appVisibility) {
-                Button("Hide Settings") { NSApp.keyWindow?.orderOut(nil) }
+                Button("Hide Window") { NSApp.keyWindow?.orderOut(nil) }
                     .keyboardShortcut("h")
             }
+            CommandGroup(replacing: .textEditing) { LibraryFindItem(model: delegate.state.library.model) }
+            CommandGroup(before: .toolbar) { LibraryZoomItems(model: delegate.state.library.model) }
+            // The generated item looks for a help file, and Locant has none.
+            CommandGroup(replacing: .help) {
+                Button("Locant Help") { delegate.state.showHelp() }
+                    .keyboardShortcut("?")
+            }
             // The generated Window menu's Minimize did nothing for the Settings window; these act
-            // on the key window directly. The menu is invisible in a UIElement app; only the keys matter.
+            // on the key window directly.
             CommandGroup(replacing: .windowSize) {
                 Button("Minimize") { NSApp.keyWindow?.miniaturize(nil) }
                     .keyboardShortcut("m")
@@ -53,8 +61,8 @@ struct LocantApp: App {
     }
 }
 
-/// R10: Point (was Capture), Open capture folder, Settings…, Quit; v0.4 Show before & after (R44).
-/// Iterations are collected by themselves since v0.6 R52, so "See what changed" left the menu.
+/// R10: Point (was Capture), Open capture folder, Settings…, Quit; specs/library.md R198: Library, where v0.4's
+/// "Show before & after" (R44) was. Iterations are collected by themselves since v0.6 R52, so "See what changed" left the menu.
 /// R97: the help page is not here; it is rarely opened, and Settings › General has it.
 private struct StatusMenu: View {
     @Environment(AppState.self) private var state
@@ -62,7 +70,7 @@ private struct StatusMenu: View {
 
     var body: some View {
         // Hotkeys show as the menu's own key equivalents, grey and right-aligned like ⌘, and ⌘Q.
-        // A double-tap has no key equivalent, so it stays in Point's title (specs/first-run.md R142).
+        // Point's own can be a double-tap (specs/first-run.md R142).
         let point = pointItem
         Button(point.title) {
             state.beginCapture()
@@ -70,7 +78,7 @@ private struct StatusMenu: View {
         .keyboardShortcut(point.keyEquivalent?.keyboardShortcut)
         Button("Annotate") { state.toggleAnnotate() }
             .keyboardShortcut(shortcut("annotate"))
-        Button("Show before & after") { state.showBeforeAfter() }
+        Button("Library") { state.showLibrary() }
         Divider()
         Button("Snap") { state.beginAction(.snap) }
             .keyboardShortcut(shortcut("snap"))
@@ -94,7 +102,7 @@ private struct StatusMenu: View {
         .keyboardShortcut("q")
     }
 
-    /// R142: every key that starts Point; "Point (⌃⌃)" by default, with no key equivalent (specs/annotate.md R221).
+    /// R142: every key that starts Point; by default "Point" with ⌃⌃ beside it (specs/annotate.md R221).
     private var pointItem: (title: String, keyEquivalent: Hotkey?) {
         Hotkey.pointMenuItem(Hotkey.pointKeys(capture: state.preferences.hotkey, action: state.preferences.actionHotkeys["point"]))
     }
@@ -105,8 +113,7 @@ private struct StatusMenu: View {
 }
 
 private extension Hotkey {
-    /// The chord as a menu key equivalent (`Hotkey.keyEquivalent`). A double-tap, or a key without a
-    /// single character (an arrow, a function key), has none.
+    /// The hotkey as a menu key equivalent, where it has one (`Hotkey.keyEquivalent`).
     var keyboardShortcut: KeyboardShortcut? {
         guard let equivalent = keyEquivalent else { return nil }
         let modifiers = equivalent.modifiers
@@ -131,7 +138,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             LicensePrompt.askAtLaunch(state.preferences)
             requestPermissionsIfNeeded()
         }
+        // specs/library.md R199: macOS adds Close, ⌘W, to the Window menu itself, but only once a menu has been opened. This is the same item
+        // from the start, and macOS adds no other. Beside a button in `commands` it would.
+        NSApp.windowsMenu?.insertItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w", at: 0)
         state.start()
+    }
+
+    /// specs/library.md R198.2: opening Locant while it runs, from Spotlight or Applications, opens the Library. Starting it
+    /// opens no window.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        state.showLibrary()
+        return false
     }
 
     static var isTestHost: Bool {

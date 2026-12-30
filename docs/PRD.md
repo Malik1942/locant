@@ -20,6 +20,7 @@ The body below is the plan of September 12, 2026, kept as written. Locant 1.1.0 
 - **Text selection layer** (P1.6, 6.3). Never built. Text reads the element, window, or drawn frame you choose and puts the recognized text on the clipboard; there is no layer of selectable lines.
 - **Cut instance picker** (P1.8, 6.3). Never built. Cut kept the subject under the click, or every subject in a drawn frame; there was no picker and no flood-fill fallback.
 - **Cut removed, Annotate in its place** (P1.8, P1.11, 7.3 table, Menu bar). Since 1.5.0 (`specs/annotate.md` R220 to R222) Cut is gone: the action, its ring segment, menu item, hotkey, and Help row. Annotate marks many elements one by one on the live screen, each with a note and a number, and ⌘Return copies them all. It takes Cut's place on the ring (←, `text.bubble`) and ⌃⌥1, which was Point's second key; Point keeps ⌃⌃ alone, unless the user recorded a second key. `locant-cut-*` files already saved stay under the same retention.
+- **The Library in place of the before/after panel** (6.0, 6.1, 6.3, P2.4). Since 1.6.0 (`specs/library.md`, decided Dec 20, 2026) captures of one element are its versions, and a Library window lists every element by day and compares any two versions. It is a gallery and a timeline on purpose. The rule "Borrow, don't brand" became "Point borrows, the Library is ours" (R195): what Locant draws over other apps borrows from macOS, and the Library carries the brand (the icon's corners, numbered versions, Locant Blue, the ball's glass). While it is open, Locant has a Dock icon (R199).
 
 ---
 
@@ -111,10 +112,10 @@ Ordered by priority.
 Locant has almost no interface, only moments. Of its eleven surfaces, eight live for a few seconds, two are always present but tiny, and only Settings and the before/after panel are conventional windows. The visual language is therefore specified as "what one appearance should feel like," not as pages.
 
 ### 6.0 Feel in one sentence
-**A system-level transient.** Locant should feel like something macOS grew, in the family of the ⌘⇧4 crosshair, Live Text's selection, and Spotlight: it appears, is used, and is gone. The user should feel "the system has a new gesture," never "I opened an app." From Oryne it borrows quietness; from macOS it borrows nativeness.
+**A system-level transient.** Locant should feel like something macOS grew, in the family of the ⌘⇧4 crosshair, Live Text's selection, and Spotlight: it appears, is used, and is gone. The user should feel "the system has a new gesture," never "I opened an app." From Oryne it borrows quietness; from macOS it borrows nativeness. *(Since the Library, this is about Point: `specs/library.md` R195.)*
 
 ### 6.1 Principles
-1. **Borrow, don't brand.** System accent color, SF Pro, system materials, system cursors. No logo color, no custom font, no drawn window chrome. The only Locant-specific mark is the pointing-hand glyph.
+1. **Borrow, don't brand.** System accent color, SF Pro, system materials, system cursors. No logo color, no custom font, no drawn window chrome. The only Locant-specific mark is the pointing-hand glyph. *(Replaced by "Point borrows, the Library is ours", `specs/library.md` R195; rules 2 and 3 stand for Point.)*
 2. **Nothing lingers.** Every capture surface dismisses itself. No panel stays open waiting for the user; confirmation is one second, then gone.
 3. **Quiet until approached.** Rest states are nearly invisible (the ball, the menu bar glyph). Proximity and intent reveal detail. The only permitted rest motion is the ball's slow glow; nothing pulses at notification speed, badges, or bounces to get attention.
 
@@ -172,7 +173,7 @@ Dark and light appearance come free from the system constants; no second palette
 
 **Settings (v0.3).** The one place Locant is a window, so it must be indistinguishable from an Apple app's preferences. A SwiftUI `Settings` scene with `TabView`; `Form` with `.formStyle(.grouped)`; `settings.*` tokens throughout; no custom drawing, no custom colors, no header art or app name. Two tabs: **General** (`gearshape`: hotkeys per action, capture folder with a Choose… button, retention picker 7 / 30 / 90 days / never, floating ball toggle, URL scheme toggle) and **My Apps** (`app.badge.checkmark`: the bundle ids that count as fix mode, one grouped row per app with a Remove button, and a group that adds one by choosing an .app or typing an id). Each toggle that needs a sentence gets a `.footnote` description beneath it, the way System Settings does. Nothing in Settings is required for first use; a fresh install works with every default.
 
-**Before/after panel (v0.4).** A single standard window, two images side by side with a shared zoom, the diff stat and file list in `label.mono` beneath, the original note above. No timeline, no gallery, no annotations.
+**Before/after panel (v0.4).** A single standard window, two images side by side with a shared zoom, the diff stat and file list in `label.mono` beneath, the original note above. No timeline, no gallery, no annotations. *(Replaced by the Library, `specs/library.md` R188 to R194.)*
 
 ### 6.4 Native fidelity check
 Two surfaces prove the language: the overlay must feel like a system gesture, and Settings must feel like an Apple preferences window. A quick test for each: put a Locant screenshot next to ⌘⇧5's toolbar and next to System Settings > Desktop & Dock; if either Locant surface looks like it came from a different vendor, fix it before shipping that version. Reference: Apple Human Interface Guidelines for macOS (Settings, Menus, Materials).
@@ -300,7 +301,7 @@ The third act: point → fix → see what changed.
 
 **P2.3 Iteration record.** Each after is stored as an `iteration` under the original capture: after-image path, git SHA before and after, `git diff --stat` between them, and the list of files touched. A capture can hold many iterations.
 
-**P2.4 View.** A single before/after panel (slider or side by side), the diff stat, the files list, and the original note. Reachable from the menu bar and from `get_capture` over MCP (iterations are included in the JSON). No timeline browser, no gallery.
+**P2.4 View.** A single before/after panel (slider or side by side), the diff stat, the files list, and the original note. Reachable from the menu bar and from `get_capture` over MCP (iterations are included in the JSON). No timeline browser, no gallery. *(Replaced by the Library, `specs/library.md`.)*
 
 **P2.5 No judgment.** No pixel-diff threshold, no pass/fail, no alerts. The human decides.
 

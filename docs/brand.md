@@ -2,9 +2,35 @@
 
 **Status:** decisions as of Sep 13, 2026. Owner: Malik Zhang.
 
-The rule inside the app is "Borrow, don't brand" (PRD 6.1): system accent, SF Pro, system materials, an SF Symbol in
-the menu bar. Outside the app, three things carry the identity: the name and its story, the app icon, and the site.
-Everything else stays borrowed on purpose.
+The rule inside the app is "Point borrows, the Library is ours" (specs/library.md R195, Dec 20, 2026; it replaced
+"Borrow, don't brand"):
+
+> What Locant draws over other people's apps (the overlay, its label, the note field, toasts, the menu, Settings) borrows
+> from macOS, because it sits on someone else's work. The Library is Locant's own room, and it carries the brand.
+
+Outside the app, three things carry the identity: the name and its story, the app icon, and the site. Inside, the Library
+carries it with four things Locant already has (below). Everything Point draws stays borrowed on purpose.
+
+## Library
+
+`Locant/Library/LibraryTokens.swift`, apart from `DesignTokens`, whose rule ("Nothing here is a value of our own") stands.
+
+- **The corners.** The icon's two selection corners, top left and bottom right, mark the version under the pointer, the
+  picked version, and the empty page. Nothing else gets an outline. 20 pt arms, 2.5 pt stroke, 6 pt outside the picture,
+  the bend 4.5 pt outside and 2 pt inside. They move between versions with `motion.hover`.
+- **The numbers.** Versions are numbered from 1, a hairline joining each number to the next. Numbers replace "before"
+  and "after".
+- **Locant Blue means the one you point at.** `#0060DF` light, `#1F86F0` dark, for the corners and the numbers only; the
+  compared version is the secondary color. Fixed, not the system accent. `#0A84FF` is the site's and is not used in the app.
+- **The ball's glass** under the controls: `NSGlassEffectView` on macOS 26, `.hudWindow` on macOS 15. A control that holds
+  a choice stands on a track instead, `#E2E2E6` light and `#2B2B2D` dark, the choice raised on it in `#FFFFFF` and `#545456`.
+- **Pictures** fill their place in their own proportions. Corners are 8 pt, and less on a picture under 67 pt tall: 12 percent
+  of its height, 3 pt at least.
+- **The rest is the site's**: ground, surface, ink, secondary, and hairline below, light and dark; the system face, small:
+  22 pt at 600 and `-0.022em` for the title and the stage numbers, 13 pt, medium where it leads, and 11 pt in the secondary
+  color for the rest; SF Mono 11 for source lines; tabular figures. Your own words lead; a name read from the page stands
+  under them. No logo, gradient,
+  illustration, or tint behind a picture. With Increase Contrast, hairlines use the ink color.
 
 ## Name
 
@@ -77,7 +103,7 @@ tests them.
 | Try-it demo | `site/assets/desktop.jpg`, `scene-calculator.png`, `scene-iphone.jpg`, `scene-web.jpg` | the Tahoe Day wallpaper and three real windows; the overlay, label, note field, and ball are drawn over them in CSS from the app's tokens |
 | Glyphs | `site/assets/glyph-{snap,text,color,cut}.png`, `ball-hand.png` | the ring's four symbols and the hand on the ball, used as masks and tinted on the page. From 1.5.0 the ring's left symbol is Annotate's `plus.bubble` (`specs/annotate.md` R212): `glyph-cut.png` gives way to `glyph-annotate.png` with the site's change for that release |
 | Overlay frame | `site/assets/overlay-note.jpg` | real capture of the note field over Calculator on the Tahoe Day wallpaper, 3:2, 1260×840; the README's Use section |
-| Settings screenshots | `site/assets/settings-light.png`, `settings-dark.png` | window capture with shadow, General tab, 1184×1154; the README shows the one that matches GitHub's theme |
+| Settings screenshots | `site/assets/settings-light.png`, `settings-dark.png` | window capture with shadow, General tab, 1184×1318 (taken at 1.6.0); the README shows the one that matches GitHub's theme |
 | Measured outcome | `site/assets/measured-outcome.png` | the chart of the Locant-against-screenshot runs; not shown anywhere since the launch rework of Oct 15, 2026 |
 | Compatibility marks | `site/assets/logos/` | the Works where you work section, stripe.com's customer band in this page's colors: three tiers between hairlines. Agents and browsers are their owners' own logos in one color at the page's secondary tone (black files softened in light, inverted in dark), each centered in an equal cell and sized by eye to one visual weight (`--h`; the starting point was box area times ink density). A short last row centers. Apps are platforms: each is an icon drawn for the page (a tile in the mark tone with a phone, a window, two layers, a sidebar or three orbits cut out) with its name in the page's face at the weight of the wordmarks, in the same cells. Sources, fetched Nov 16, 2026: Claude Code, the one-color Claude Code logo from Anthropic's press kit (anthropic.com/press-kit); Cursor, the 2D horizontal lockup from cursor.com/brand; Codex, the Codex logo Malik supplied on Nov 16, 2026 (the right edge of the x touches the image border; swap in the full file when there is one); Grok Bot, the Grok full logomark from xAI's logo download (x.ai/legal/brand-guidelines); Antigravity, the product lockup from antigravity.google/press; Chrome, the lockup on google.com/chrome with the ring and seams cut so it reads in one color; Edge, the logo on microsoft.com/edge (231 px raster); Firefox, the horizontal lockup on firefox.com, its tones as one color; Brave, the black lockup from brave.com/brave-branding-assets (Brave gave written permission Nov 16, 2026 for its icon, to show compatibility); Dia, the wordmark in diabrowser.com's header. Safari, the compass from Apple's developer icon (developer.apple.com/assets/elements/icons/safari), its white tile dropped and its tones as one color, with its name in the page's face. Arc left out: it sunsets Dec 22, 2026. Compatibility only, never "used by" or a partnership; the footer says so. Any owner who asks gets its mark removed |
 

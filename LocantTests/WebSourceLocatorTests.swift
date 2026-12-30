@@ -65,6 +65,15 @@ final class WebSourceLocatorTests: XCTestCase {
         XCTAssertEqual(WebSourceLocator.browser(bundleId: "company.thebrowser.dia")?.door, .launchFlag("--enable-applescript-javascript"))
     }
 
+    /// specs/polish-1.6.md R241: the note under a closed door's row names the browser first, then the menu item.
+    func testAMenuDoorSaysWhereToTurnItOn() {
+        XCTAssertEqual(WebSourceLocator.browser(bundleId: "com.google.Chrome")?.instruction,
+                       "In Google Chrome, turn on View › Developer › Allow JavaScript from Apple Events")
+        XCTAssertEqual(WebSourceLocator.browser(bundleId: "com.brave.Browser")?.instruction,
+                       "In Brave, turn on View › Developer › Allow JavaScript from Apple Events")
+        XCTAssertEqual(WebSourceLocator.browser(bundleId: "company.thebrowser.dia")?.instruction, "Dia has to be opened from here")
+    }
+
     func testOnlyLocalPagesAreAsked() {
         XCTAssertTrue(WebSourceLocator.asks(bundleId: "com.google.Chrome", url: "http://localhost:5176/#/brick/g2"))
         XCTAssertTrue(WebSourceLocator.asks(bundleId: "company.thebrowser.dia", url: "http://127.0.0.1:3000/"))

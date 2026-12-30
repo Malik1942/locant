@@ -184,10 +184,11 @@ enum CodeSigning {
         return teams
     }
 
-    private static func organizationalUnit(of certificate: SecCertificate) -> String? {
+    /// The team, in the subject of a certificate from Apple's developer program.
+    static func organizationalUnit(of certificate: SecCertificate) -> String? {
         let subjectOID = "2.5.4.11" // organizationalUnitName
         guard let values = SecCertificateCopyValues(certificate, nil, nil) as? [String: Any],
-              let subject = values["X509V1SubjectName"] as? [String: Any],
+              let subject = values[kSecOIDX509V1SubjectName as String] as? [String: Any],
               let items = subject["value"] as? [[String: Any]] else { return nil }
         for item in items where (item["label"] as? String) == subjectOID {
             return item["value"] as? String

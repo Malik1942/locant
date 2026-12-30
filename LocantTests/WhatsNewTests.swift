@@ -56,6 +56,21 @@ final class WhatsNewTests: XCTestCase {
         XCTAssertTrue(versions.contains(version("1.5.0")))
     }
 
+    // MARK: specs/polish-1.6.md R243, 1.6.0's page
+
+    func testThe160PageIsTheLibraryAndOpensIt() {
+        let pages = WhatsNew.pages(for: Preferences(defaults: isolatedDefaults()))
+        XCTAssertEqual(pages.map(\.version.description).prefix(2), ["1.6.0", "1.5.0"])
+        let page = pages[0]
+        XCTAssertEqual(page.rows.map(\.title), ["Library", "Point again, get a version"])
+        XCTAssertEqual(page.rows.map(\.symbol), ["square.stack", "hand.point.up.left"])
+        XCTAssertEqual(page.rows.map(\.key), [nil, nil])
+        XCTAssertEqual(page.rows[0].detail, "Every version of what you point at, by day. In the menu bar, where Before & after was.")
+        XCTAssertEqual(page.rows[1].detail, "Point at the same element after a change, and it joins the earlier ones.")
+        XCTAssertEqual(page.action, .library)
+        XCTAssertEqual(page.action?.title, "Open Library")
+    }
+
     // MARK: R233, 1.5.0's rows
 
     private func rows(_ change: (Preferences) -> Void = { _ in }) -> [WhatsNew.Row] {

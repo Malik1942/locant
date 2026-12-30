@@ -9,7 +9,7 @@ struct HelpView: View {
     @Environment(AppState.self) private var state
     @Environment(\.openSettings) private var openSettings
     var close: () -> Void = {}
-    /// R98: the page's own height, measured again without the top card (specs/whats-new.md R237); the Form
+    /// R98: the page's own height, measured again without the top card (specs/whats-new.md R237), with Library; the Form
     /// scrolls on a display shorter than that.
     static let contentHeight: CGFloat = 812
 
@@ -42,13 +42,11 @@ struct HelpView: View {
                     Row(symbol: "terminal", title: "Let your agent fetch captures", detail: "Connect Claude Code, Cursor, or Codex.") {
                         Button("Agents…") { goToSettings(.agents) }
                     }
-                    // specs/first-run.md R143: what Recapture does, before its first toast says so; specs/whats-new.md R237:
-                    // where to see it. The name stays the menu's and the window's until the Library replaces both.
-                    Row(symbol: "arrow.triangle.2.circlepath.camera", title: "Before & after",
-                        detail: "After the agent's edit, Locant captures the element again. Compare the two.") {
-                        Button("Show") {
+                    // specs/library.md R209 (was first-run.md R143's Before & after): what versions are, before the first toast says so.
+                    Row(symbol: "square.stack", title: "Library", detail: "Every version of what you point at.") {
+                        Button("Open") {
                             close()
-                            state.showBeforeAfter()
+                            state.showLibrary()
                         }
                     }
                 }

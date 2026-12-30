@@ -4,9 +4,10 @@ import AppKit
 /// it; nothing else is shown after a cancel.
 @MainActor
 final class UpdatePanel: NSObject {
-    private let panel: NSPanel
+    let panel: NSPanel
     private let label = NSTextField(labelWithString: "")
-    private let bar = NSProgressIndicator()
+    let bar = NSProgressIndicator()
+    let cancel = NSButton(title: "Cancel", target: nil, action: nil)
     private var onCancel: (@MainActor () -> Void)?
 
     override init() {
@@ -19,16 +20,29 @@ final class UpdatePanel: NSObject {
         bar.minValue = 0
         bar.maxValue = 1
         bar.isIndeterminate = true
-        let cancel = NSButton(title: "Cancel", target: self, action: #selector(cancelClicked))
+        cancel.target = self
+        cancel.action = #selector(cancelClicked)
         cancel.keyEquivalent = "\u{1b}"
-        let stack = NSStackView(views: [label, bar, cancel])
-        stack.orientation = .vertical
-        stack.alignment = .trailing
-        stack.spacing = 12
-        stack.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 16, right: 20)
-        label.widthAnchor.constraint(equalToConstant: 320).isActive = true
-        bar.widthAnchor.constraint(equalToConstant: 320).isActive = true
-        panel.contentView = stack
+        // specs/polish-1.6.md R239: each view pinned on its own. A vertical NSStackView aligned .trailing
+        // ignored its right inset on macOS 26.6 and pushed the bar and Cancel against the right edge.
+        let content = NSView()
+        for view in [label, bar, cancel] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            content.addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            content.widthAnchor.constraint(equalToConstant: 360),
+            label.topAnchor.constraint(equalTo: content.topAnchor, constant: 20),
+            label.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20),
+            label.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
+            bar.topAnchor.constraint(equalTo: label.bottomAnchor, constant: 12),
+            bar.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20),
+            bar.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
+            cancel.topAnchor.constraint(equalTo: bar.bottomAnchor, constant: 12),
+            cancel.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
+            cancel.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -16),
+        ])
+        panel.contentView = content
     }
 
     func show(_ text: String, onCancel: @escaping @MainActor () -> Void) {

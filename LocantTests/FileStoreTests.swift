@@ -89,10 +89,55 @@ final class FileStoreTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         var mark = try writtenMark(in: dir)
         mark.note = "second"
-        try FileStore.rewriteSidecar(of: mark)
+        try FileStore.saveNote(of: mark)
         let json = URL(filePath: mark.image.path).deletingPathExtension().appendingPathExtension("json")
         XCTAssertEqual(try JSONDecoder().decode(Capture.self, from: Data(contentsOf: json)).note, "second")
         XCTAssertEqual(try json.resourceValues(forKeys: [.tagNamesKey]).tagNames, ["Locant", "Dia", "fix"])
+    }
+
+    // specs/annotate.md R258: a mark on a local page is a fix capture, so it can get versions and be marked done while its
+    // round lasts. Its note, changed afterwards, wrote the capture over that as it was first saved.
+    func testANewNoteKeepsTheVersionsAndTheResolvedFlagSavedSince() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "LocantTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        var mark = try writtenMark(in: dir)
+        let json = IterationStore.sidecarURL(forImage: URL(filePath: mark.image.path))
+        try IterationStore.append(version(of: mark), to: json)
+        try CaptureIndex(folder: dir).resolve(id: mark.id)
+        mark.note = "second"
+        try FileStore.saveNote(of: mark)
+        let saved = try IterationStore.load(json)
+        XCTAssertEqual(saved.note, "second")
+        XCTAssertEqual(saved.iterations.map(\.imagePath), [version(of: mark).imagePath])
+        XCTAssertTrue(saved.resolved)
+    }
+
+    func testANewNoteBringsNoSidecarBackThatWentToTheTrash() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "LocantTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        var mark = try writtenMark(in: dir)
+        let json = IterationStore.sidecarURL(forImage: URL(filePath: mark.image.path))
+        try FileManager.default.removeItem(at: json)
+        mark.note = "second"
+        XCTAssertThrowsError(try FileStore.saveNote(of: mark))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: json.path(percentEncoded: false)))
+    }
+
+    func testTrashTakesTheVersionsOfTheMarkToo() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "LocantTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let mark = try writtenMark(in: dir)
+        let png = URL(filePath: mark.image.path)
+        let json = IterationStore.sidecarURL(forImage: png)
+        try IterationStore.append(version(of: mark), to: json)
+        XCTAssertEqual(FileStore.files(of: mark), [png, json, URL(filePath: version(of: mark).imagePath)])
+    }
+
+    /// The first after of `mark`, as a look again saves it.
+    private func version(of mark: Capture) -> Iteration {
+        let json = IterationStore.sidecarURL(forImage: URL(filePath: mark.image.path))
+        return Iteration(capturedAt: "2026-12-17T16:30:00-08:00", imagePath: IterationStore.afterImageURL(for: json, index: 1).path(percentEncoded: false),
+                         gitBefore: nil, gitAfter: nil, diffStat: nil, files: [])
     }
 
     func testTrashTakesEveryFileOfTheCapture() throws {

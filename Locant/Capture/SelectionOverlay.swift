@@ -211,6 +211,14 @@ final class SelectionOverlay {
         dismissing = []
     }
 
+    /// specs/polish-1.6.md R251: every alert of the app state's runs here, so none opens over panels still fading out.
+    @discardableResult
+    func runAlert(_ alert: NSAlert) -> NSApplication.ModalResponse {
+        finishDismissing()
+        NSApp.activate()
+        return alert.runModal()
+    }
+
     /// Highlights `frame` (CG points). A nil frame shows the fallback square around `point`.
     /// v0.8.1 R59: true when an outline was drawn.
     @discardableResult

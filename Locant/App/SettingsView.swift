@@ -157,7 +157,7 @@ struct GeneralSettings: View {
     /// The two grants Locant needs, re-read while the window is open so a change in System Settings shows at once.
     @State private var accessibilityGranted = AccessibilityReader.isTrusted(prompt: false)
     @State private var screenRecordingGranted = ScreenCapture.hasPermission()
-    /// Check Now in flight; the button waits for the answer.
+    /// Update in flight; the button waits for the answer.
     @State private var checking = false
     /// Copy reads "Copied" for two seconds after the click.
     @State private var copiedDiagnostics = false
@@ -202,7 +202,7 @@ struct GeneralSettings: View {
                 LabeledContent("Version \(UpdateCheck.currentVersion?.description ?? "unknown")") {
                     HStack(spacing: 8) {
                         Button("What’s New") { state.showWhatsNew() } // specs/whats-new.md R236
-                        Button("Check Now") {
+                        Button("Update") { // specs/polish-1.6.md R240
                             checking = true
                             Task {
                                 await state.checkForUpdates(manual: true)
@@ -350,7 +350,7 @@ struct HotkeySettings: View {
     }
 }
 
-/// R51, R94: where captures go and how long they stay, the selection handles and recapturing, and
+/// R51, R94: where captures go and how long they stay, versions (specs/library.md R200), the selection handles, and
 /// the Color format.
 struct CaptureSettings: View {
     @Environment(AppState.self) private var state
@@ -358,7 +358,8 @@ struct CaptureSettings: View {
     var body: some View {
         @Bindable var preferences = state.preferences
         Form {
-            Section {
+            // specs/library.md R200: the first group is the Library's, under a header as Web pages has one.
+            Section("Library") {
                 LabeledContent("Save to") {
                     HStack(spacing: 8) {
                         Text((preferences.captureFolder as NSString).abbreviatingWithTildeInPath)
@@ -373,17 +374,18 @@ struct CaptureSettings: View {
                         Text(option.title).tag(option)
                     }
                 }
-                Picker("Keep captures", selection: $preferences.retentionDays) {
+                Toggle("Save a version when your app changes", isOn: $preferences.collectsIterations)
+                    // specs/first-run.md R143: the one switch that acts by itself says how on hover; no line under it (R91).
+                    .help("Locant saves the element again when your agent marks it done or your app comes forward, if it looks different.")
+                Picker("Keep single captures", selection: $preferences.retentionDays) {
                     ForEach(Preferences.retentionChoices, id: \.self) { days in
                         Text(days == 0 ? "Forever" : "\(days) days").tag(days)
                     }
                 }
+                .help("Elements with two or more versions are always kept.")
             }
             Section {
                 Toggle("Adjust selection before capturing", isOn: $preferences.adjustSelection)
-                Toggle("Recapture when your app changes", isOn: $preferences.collectsIterations)
-                    // specs/first-run.md R143: the one switch that acts by itself says how on hover; no line under it (R91).
-                    .help("After you point at an app you build, Locant captures that element again whenever the app comes forward in the next day, and keeps the image if it changed.")
             }
             // specs/web-source.md R155: the browsers that can say which component and source line drew a web element.
             WebPagesSection()
@@ -488,14 +490,14 @@ private struct WebBrowserRow: View {
         if case .launchFlag = browser.door { true } else { false }
     }
 
-    private var doorPath: String {
-        switch browser.door {
-        case .menu(let path), .launchFlag(let path): path
-        }
+    /// specs/polish-1.6.md R241: a closed menu door is optional, not a problem, so its note goes under the
+    /// name, where it can wrap, and the row's status is a plain "Off".
+    private var closedMenuDoor: Bool {
+        status == .doorClosed && !opensWithFlag
     }
 
     var body: some View {
-        LabeledContent(browser.name) {
+        LabeledContent {
             HStack(spacing: 8) {
                 if busy {
                     ProgressView()
@@ -517,14 +519,12 @@ private struct WebBrowserRow: View {
                         warning
                         Button("Grant…", action: act)
                     case .doorClosed:
-                        warning
                         if opensWithFlag {
+                            warning
                             Button("Reopen \(browser.name)", action: act)
                         } else {
-                            Text(doorPath)
+                            Text("Off")
                                 .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .truncationMode(.head)
                         }
                     case .ready:
                         Image(systemName: "checkmark.circle.fill")
@@ -536,6 +536,14 @@ private struct WebBrowserRow: View {
                 }
             }
             .id(busy)
+        } label: {
+            Text(browser.name)
+            if closedMenuDoor {
+                Text(browser.instruction)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .help(help)
     }

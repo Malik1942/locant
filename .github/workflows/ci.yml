@@ -22,14 +22,19 @@ jobs:
       - name: Xcode version
         run: xcodebuild -version
       - name: Build and test
+        # No pipe after xcodebuild: under `bash -e` the step would take the pipe's exit code, not xcodebuild's.
         run: |
           mkdir -p build
           xcodebuild -project Locant.xcodeproj -scheme Locant -destination 'platform=macOS' test \
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual \
-            -derivedDataPath build/DerivedData-ci -quiet 2>&1 | tee build/xcodebuild.log
+            -derivedDataPath build/DerivedData-ci -resultBundlePath build/tests.xcresult -quiet
       - name: Test summary
+        # `-quiet` leaves the count and the failure messages out of the log; the result bundle has them.
         if: always()
-        run: grep -E "Executed [0-9]+ tests|TEST (SUCCEEDED|FAILED)" build/xcodebuild.log | tail -2
+        run: |
+          xcrun xcresulttool get test-results summary --path build/tests.xcresult | jq -r '
+            "\(.result): \(.totalTestCount) tests, \(.passedTests) passed, \(.failedTests) failed, \(.skippedTests) skipped",
+            (.testFailures[]? | "\(.testIdentifierString): \(.failureText)")'
 
   files:
     name: Schema and skill

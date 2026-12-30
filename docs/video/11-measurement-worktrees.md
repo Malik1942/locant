@@ -116,7 +116,7 @@ The screenshot side's input did not change between batches, and its results did 
 
 1. **Before the fix, agents used the `Project:` path only when their search failed.** In v7, Locant runs found the redesign on their own in 8 of 20 runs, 7 of them on T2 and T4, where nothing in their folder matched the picture. When the folder had something close enough, they changed that instead: main's Gauge on T3, or main's plain `Text(order.id)` line, taken for "the pill" on T1, twice without a word.
 2. **With the sentence, every mismatch run went to the right worktree.** All 16 Locant runs on T1–T4 changed the redesign: 15 went there directly and 1 asked first. Replies needed fell from 8 to 1.
-3. **A screenshot cannot tell which copy is on screen.** Every screenshot run on T1–T4, in both batches, changed its own folder first. On T1, T2 and T4 it usually said the screen didn't match and fixed it after the reply. On T3, where its folder has a look-alike, it never noticed in 8 runs.
+3. **A screenshot cannot tell which copy is on screen.** Of the 32 screenshot runs on T1–T4 in both batches, 27 changed their own folder first and 5 stopped to ask before changing anything. On T1, T2 and T4 it usually said the screen didn't match and fixed it after the reply. On T3, where its folder has a look-alike, it never noticed in 8 runs.
 4. **The control did not move.** T5 passed 16 of 16 across both sides and batches, with no false alarm, and Locant's time there matched the screenshot's (33 s vs 32 s in v8).
 
 ## 5. Limitations

@@ -65,13 +65,17 @@ enum CaptureMaker {
         }
         // v0.3 R17: fix or reference, and the project root, from signals; touches the disk.
         // v0.4 R33: remember HEAD so Verify can diff against it later.
-        let (decision, head) = await Task.detached { () -> (ModeDecision, String?) in
+        // specs/library.md R202: a local page has no project folder of its own; its dev server's folder is its project.
+        let url = locked.context.source.url
+        let (decision, head, devServer) = await Task.detached { () -> (ModeDecision, String?, String?) in
             let decision = ModeInference.infer(signals)
-            return (decision, decision.projectRoot.flatMap(GitFacts.head(at:)))
+            let devServer = decision.mode == .fix ? url.flatMap(WebSourceLocator.devServerRoot(for:)) : nil
+            return (decision, decision.projectRoot.flatMap(GitFacts.head(at:)), devServer)
         }.value
         var source = locked.context.source
         source.projectRoot = decision.projectRoot
         source.gitCommit = head
+        source.devServerRoot = devServer
         var capture = Capture(
             id: id,
             createdAt: FileStore.isoTimestamp(date: createdAt),

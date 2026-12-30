@@ -13,7 +13,7 @@ This spec changes these earlier requirements. In `specs/ball-findable.md` R102, 
 **R141. The ball waits to be found.** On a first launch (no saved `ballPosition`), the ball fades in whole at R102's spot and stays there, at rest, until it is found. It is found when the cursor wakes it (comes within 80 pt, `Tokens.approach`) or when it is pressed. From then on, the 2 s idle wait tucks it into the edge as any rest does (R87). Its first tuck saves its home, so the next launch is not a first launch. Until it is found, nothing tucks it: not the idle wait, not a display change, and not turning Auto-hide on. A launch with a saved `ballPosition` is unchanged. With Auto-hide off the ball never tucks, as before. The rule is pure: `FloatingBall.tucksWhenIdle(autoHide:state:dragging:found:)`. The app now does what the site's demo does (R103), without the demo's label and pulse.
 
 **R142. One story for Point's keys.** Point has two hotkeys: the capture hotkey (double-tap Control, ⌃⌃, by default) and Point's action hotkey (⌃⌥1). Settings › Hotkeys shows both on Point's row (R93). Every place that names Point's keys names both, the capture hotkey first, and none of them hides one:
-- **The menu bar menu.** The first of Point's keys that can be a key equivalent (a chord with a one-character key) becomes the item's key equivalent, grey and right-aligned like ⌘,. Every other key, a double-tap included, stays in the title. By default the item reads "Point (⌃⌃)" with ⌃⌥1 beside it. Before, it read "Point" with ⌃⌥1, and showed ⌃⌃ only when that was Point's only key (R97).
+- **The menu bar menu.** The first of Point's keys that can be a key equivalent becomes the item's key equivalent, grey and right-aligned like ⌘,. By default the item reads "Point" with ⌃⌃ beside it, where Annotate has ⌃⌥1. A double-tap is given to the menu as its modifier's sign with that modifier; no key types a "⌃", so it is drawn and never fires. The right ⌘ and a function key stay in the title, and so does a second key. Until Dec 28, 2026 every double-tap did, so "Point (⌃⌃)" stood alone among keys at the right (Malik). Before 1.2.0, it read "Point" with ⌃⌥1, and showed ⌃⌃ only when that was Point's only key (R97).
 - **Help.** "Open the overlay" spells out the capture hotkey: "Double-tap Control, or click the ball." For a chord it reads, for example, "Press ⇧⌘D, or click the ball." The key column reads "⌃⌃ or ⌃⌥1". Before, it read "Press the hotkey or click the ball." beside ⌃⌃ (R98).
 - **The README.** The first step of Use names both keys. The Hotkeys row says the same, in the same order.
 
@@ -49,8 +49,8 @@ The toast's words are unchanged. `Logger` comes from `os`, which `ScreenCapture.
 
 - `FloatingBallTests` (R141): `tucksWhenIdle` is false on a first launch until the ball is found. Once it is found, it is true at rest with Auto-hide on. It is false while awake, ready, docked, or being dragged, and false with Auto-hide off.
 - `HotkeyTests` (R142):
-  - By default, Point's keys are ⌃⌃ then ⌃⌥1, the menu item is "Point (⌃⌃)" with ⌃⌥1 as its key equivalent, and Help's column reads "⌃⌃ or ⌃⌥1".
-  - With Point's action hotkey cleared, the item is "Point (⌃⌃)" with no key equivalent.
+  - With ⌃⌃ and a recorded ⌃⌥1, Point's keys are ⌃⌃ then ⌃⌥1, the menu item is "Point (⌃⌥1)" with ⌃⌃ as its key equivalent, and Help's column reads "⌃⌃ or ⌃⌥1".
+  - With ⌃⌃ alone, the default, the item is "Point" with ⌃⌃ as its key equivalent; so with ⌥⌥, ⇧⇧, and ⌘⌘. The right ⌘ stays in the title.
   - With the capture hotkey a chord (⇧⌘D), the item is "Point (⌃⌥1)" with ⇧⌘D as its key equivalent.
   - A chord on a function key has no key equivalent and stays in the title.
   - `spoken` reads "Double-tap Control" and "Press ⇧⌘D".

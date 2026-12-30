@@ -51,7 +51,7 @@ it shows. Not a screenshot and not a recording.
   holds four tools, so the heading stays.
 - `glyph-cut.png` and Cut's code in the demo go.
 
-**R248. What stays.** See what changed describes Before & after, which 1.5.0 still has; it changes with the Library in 1.6.0.
+**R248. What stays.** See what changed describes Before & after, which 1.5.0 still has; it changes with the Library in 1.6.0. (Changed Dec 29, 2026: `specs/site-library.md`.)
 The nav keeps its three links: the ribbon is the way to the new section.
 
 **R249. The picture plays a round once.** Added Dec 21, 2026: Malik asked for motion, not more pixels, since "many" is the point,
