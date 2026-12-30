@@ -45,11 +45,12 @@ clipboard, "the ball" for the floating disc, "the overlay" for the frozen frame.
 
 ## Icon
 
-`Locant/AppIcon.icon`, an Icon Composer package the system renders on macOS 26; `AppIcon.appiconset` holds the PNG
-fallback for macOS 15. Regeneration tools and the current renders live in `design/icon/`.
+`Locant/AppIcon.icon`, an Icon Composer package: macOS 26 and later draw it live, and Xcode renders the macOS 15 images
+from it. Regeneration tools and the current renders live in `design/icon/`.
 
 - Two elements: a clear glass disc, the ball made solid, and two selection corners with a 10 percent gap.
-- Disc at 62 percent of the canvas, 18 percent opacity, glass layer, soft center glow at 10 percent.
+- Disc at 62 percent of the canvas, 18 percent opacity, soft center glow at 10 percent. The disc is a picture of the
+  glass as macOS 26 draws it, not a live glass layer, so it looks the same on every macOS.
 - Brackets: white at 85 percent, stroke 1.6 percent of the canvas, round caps, arms 17 percent long.
 - Background: the product blue as a gradient, lit from the top. Light `#2A96FF` to `#0060DF`; dark `#1F86F0` to
   `#0A4FBF`. The same blue the overlay draws around an element, so icon, overlay, and site share one color.
@@ -93,10 +94,10 @@ tests them.
 
 | Asset | Path | Notes |
 |---|---|---|
-| Icon, light and dark, 1024 and 512 | `design/icon/renders/` | rendered by `ictool` from the shipped package |
-| Site icon copies | `site/assets/icon-light.png`, `icon-dark.png`; `icon-light-256.png`, `icon-dark-256.png` | 512 for the README, one per theme; the page draws the 256 copies (128 pt at 2x, about 37 KB each), one per theme |
-| Favicons | `site/assets/favicon-32.png`, `favicon-64.png`, `apple-touch-icon.png` | same package, rendered at size |
-| Share image | `site/assets/og.jpg` | 1200×630, the page's `og:image` (linked with `?v=4` so previews refetch it). Since Nov 16, 2026: dark, on `#1C2021`, the Simulator backdrop sampled from the frame, so the capture has no edge: the dark icon, Locant for Mac, and Point, don’t describe in white on the left; on the right, full height, a real capture on the new Oryne (promo film frame 22 s): Locant outlining the Try asking rows, the pointer, and the note "These read like a list. Make them tappable pills." The film's caption card corner is filled from the bezel above it |
+| Icon, light and dark, 1024 and 512 | `design/icon/renders/` | written by `design/icon/export.sh`, like every flat copy below. Since Dec 27, 2026: the disc as macOS 26 draws it, and a thin outer rim lit from the top left like the disc. The app draws its own icon from the package, so its rim differs from these |
+| Site icon copies | `site/assets/icon-light.png`, `icon-dark.png`; `icon-light-256.png`, `icon-dark-256.png` | 512 for the README and the nav of the inner pages, one per theme; the home page draws the 256 copies (128 pt at 2x, about 50 KB each), one per theme |
+| Favicons | `site/assets/favicon-32.png`, `favicon-64.png`, `apple-touch-icon.png` | the light icon, scaled from the 1024 |
+| Share image | `site/assets/og.jpg` | 1200×630, the page's `og:image` (linked with `?v=5` so previews refetch it; Dec 27, 2026: the icon redrawn in place, nothing else). Since Nov 16, 2026: dark, on `#1C2021`, the Simulator backdrop sampled from the frame, so the capture has no edge: the dark icon, Locant for Mac, and Point, don’t describe in white on the left; on the right, full height, a real capture on the new Oryne (promo film frame 22 s): Locant outlining the Try asking rows, the pointer, and the note "These read like a list. Make them tappable pills." The film's caption card corner is filled from the bezel above it |
 | GitHub social preview | `design/social/github-preview.png` | 1280×640, uploaded by hand at the repo's Settings → Social preview (GitHub has no API for it). The share image scaled to 640 high and padded left and right with `#1C2021`; remake it whenever `og.jpg` changes |
 | The film, recorded | `site/assets/hero.mp4`, `hero-mobile.mp4`, `hero-poster.jpg`; `hero.gif` for the README (the same film, 720 px at 10 fps, 128 colors, about 8.4 MB; Nov 18, 2026) | real takes: Point on an iPhone app in the Simulator and on a website, the paste in Cursor, and each change the agent made; captions are dark cards with a blue LOCANT label |
 | Try-it demo | `site/assets/desktop.jpg`, `scene-calculator.png`, `scene-iphone.jpg`, `scene-web.jpg` | the Tahoe Day wallpaper and three real windows; the overlay, label, note field, and ball are drawn over them in CSS from the app's tokens |
