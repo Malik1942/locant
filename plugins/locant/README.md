@@ -2,7 +2,7 @@
 
 [Locant](https://locant.malikzhang.com) is a macOS app: point at one element on screen, type a note,
 and your coding agent gets the element (its role, accessibility identifier, the app, where it sits in
-the tree, a cropped PNG, and your note) instead of a screenshot.
+the tree, a cropped PNG, and your note).
 
 Claude Code, Cursor, and Codex fetch captures over Locant's MCP server (Settings › Agents). Grok Bot
 can't: it starts MCP servers on the bot's own cloud computer, where Locant isn't, and a pasted capture

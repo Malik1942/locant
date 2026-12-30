@@ -56,7 +56,7 @@ copies of the code and only one was on screen:
 | Time to the right file (median) | **39 s** | 80 s |
 | Cost per run | **$0.55** | $1.13 |
 
-The setup, the tasks, and every run are in [the report](docs/video/11-measurement-worktrees.md).
+The setup, the tasks, and the results are in [the report](docs/video/11-measurement-worktrees.md).
 [One night of captures](https://locant.malikzhang.com/oryne/) shows what a real redesign by pointing
 looks like, before and after.
 
