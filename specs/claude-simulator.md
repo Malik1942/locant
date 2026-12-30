@@ -1,6 +1,6 @@
 # Locant: point at what is inside Claude's simulator
 
-**Status:** Spec written Dec 27, 2026, after Malik pointed at an iPhone simulator in Claude's desktop app. The smallest thing he could land on was a whole card, with several buttons and lines of text in it.
+**Status:** Ships in 1.6.0 (Dec 30, 2026). Spec written Dec 27, 2026, after Malik pointed at an iPhone simulator in Claude's desktop app. The smallest thing he could land on was a whole card, with several buttons and lines of text in it.
 
 **The cause, measured the same day.** Claude shows a simulator as a picture streamed into its own page. The accessibility tree ends at that picture: three empty groups with the phone's frame, one of them titled "iPhone 17 Pro touch surface. Type to send keystrokes", and no element of the app in it. Locant knew two simulators, Simulator.app and Device Hub, and both publish the app's elements. In Claude it met an ordinary empty group and fell back to shapes (`specs/capture-shapes.md` R124–R127). A shape is a fill with an edge around it, at least 12 pt wide and tall. So the smallest answer was a card, or a button from its padding only; a line of text gave the card it sits on, and an icon thinner than 12 pt gave the whole phone. Reading lines of text out of a merged element (R135 there) runs only in Device Hub.
 

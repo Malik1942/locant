@@ -212,7 +212,7 @@ final class ModeInferenceTests: XCTestCase {
     }
 
     /// R17: the team is the organizational unit of the certificate you sign with. It was looked for under a key that no certificate has, so
-    /// in no release was an app yours by its signature: VocalK, signed and in Applications, was a reference (Dec 28, 2026).
+    /// in no release was an app yours by its signature: one that was signed and in Applications was a reference (Dec 28, 2026).
     func testTheTeamIsReadFromTheCertificate() throws {
         // Made for this test, with the subject of a Developer ID certificate. Its key is gone.
         let text = """

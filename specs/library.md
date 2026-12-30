@@ -1,6 +1,6 @@
 # Locant: the Library
 
-**Status:** Spec written Dec 17, 2026, for Malik's review. Nothing is built. Decided with Malik on Dec 16 and 17: a
+**Status:** Ships in 1.6.0 (Dec 30, 2026). Spec written Dec 17, 2026, for Malik's review. Decided with Malik on Dec 16 and 17: a
 library divided by element, where each element opens to its versions and when each was made; its purpose is comparing
 versions and keeping a record for a portfolio, not checking an agent's work; the date rail with dots and the info column
 on the right; and that Locant may now carry a brand of its own.

@@ -1,6 +1,6 @@
 # Locant: 1.6.0's smaller changes (the update panel, the update button, a browser's closed door, What's New, alerts, reading captures)
 
-**Status:** Spec written Dec 21, 2026. Malik found all three on the day 1.5.0 shipped and chose the wording and the layout the same
+**Status:** Ships in 1.6.0 (Dec 30, 2026). Spec written Dec 21, 2026. Malik found all three on the day 1.5.0 shipped and chose the wording and the layout the same
 day, from text mockups. They ship with the Library in 1.6.0. R256 was added Dec 23, 2026, after timing the Library's open on Dec 22;
 Malik approved it the same day.
 
