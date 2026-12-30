@@ -12,7 +12,7 @@ final class UpdateInstallerTests: XCTestCase {
 
     override func tearDownWithError() throws {
         // A failed test can leave a disk image attached under the fixture.
-        for mount in UpdateInstaller.mountPoints(inInfoPlist: UpdateInstaller.runTool("/usr/bin/hdiutil", ["info", "-plist"]) ?? Data(), under: temp) {
+        for mount in UpdateInstaller.mountPoints(under: temp) {
             UpdateInstaller.runTool("/usr/bin/hdiutil", ["detach", "-force", mount])
         }
         try? FileManager.default.removeItem(at: temp)
@@ -230,22 +230,18 @@ final class UpdateInstallerTests: XCTestCase {
     }
 
     func testMountPointsUnderAFolder() throws {
-        // `hdiutil info` names /private/var/folders where the temporary directory says /var/folders.
+        // The mount table names /private/var/folders where the temporary directory says /var/folders.
         func spelledPrivate(_ url: URL) -> String {
             let path = url.path(percentEncoded: false)
             return path.hasPrefix("/var/") || path.hasPrefix("/tmp/") ? "/private" + path : path
         }
         let inside = try makeFolder("Locant-update-A/mnt/dmg.1")
         let sibling = try makeFolder("Locant-update-AB/mnt/dmg.2")
-        let plist: [String: Any] = ["images": [
-            ["system-entities": [["dev-entry": "/dev/disk8"], ["dev-entry": "/dev/disk8s1", "mount-point": spelledPrivate(inside)]]],
-            ["system-entities": [["dev-entry": "/dev/disk9s1", "mount-point": sibling.path(percentEncoded: false)]]],
-            ["system-entities": [["dev-entry": "/dev/disk10s1", "mount-point": "/Volumes/Other"]]],
-        ]]
-        let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
-        XCTAssertEqual(UpdateInstaller.mountPoints(inInfoPlist: data, under: temp.appending(path: "Locant-update-A")), [spelledPrivate(inside)])
-        XCTAssertEqual(UpdateInstaller.mountPoints(inInfoPlist: data, under: temp.appending(path: "Nothing")), [])
-        XCTAssertEqual(UpdateInstaller.mountPoints(inInfoPlist: Data("not a plist".utf8), under: temp), [])
+        let mounted = [URL(filePath: "/"), URL(filePath: spelledPrivate(inside)), URL(filePath: spelledPrivate(sibling)),
+                       URL(filePath: "/Volumes/Other")]
+        XCTAssertEqual(UpdateInstaller.mountPoints(under: temp.appending(path: "Locant-update-A"), in: mounted), [spelledPrivate(inside)])
+        XCTAssertEqual(UpdateInstaller.mountPoints(under: temp.appending(path: "Nothing"), in: mounted), [])
+        XCTAssertEqual(UpdateInstaller.mountPoints(under: temp, in: []), [])
     }
 
     // R180
@@ -417,15 +413,18 @@ final class UpdateInstallerTests: XCTestCase {
         return folder
     }
 
+    /// `makehybrid` writes the image without mounting it. `hdiutil create -srcfolder` mounts the image to
+    /// fill it, and now and then doesn't let go of it: it fails with "Resource busy" when something else has
+    /// a file open on the volume, or it returns 0 with the image still attached, and the next attach fails.
     private func makeDiskImage(from folder: URL) throws -> URL {
         let dmg = temp.appending(path: "test-\(UUID().uuidString).dmg")
         let process = Process()
         process.executableURL = URL(filePath: "/usr/bin/hdiutil")
-        process.arguments = ["create", "-volname", "LocantTest", "-srcfolder", folder.path(percentEncoded: false),
-                             "-format", "UDZO", "-quiet", dmg.path(percentEncoded: false)]
+        process.arguments = ["makehybrid", "-hfs", "-hfs-volume-name", "LocantTest", "-quiet",
+                             "-o", dmg.path(percentEncoded: false), folder.path(percentEncoded: false)]
         try process.run()
         process.waitUntilExit()
-        XCTAssertEqual(process.terminationStatus, 0, "hdiutil create failed")
+        XCTAssertEqual(process.terminationStatus, 0, "hdiutil makehybrid failed")
         return dmg
     }
 }
