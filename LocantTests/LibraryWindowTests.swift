@@ -571,7 +571,12 @@ final class LibraryWindowTests: XCTestCase {
             XCTAssertEqual(corners, line, accuracy: 1)
             places.append((line - cell.minX) / cell.width)
         }
-        XCTAssertGreaterThan(places.filter { $0 > 0.52 && $0 < 0.88 }.count, 2, "seen on its way: \(places)")
+        let onItsWay = places.filter { $0 > 0.52 && $0 < 0.88 }.count
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            XCTAssertEqual(onItsWay, 0, "with Reduce Motion it is there at once: \(places)")
+        } else {
+            XCTAssertGreaterThan(onItsWay, 2, "seen on its way: \(places)")
+        }
         XCTAssertEqual(try XCTUnwrap(places.last), 0.9, accuracy: 0.01)
     }
 
@@ -1032,6 +1037,8 @@ final class LibraryWindowTests: XCTestCase {
         }
         var items = await on()
         XCTAssertEqual(items, [], "another window is in front")
+        // As the Library does when it opens: in an active app macOS puts the cursor in the first field.
+        window.makeFirstResponder(nil)
         model.isKey = true
         items = await on()
         XCTAssertEqual(items, ["Find"])
@@ -1257,11 +1264,14 @@ final class LibraryWindowTests: XCTestCase {
         return CGSize(width: content.width - view.width, height: content.height - view.height)
     }
 
+    /// The display's own, so that a picture is as large on it as its element was: 2 on a Retina display, 1 on GitHub's Macs.
+    private var scale: CGFloat { NSScreen.main?.backingScaleFactor ?? 2 }
+
     /// A capture of an element of an app, named by its label.
     private func capture(_ label: String, at time: String, id: String? = nil, size: CGSize = CGSize(width: 400, height: 300)) -> Capture {
         let id = id ?? String(time.prefix(10)), area = Frame(x: 0, y: 0, w: size.width, h: size.height)
         return Capture(
-            id: id, createdAt: time, mode: .fix, image: ImageInfo(path: "locant-\(id).png", widthPt: size.width, heightPt: size.height, scale: 2, crop: area),
+            id: id, createdAt: time, mode: .fix, image: ImageInfo(path: "locant-\(id).png", widthPt: size.width, heightPt: size.height, scale: scale, crop: area),
             source: SourceInfo(app: AppInfo(bundleId: "com.example.cards", name: "Cards"), window: nil, url: nil, simulator: nil, projectRoot: nil),
             element: ResolvedElement(role: "button", rawRole: "AXButton", label: label, identifier: label, identifierSource: .declared, value: nil,
                                      frame: Frame(x: 40, y: 40, w: size.width - 80, h: size.height - 80), path: []),
@@ -1278,7 +1288,7 @@ final class LibraryWindowTests: XCTestCase {
             var item = item
             let picture = folder.appending(path: item.image.path)
             item.image.path = picture.path(percentEncoded: false)
-            let pixels = CGSize(width: item.image.widthPt * 2, height: item.image.heightPt * 2)
+            let pixels = CGSize(width: item.image.widthPt * scale, height: item.image.heightPt * scale)
             let context = try XCTUnwrap(CGContext(data: nil, width: Int(pixels.width), height: Int(pixels.height), bitsPerComponent: 8, bytesPerRow: 0,
                                                   space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
             context.setFillColor(CGColor(gray: 0.1 + 0.2 * Double((there + index) % 5), alpha: 1))
@@ -1313,6 +1323,8 @@ private final class Gauge: @unchecked Sendable {
 private final class PointedWindow: NSWindow {
     var pointer = NSPoint(x: -1, y: -1)
     override var mouseLocationOutsideOfEventStream: NSPoint { pointer }
+    /// As large as the Library opens, on a smaller screen too: the tests know its places by that size.
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
 @MainActor
