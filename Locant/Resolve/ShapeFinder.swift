@@ -203,6 +203,8 @@ enum ShapeFinder {
     static let edgeSlack: CGFloat = 1
     static let maxAreaFraction = 0.6
     static let enclosingLevels = 3
+    /// specs/claude-simulator.md R274: the share of each side that must be a drawn edge, where an outline is asked for.
+    static let outlineShare = 0.8
 
     /// One fill from the pointer: the samples it took, so its answer stands while the pointer stays on
     /// them (R127), and the shape when R127 accepted it. A fill that met the background stopped there:
@@ -219,9 +221,10 @@ enum ShapeFinder {
         }
     }
 
-    /// The fill from the 5×5 pt patch around `point`; its `shape` is nil when R127 rejects it. Nil when
-    /// the point lies outside the bound or the grid, and when the bound is empty or not finite.
-    static func fill(at point: CGPoint, in grid: PixelGrid, bound: CGRect) -> Fill? {
+    /// The fill from the 5×5 pt patch around `point`; its `shape` is nil when R127 rejects it, or when it has no
+    /// outline where one is asked for (`isOutlined`). Nil when the point lies outside the bound or the grid, and
+    /// when the bound is empty or not finite.
+    static func fill(at point: CGPoint, in grid: PixelGrid, bound: CGRect, outlined: Bool = false) -> Fill? {
         guard !bound.isEmpty, let box = grid.box(of: bound), let center = grid.sample(at: point),
               box.contains(x: center.x, y: center.y) else { return nil }
         let half = Int((patchSide * grid.scale / 2).rounded(.down))
@@ -234,20 +237,19 @@ enum ShapeFinder {
         guard let seed = seedColor(of: patch.map { grid.color(x: $0.x, y: $0.y) }) else { return nil }
         let seeds = patch.filter { grid.color(x: $0.x, y: $0.y).difference(seed) <= edgeTolerance }
         let grown = grow(from: seeds, seed: seed, in: grid, box: box)
-        var shape = grown.extent.flatMap { accept($0, in: box, grid: grid) }
+        var shape = accept(grown, in: box, grid: grid, outlined: outlined)
         if let found = shape, !found.contains(point) { shape = nil }
         return Fill(generation: grid.generation, box: box, taken: grown.taken, shape: shape)
     }
 
     /// The shape around `rect`: the fill from the ring 2 pt outside it, accepted only if it holds `rect`
     /// and is at least 2 pt larger on one side, so an element's own background is not its shape.
-    static func shape(around rect: CGRect, in grid: PixelGrid, bound: CGRect) -> CGRect? {
+    static func shape(around rect: CGRect, in grid: PixelGrid, bound: CGRect, outlined: Bool = false) -> CGRect? {
         guard !bound.isEmpty, let box = grid.box(of: bound) else { return nil }
         let ring = ringSamples(around: rect.insetBy(dx: -ringOffset, dy: -ringOffset), in: grid, box: box)
         guard let seed = seedColor(of: ring.map { grid.color(x: $0.x, y: $0.y) }) else { return nil }
         let seeds = ring.filter { grid.color(x: $0.x, y: $0.y).difference(seed) <= edgeTolerance }
-        guard let extent = grow(from: seeds, seed: seed, in: grid, box: box).extent,
-              let shape = accept(extent, in: box, grid: grid),
+        guard let shape = accept(grow(from: seeds, seed: seed, in: grid, box: box), in: box, grid: grid, outlined: outlined),
               shape.insetBy(dx: -edgeSlack, dy: -edgeSlack).contains(rect) else { return nil }
         let growth = max(rect.minX - shape.minX, shape.maxX - rect.maxX, rect.minY - shape.minY, shape.maxY - rect.maxY)
         return growth >= minGrowth ? shape : nil
@@ -255,10 +257,10 @@ enum ShapeFinder {
 
     /// The shapes around `rect`, innermost first: each found around the one before, up to three,
     /// stopping at the first that finds nothing.
-    static func enclosing(_ rect: CGRect, in grid: PixelGrid, bound: CGRect) -> [CGRect] {
+    static func enclosing(_ rect: CGRect, in grid: PixelGrid, bound: CGRect, outlined: Bool = false) -> [CGRect] {
         var found: [CGRect] = []
         var current = rect
-        while found.count < enclosingLevels, let next = shape(around: current, in: grid, bound: bound) {
+        while found.count < enclosingLevels, let next = shape(around: current, in: grid, bound: bound, outlined: outlined) {
             found.append(next)
             current = next
         }
@@ -408,16 +410,40 @@ enum ShapeFinder {
     }
 
     /// R127's tests: not the background (within `edgeSlack` of two opposite sides of the bound), under
-    /// `maxAreaFraction` of it, at least `minSide` either way.
-    private static func accept(_ extent: SampleBox, in box: SampleBox, grid: PixelGrid) -> CGRect? {
+    /// `maxAreaFraction` of it, at least `minSide` either way. And an outline, where one is asked for.
+    private static func accept(_ grown: Growth, in box: SampleBox, grid: PixelGrid, outlined: Bool) -> CGRect? {
+        guard let extent = grown.extent else { return nil }
         let slack = Int((edgeSlack * grid.scale).rounded())
         let left = extent.minX - box.minX <= slack, right = box.maxX - extent.maxX <= slack
         let top = extent.minY - box.minY <= slack, bottom = box.maxY - extent.maxY <= slack
         guard !(left && right), !(top && bottom) else { return nil }
         let shape = grid.rect(of: extent), bound = grid.rect(of: box)
         guard shape.width * shape.height < maxAreaFraction * bound.width * bound.height,
-              shape.width >= minSide, shape.height >= minSide else { return nil }
+              shape.width >= minSide, shape.height >= minSide,
+              !outlined || isOutlined(grown.taken, extent, in: box, grid: grid) else { return nil }
         return shape
+    }
+
+    /// specs/claude-simulator.md R274: on each of its four sides, seen from outside, the fill stopped at a drawn edge
+    /// along `outlineShare` of the side or more, or at the bound. A fill also stops where the color has drifted
+    /// `seedTolerance` from the seed: in a gradient or a photo that leaves a band whose sides are drawn nowhere.
+    private static func isOutlined(_ taken: [Bool], _ extent: SampleBox, in box: SampleBox, grid: PixelGrid) -> Bool {
+        // Whether the sample next to the first one taken, coming in from outside along one row or column, is an edge.
+        func isDrawn(_ x: Int, _ y: Int) -> Bool { !box.contains(x: x, y: y) || grid.edges[y * grid.width + x] }
+        func isTaken(_ x: Int, _ y: Int) -> Bool { taken[(y - box.minY) * box.width + (x - box.minX)] }
+        func side(_ lanes: ClosedRange<Int>, _ steps: [Int], _ sample: (Int, Int) -> (x: Int, y: Int), before: Int) -> Bool {
+            var drawn = 0, count = 0
+            for lane in lanes {
+                guard let first = steps.first(where: { isTaken(sample(lane, $0).x, sample(lane, $0).y) }) else { continue }
+                let outside = sample(lane, first + before)
+                count += 1
+                if isDrawn(outside.x, outside.y) { drawn += 1 }
+            }
+            return Double(drawn) >= outlineShare * Double(count)
+        }
+        let rows = extent.minY...extent.maxY, columns = extent.minX...extent.maxX
+        return side(rows, Array(columns), { ($1, $0) }, before: -1) && side(rows, columns.reversed(), { ($1, $0) }, before: 1)
+            && side(columns, Array(rows), { ($0, $1) }, before: -1) && side(columns, rows.reversed(), { ($0, $1) }, before: 1)
     }
 
     /// The samples on the outline of `rect` that lie inside `box`. The outline is cut to the grid grown by
@@ -453,12 +479,18 @@ protocol ShapeSource {
 
 extension ShapeLookup {
     /// R125–R127: hover's ladder with the shapes in `grid`, worked out off the main actor, and the memo to keep for
-    /// the next step. Point and Annotate (specs/annotate.md R213) both hover with it.
+    /// the next step. Point and Annotate (specs/annotate.md R213) both hover with it. In a simulator's picture every
+    /// shape has an outline (specs/claude-simulator.md R274), and with the `lines` read there the ladder is the one of
+    /// R272.
     static func levels(for snapshot: ElementSnapshot, at point: CGPoint, in grid: PixelGrid, bound: CGRect, memo: Memo,
-                       holding: ResolvedElement?) async -> (levels: [ResolvedElement?], memo: Memo) {
+                       holding: ResolvedElement?, lines: [TextLine]? = nil) async -> (levels: [ResolvedElement?], memo: Memo) {
         await Task.detached(priority: .userInitiated) {
-            var lookup = ShapeLookup(grid: grid, bound: bound, memo: memo)
-            let levels = HitRefiner.selectionLevels(for: snapshot, at: point, shapes: &lookup, holding: holding)
+            var lookup = ShapeLookup(grid: grid, bound: bound, memo: memo, outlined: snapshot.streamedScreen != nil)
+            let levels = if let lines {
+                HitRefiner.selectionLevels(for: snapshot, at: point, lines: lines, shapes: &lookup)
+            } else {
+                HitRefiner.selectionLevels(for: snapshot, at: point, shapes: &lookup, holding: holding)
+            }
             return (levels, lookup.memo)
         }.value
     }
@@ -474,21 +506,25 @@ struct ShapeLookup: ShapeSource, Sendable {
         var lastFill: ShapeFinder.Fill?
         var around: [Frame: [CGRect]] = [:]
         var ink: [Frame: CGRect?] = [:]
+        var drawings: [CGRect]?
     }
 
     let grid: PixelGrid
     let bound: CGRect
+    /// specs/claude-simulator.md R274: only shapes with an outline. It goes with the bound: a simulator's picture.
+    let outlined: Bool
     private(set) var memo: Memo
 
-    init(grid: PixelGrid, bound: CGRect, memo: Memo) {
+    init(grid: PixelGrid, bound: CGRect, memo: Memo, outlined: Bool = false) {
         self.grid = grid
         self.bound = bound
+        self.outlined = outlined
         self.memo = memo.generation == grid.generation && memo.bound == bound ? memo : Memo(generation: grid.generation, bound: bound)
     }
 
     mutating func shape(at point: CGPoint) -> CGRect? {
         if let fill = memo.lastFill, fill.covers(point, in: grid) { return fill.shape }
-        let fill = ShapeFinder.fill(at: point, in: grid, bound: bound)
+        let fill = ShapeFinder.fill(at: point, in: grid, bound: bound, outlined: outlined)
         memo.lastFill = fill
         return fill?.shape
     }
@@ -496,7 +532,7 @@ struct ShapeLookup: ShapeSource, Sendable {
     mutating func shapes(around rect: CGRect) -> [CGRect] {
         let key = Frame(rect)
         if let known = memo.around[key] { return known }
-        let found = ShapeFinder.enclosing(rect, in: grid, bound: bound)
+        let found = ShapeFinder.enclosing(rect, in: grid, bound: bound, outlined: outlined)
         if memo.around.count >= 64 { memo.around.removeAll() }
         memo.around[key] = found
         return found
@@ -508,6 +544,14 @@ struct ShapeLookup: ShapeSource, Sendable {
         let found = grid.edgeBounds(inside: rect)
         if memo.ink.count >= 64 { memo.ink.removeAll() }
         memo.ink.updateValue(found, forKey: key) // a nil answer is kept too
+        return found
+    }
+
+    /// specs/claude-simulator.md R273: what is drawn inside the bound, worked out once per sample.
+    mutating func drawings() -> [CGRect] {
+        if let known = memo.drawings { return known }
+        let found = grid.drawings(in: bound)
+        memo.drawings = found
         return found
     }
 }

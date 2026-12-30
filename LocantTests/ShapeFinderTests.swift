@@ -116,6 +116,33 @@ final class ShapeFinderTests: XCTestCase {
         assertRect(ShapeFinder.fill(at: CGPoint(x: 150, y: 125), in: canvas.grid(), bound: canvas.bounds)?.shape, card)
     }
 
+    // specs/claude-simulator.md R274: a band of a gradient ends where the color has drifted, not at an edge. Where an
+    // outline is asked for it is no shape; elsewhere it is one, as before. A card is one either way.
+    func testABandOfAGradientIsNoShapeOnlyWhereAnOutlineIsAskedFor() {
+        var canvas = Canvas(300, 300, background: dark)
+        let icon = CGRect(x: 60, y: 60, width: 80, height: 160), card = CGRect(x: 170, y: 60, width: 100, height: 80)
+        canvas.paint(icon, radius: 12) { y in
+            let level = UInt8(60 + Int((y - 60) / 160 * 180))
+            return RGB(r: level, g: level, b: level)
+        }
+        canvas.paint(card, radius: 12, RGB(r: 50, g: 50, b: 54))
+        let grid = canvas.grid(), bound = canvas.bounds
+        let inBand = CGPoint(x: 100, y: 140), mark = CGRect(x: 90, y: 135, width: 20, height: 10)
+        let inCard = CGPoint(x: 180, y: 100), label = CGRect(x: 190, y: 90, width: 30, height: 12)
+
+        XCTAssertNotNil(ShapeFinder.fill(at: inBand, in: grid, bound: bound)?.shape)
+        XCTAssertNil(ShapeFinder.fill(at: inBand, in: grid, bound: bound, outlined: true)?.shape)
+        XCTAssertFalse(ShapeFinder.enclosing(mark, in: grid, bound: bound).isEmpty)
+        XCTAssertEqual(ShapeFinder.enclosing(mark, in: grid, bound: bound, outlined: true), [])
+
+        assertRect(ShapeFinder.fill(at: inCard, in: grid, bound: bound, outlined: true)?.shape, card)
+        assertRect(ShapeFinder.enclosing(label, in: grid, bound: bound, outlined: true).first, card)
+        var lookup = ShapeLookup(grid: grid, bound: bound, memo: .init(), outlined: true)
+        XCTAssertNil(lookup.shape(at: inBand))
+        XCTAssertEqual(lookup.shapes(around: mark), [])
+        assertRect(lookup.shape(at: inCard), card)
+    }
+
     // The "Thought deleted" pill: its fill is the background's within 2 levels; only a 1 pt rim tells
     // them apart, and the fill stops at it.
     func testGlassRimStopsTheFill() {

@@ -190,6 +190,34 @@ final class MarkdownBuilderTests: XCTestCase {
         XCTAssertTrue(plain.contains("add .accessibilityIdentifier(\"…\") to this view"))
     }
 
+    // specs/claude-simulator.md R277: in a simulator's picture nothing is known around a line, so nothing sends the agent there.
+    func testATextLineWithNothingAroundItNamesNoElementAroundIt() {
+        var line = ResolvedElement(
+            role: "staticText", rawRole: "LocantText", label: "Oven timer", identifier: nil, identifierSource: .unknown, value: nil,
+            frame: Frame(x: 1060, y: 610, w: 75, h: 18), path: [PathEntry(role: "staticText", identifier: nil)]
+        )
+        let md = MarkdownBuilder.build(capture(mode: .reference, element: line))
+        XCTAssertTrue(md.contains("### Target element\nstaticText \"Oven timer\" · no identifier\nText read from the screen by Locant; not an accessibility element.\nNo identifier. Grep the label text.\nFrame: x=1060 y=610 w=75 h=18\nPath: staticText\n"), md)
+
+        line.sourceHint = SourceHint(kind: .only, strings: ["Oven timer"], places: [SourcePlace(file: "App/OvenTimer.swift", lines: [12])], fileCount: 1)
+        let found = MarkdownBuilder.build(capture(element: line))
+        XCTAssertTrue(found.contains("not an accessibility element.\nIn source: App/OvenTimer.swift:12"), found)
+        XCTAssertFalse(found.contains("next ⌥ level"), found)
+    }
+
+    // R277: a slider's knob or an icon holds nothing Locant could read, and a button one line.
+    func testAShapeWithNoMembersCountsNoneAndOneWithOneSaysElement() {
+        var shape = ResolvedElement(
+            role: "cluster", rawRole: "LocantShape", label: nil, identifier: nil, identifierSource: .unknown, value: nil,
+            frame: Frame(x: 1168, y: 640, w: 26, h: 16), path: [PathEntry(role: "cluster", identifier: nil)], members: []
+        )
+        let empty = MarkdownBuilder.build(capture(element: shape))
+        XCTAssertTrue(empty.contains("### Target element\ncluster (shape found on screen by Locant, not an accessibility element; frame from its visible edges)\nFrame: x=1168 y=640 w=26 h=16\nPath: cluster\n"), empty)
+        shape.members = [ElementMember(role: "staticText", label: "Add to list", identifier: nil)]
+        let button = MarkdownBuilder.build(capture(element: shape))
+        XCTAssertTrue(button.contains("cluster · 1 element (shape found on screen by Locant, not an accessibility element; frame from its visible edges)\nMembers: staticText \"Add to list\"\nFrame:"), button)
+    }
+
     func testNullElementHintsAtIdentifier() {
         let md = MarkdownBuilder.build(capture(element: nil))
         XCTAssertTrue(md.contains("Use the image.\nIf this view is yours, give it .accessibilityElement() and .accessibilityIdentifier(\"…\") so Locant can point at it next time.\n"))

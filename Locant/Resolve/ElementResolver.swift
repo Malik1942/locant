@@ -58,6 +58,9 @@ struct ElementSnapshot: Codable, Sendable, Equatable {
     /// specs/frozen-screen.md R174: read before the overlay opened, of an element the app has dropped since.
     /// Nil for a live read. Not part of fixtures.
     var fromRecording: Bool? = nil
+    /// specs/claude-simulator.md R270: the element is a simulator's screen shown as a picture, with this frame, and
+    /// no tree of the app goes into it. Nil elsewhere. Not part of fixtures.
+    var streamedScreen: Frame? = nil
 }
 
 /// Something that can hit-test a screen point and return a snapshot. The app's provider is the
@@ -199,10 +202,11 @@ enum ElementResolver {
         )
     }
 
-    /// A group with no children is the lazy-tree symptom observed in the Simulator on first read.
+    /// A group with no children is the lazy-tree symptom observed in the Simulator on first read. A simulator's
+    /// picture (specs/claude-simulator.md R270) has no tree to wait for.
     static func isEmptyGroup(_ snapshot: ElementSnapshot) -> Bool {
         mapRole(snapshot.element.role ?? "", subrole: snapshot.element.subrole) == "group"
-            && (snapshot.element.childCount ?? 0) == 0
+            && (snapshot.element.childCount ?? 0) == 0 && snapshot.streamedScreen == nil
     }
 
     private static let roleMap: [String: String] = [
@@ -297,7 +301,7 @@ extension ElementResolver {
         var fallback: ElementSnapshot?
         for attempt in 0...max(retries, 0) {
             if let snapshot = await provider.snapshot(at: point), !isEmptyGroup(snapshot), resolve(snapshot) != nil {
-                if attempt == 0, isContainer(snapshot.element), retries > 0 {
+                if attempt == 0, isContainer(snapshot.element), snapshot.streamedScreen == nil, retries > 0 {
                     fallback = snapshot
                 } else {
                     return snapshot
@@ -355,10 +359,12 @@ enum HitRefiner {
     /// specs/capture-shapes.md R133–R135: the element or one of its ancestors is Device Hub's simulated screen
     /// (subrole `iOSContentGroup`), whatever its frame, which a detached copy reports empty. The one test for what
     /// changes only there (the container that lists an element, the ⌥ level kept for an outline tightened or a
-    /// line read again), so elsewhere it changes no answer.
+    /// line read again), so elsewhere it changes no answer. Or the element is a simulator's picture
+    /// (specs/claude-simulator.md R275), whose lines are read again too.
     static func isOnSimulatedScreen(_ snapshot: ElementSnapshot?) -> Bool {
         guard let snapshot else { return false }
-        return ([snapshot.element] + snapshot.ancestors).contains { $0.subrole == simulatedScreenSubrole }
+        return snapshot.streamedScreen != nil
+            || ([snapshot.element] + snapshot.ancestors).contains { $0.subrole == simulatedScreenSubrole }
     }
 
     /// specs/capture-shapes.md R133: Device Hub sometimes names a detached copy of the screen's group as an
@@ -795,9 +801,11 @@ extension HitRefiner {
     }
 
     /// R124: a shape as an element. Its path is that of the innermost node, among the hovered element and
-    /// its ancestors, whose frame holds it; its members are what the snapshot holds inside it (R129).
+    /// its ancestors, whose frame holds it; its members are what the snapshot holds inside it (R129). In a
+    /// simulator's picture the path is the shape alone (specs/claude-simulator.md R277): the groups above it are
+    /// the page the picture is in, and name nothing in the app.
     static func shapeElement(frame: CGRect, snapshot: ElementSnapshot) -> ResolvedElement {
-        let chain = [snapshot.element] + snapshot.ancestors
+        let chain = snapshot.streamedScreen == nil ? [snapshot.element] + snapshot.ancestors : []
         let holder = chain.firstIndex { node in node.frame.map { holds($0.cgRect, frame) } ?? false } ?? chain.count
         var path: [PathEntry] = chain[holder...].prefix(ElementResolver.maxAncestors).reversed().map { node in
             PathEntry(role: ElementResolver.mapRole(node.role ?? "", subrole: node.subrole), identifier: ElementResolver.nonEmpty(node.identifier))
@@ -992,13 +1000,15 @@ extension HitRefiner {
     /// heading, adds nothing) and `point` lies within `textReach` of a line's box; of two, the nearer. Its
     /// frame is that box grown by `textReach`, cut to `answerFrame`; its label the part of the answer's label
     /// the line reads (`textLabel`); its path the answer's, then `staticText`.
-    static func textRung(lines: [TextLine], at point: CGPoint, answer: ResolvedElement, answerFrame: Frame) -> ResolvedElement? {
+    /// specs/claude-simulator.md R272: with no `answer`, in a simulator's picture of frame `answerFrame`, nothing
+    /// else says what the line says: one line is enough, as read, with a path of its own.
+    static func textRung(lines: [TextLine], at point: CGPoint, answer: ResolvedElement?, answerFrame: Frame) -> ResolvedElement? {
         let area = answerFrame.cgRect
         let held = lines.filter { line in
             !line.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 && line.frame.w > 0 && line.frame.h > 0 && line.frame.cgRect.intersects(area)
         }
-        guard held.count >= 2 else { return nil }
+        guard held.count >= (answer == nil ? 1 : 2) else { return nil }
         func distance(to line: TextLine) -> Double {
             let box = line.frame.cgRect
             return hypot(max(box.minX - point.x, 0, point.x - box.maxX), max(box.minY - point.y, 0, point.y - box.maxY))
@@ -1008,9 +1018,9 @@ extension HitRefiner {
         let frame = line.frame.cgRect.insetBy(dx: -textReach, dy: -textReach).intersection(area)
         guard !frame.isNull, !frame.isEmpty else { return nil }
         return ResolvedElement(
-            role: "staticText", rawRole: ElementResolver.textRawRole, label: textLabel(line.text, within: answer.label),
+            role: "staticText", rawRole: ElementResolver.textRawRole, label: textLabel(line.text, within: answer?.label),
             identifier: nil, identifierSource: .unknown, value: nil, frame: Frame(frame),
-            path: answer.path + [PathEntry(role: "staticText", identifier: nil)]
+            path: (answer?.path ?? []) + [PathEntry(role: "staticText", identifier: nil)]
         )
     }
 

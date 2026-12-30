@@ -396,6 +396,83 @@ final class TextLineReaderTests: XCTestCase {
         XCTAssertEqual(read.texts, [], "kana anywhere: no lines")
     }
 
+    // MARK: A simulator's picture (specs/claude-simulator.md R276)
+
+    /// The empty group over the picture of a simulator at `screen`, recognized as one or not.
+    private func picture(recognized: Bool = true) -> ElementSnapshot {
+        ElementSnapshot(element: AttributeSet(role: "AXGroup", subrole: "AXEmptyGroup", frame: Frame(screen), childCount: 0),
+                        ancestors: [], streamedScreen: recognized ? Frame(screen) : nil)
+    }
+
+    /// One line is enough: no element behind it says the same, as a card's label does in Device Hub.
+    func testAPictureIsReadWholeAndItsFirstLineIsAnUpdate() async throws {
+        let calls = Calls()
+        let reader = makeReader(calls: calls, lines: { _, frame in [TextLine(text: "Oven timer", frame: Frame(frame))] })
+        reader.start()
+        let landed = expectation(description: "one line")
+        reader.onUpdate = { landed.fulfill() }
+        let grid = sample(generation: 1)
+        XCTAssertEqual(reader.screenLines(for: picture(), in: grid), [], "not read yet: the ladder goes on without lines")
+        await fulfillment(of: [landed], timeout: 2)
+        XCTAssertEqual(reader.screenLines(for: picture(), in: grid), [TextLine(text: "Oven timer", frame: Frame(screen))])
+        let (frames, readings) = (await calls.frames, await calls.readings)
+        XCTAssertEqual(frames, [screen])
+        XCTAssertEqual(readings, [.screen])
+        reader.stop()
+    }
+
+    /// A clock ticks, a level moves: the lines read before stand until the new ones land, and their going is an update.
+    func testAPicturesLinesStandWhileItIsReadAgain() async throws {
+        let calls = Calls()
+        let reader = makeReader(calls: calls, lines: { number, frame in number == 1 ? [TextLine(text: "Oven timer", frame: Frame(frame))] : [] })
+        reader.start()
+        let landed = expectation(description: "one line")
+        reader.onUpdate = { landed.fulfill() }
+        _ = reader.screenLines(for: picture(), in: sample(generation: 1))
+        await fulfillment(of: [landed], timeout: 2)
+        let gone = expectation(description: "no line any more")
+        reader.onUpdate = { gone.fulfill() }
+        let changed = sample(generation: 2, marks: [a])
+        XCTAssertEqual(reader.screenLines(for: picture(), in: changed)?.map(\.text), ["Oven timer"])
+        await fulfillment(of: [gone], timeout: 2)
+        XCTAssertEqual(reader.screenLines(for: picture(), in: changed), [])
+        reader.stop()
+    }
+
+    func testOnlyAPictureHasScreenLines() async throws {
+        let calls = Calls()
+        let reader = makeReader(calls: calls)
+        reader.start()
+        XCTAssertNil(reader.screenLines(for: picture(recognized: false), in: sample(generation: 1)))
+        try await Task.sleep(for: .milliseconds(100))
+        let count = await calls.count
+        XCTAssertEqual(count, 0)
+        reader.stop()
+    }
+
+    /// Icons come back as characters. A line that is no text goes; the lines beside it stay, unlike a card's (R135).
+    func testAPictureIsReadOnceAndLosesOnlyTheLinesThatAreNoText() async throws {
+        let asked = Asked()
+        let texts = ["Oven timer", "つ", "つ 100", "→", "③", "周末", "+12 min", "주말", "I", "…"]
+        let lines = try await TextLineReader.lines(for: nil, reading: .screen) { reading in
+            await asked.add(reading)
+            return texts.enumerated().map { TextLine(text: $1, frame: Frame(x: 0, y: Double($0) * 20, w: 50, h: 12)) }
+        }
+        XCTAssertEqual(lines.map(\.text), ["Oven timer", "周末", "+12 min"])
+        let readings = await asked.readings
+        XCTAssertEqual(readings, [.screen], "nothing to check the lines against, so no second read")
+    }
+
+    /// Runs Vision: a picture's words in both languages, where they were drawn, within 3 pt.
+    func testVisionReadsAPicturesLines() throws {
+        let (grid, drawn) = try drawnSample(CGRect(x: 1000, y: 500, width: 320, height: 100), lines: [
+            ("Start a list for the weekend.", 13, .regular, NSPoint(x: 30, y: 62)), ("周末面条", 15, .regular, NSPoint(x: 30, y: 24)),
+        ])
+        let lines = try read(CGRect(x: 1000, y: 500, width: 320, height: 100), of: grid, reading: .screen)
+        XCTAssertEqual(lines.map(\.text), ["Start a list for the weekend.", "周末面条"])
+        assertWhereDrawn(lines, drawn)
+    }
+
     func testVisionsBoxIsPlacedInGlobalPoints() {
         // Vision's box has its origin at the bottom left of the image, which shows (100, 200) 300×80.
         let frame = TextLineReader.globalFrame(of: CGRect(x: 0.1, y: 0.5, width: 0.5, height: 0.25), in: CGRect(x: 100, y: 200, width: 300, height: 80))
