@@ -269,7 +269,7 @@ the hotkey.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="site/assets/settings-dark.png">
-    <img src="site/assets/settings-light.png" width="592" alt="The Locant Settings window, General tab: the floating ball, sounds and haptic feedback, updates, and Locant Help.">
+    <img src="site/assets/settings-light.png" width="592" alt="The Locant Settings window, General tab: the floating ball, sounds and haptic feedback, updates, the license, and Locant Help.">
   </picture>
   <br><sub>Settings (⌘,): General, Hotkeys, Captures, My Apps, Agents. Every default works on first launch.</sub>
 </p>
